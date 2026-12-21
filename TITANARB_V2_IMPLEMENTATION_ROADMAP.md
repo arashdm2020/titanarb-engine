@@ -1,11 +1,23 @@
 # TitanArb V2 — Implementation Roadmap
 
-**Version:** 1.0.0 · **Date:** 2026-12-20 · **Status:** proposed normative baseline for owner review; implementation and live authorization pending.
+**Version:** 1.1.0 · **Date:** 2026-12-21 · **Status:** Revised development plan. Live authorization pending.
 **Repository:** https://github.com/arashdm2020/titanarb-engine · **Audited source:** `eb5b64b139fe84cbb8a1cbdfbbf426cf5e10a478` (master, 2026-09-06).
+
+## Resume here
+
+Next task **P03-B1 only** on feature/v2-p03-replay. Last tested implementation f3ba4f11b546140039781a6f80dad0f895c56597. Fetch the branch including subsequent documentation commits. Confirm ancestry and inspect local changes before editing. [P03-A evidence](docs/v2/evidence/P03-A/REPORT.md). P03-B1 is a prerequisite check, not promotion to historical comparison.
+
+| Implemented scope | SHA prefix | Outstanding evidence |
+|---|---|---|
+| P00 | 8a10965 | AC00 BLOCKED. Verify redacted effective policy and deployed versions. |
+| P01 | 2453e6b | AC01 BLOCKED. Compare pinned fork calldata estimates to receipts and calibrate conservative caps. |
+| P02 | 69bae16 | AC02 BLOCKED. Reconcile controlled head-to-decision paths, separate head/state lag, quantify residual and verify durable intent boundary. |
+| P03-A | f3ba4f1 | AC03 BLOCKED. One Arbitrum block, 30 receipts, 82 logs, no complete UTC days. Mock portability only. |
+| P03-B1 onward | — | Pending. Python calldata parity and two Anvil tests remain skipped. |
 
 ## 1. Execution policy
 Follow [Master](TITANARB_V2_MASTER_SPEC.md) and [Acceptance](TITANARB_V2_ACCEPTANCE_CRITERIA.md). P00–P12 are sequential promotion gates, not a calendar estimate. P01/P02 and replay harness scaffolding can be developed on isolated branches in parallel after P00 if interfaces are fixed; P03 decision uses corrected economics and traces. The initial replay can use independently pinned remote/fork oracle quotes before local math; repeat after P06–08. Do not waive a gate because a later phase might fix it. Owner decides capital/infrastructure or phase rescope. No software changes have been made by the documentation author.
-Branch naming suggestion feature/v2-pNN-<scope>; one PR per bounded milestone. Tests and evidence under docs/v2/evidence/Pnn/ (large raw data external private storage, manifest/checksum only), ADRs docs/adr/. Establish branch protections/CI with owner approval; never expose keys/log credentials or large sensitive data in Git.
+Branch naming suggestion feature/v2-pNN-<scope>; commit and push scoped milestones and verify remote SHA. No PR or merge unless requested. Tests and evidence under docs/v2/evidence/Pnn/ (large raw data external private storage, manifest/checksum only), ADRs docs/adr/. Establish branch protections/CI with owner approval; never expose keys/log credentials or large sensitive data in Git.
 
 ## 2. Phase execution cards
 | Phase | Deliverable, tasks and existing integration points | Dependencies / exit |
@@ -21,7 +33,8 @@ Branch naming suggestion feature/v2-pNN-<scope>; one PR per bounded milestone. T
 | P08 Hybrid sizing | Proven concave class per interval, certified bounds or non-concave deterministic fallback, integer verification, eligibility objective, funding caps and actual typed economics. Test size recovery against oracle; repeat replay P03 with completed search, publish measured optimality gap and timeouts. | P07 → AC08 |
 | P09 Execution & contract hardening | Review current FlashArbitrageExecutor and adapters; exact calldata/minOut, balance delta and repayment/profit, callback binding and allowances; consider direct pools only as separately reviewed change. Add pluggable regime-specific ordering strategy and fee caps; nonce/receipt journal, simulation/freshness, kill switch and reserve against losses. Verify actual network ordering from official sources and historical chain sample; no chain writes or deployed change yet. | P08 → AC09 |
 | P10 Shadow / fork validation | Integrate same decision engine read-only/no signer, fork only disposable keys. Compare legacy/new against independent reference; verify no RPC for screening, drift/reorg, multi-day observation, failure drills and security review. Document economics/recall, gas error and p50/p95/p99 active stages; no threshold relaxation. | P09 → AC10 |
-| P11 Controlled mainnet release | Explicit owner authorization after P10; deployment plan, exact audited code hash, reviewed signer & allowlists, caps and rollback tested, canary before expansion. Start disabled, owner enables after preflight; trade only warranted by gates. Stop if caps/unknowns/reorg/critical telemetry, reconcile receipts and actual PnL. | P10 + owner approval → AC11 |
+| CP Operations panel | Complete CP00–CP07 below after AC10. | AC10 → CP07 |
+| P11 Controlled mainnet release | Explicit owner authorization after P10; deployment plan, exact audited code hash, reviewed signer & allowlists, caps and rollback tested, canary before expansion. Start disabled, owner enables after preflight; trade only warranted by gates. Stop if caps/unknowns/reorg/critical telemetry, reconcile receipts and actual PnL. | AC10 + CP07 + explicit owner approval → AC11 |
 | P12 Conditional expansion | Nitro or feed only if latency/cost benefit validated, otherwise retain A; add vetted venue/funding adapter one per PR, reset affected regression/fork/observation gates. No long-tail auto-execution, cross-chain or residual inventory without separate spec/security policy. | P11 evidence + owner approval → AC12 |
 
 ## 3. Replay implementation protocol
@@ -37,4 +50,48 @@ For each phase, provide Codex:
 - Require inspect before edit, write reproducible failing tests, minimal implementation, complete unit/fork/race tests as appropriate and analyze diff for safety regressions. Use no secret prints; no real funds/transactions.
 - Return branch and SHA, changed-file manifest, test commands/output, benchmarks raw numbers with provenance, evidence links, deviations, unresolved risks, rollback and status PASS/FAIL/BLOCKED. Request review; no automatic phase promotion.
 - If command/tool unavailable, report what failed; do not mark PASS or substitute synthetic output as production evidence.
-P00 is the next task only. The six docs are draft for review; do not interpret a documentation PR as permission to execute all phases.
+Use the resume section above and the latest verified phase report. Stop at each assigned boundary. Update the resume pointer and open blockers in the same milestone. A later model must be able to reproduce evidence without chat history.
+
+## 6. P03 work orders · R-05 / AC03
+
+Each row is a separate assignment. Use docs/v2/evidence/<work-order>/REPORT.md and a small checksum manifest. Preserve raw evidence outside Git in durable storage. Recheck availability of the temporary P03-A dataset before reuse. No paid resources without approval.
+
+| Order | Work and required output | Stop condition |
+|---|---|---|
+| P03-A | Existing go/cmd/replay and go/internal/replay implement capture, checksums, resume, causal clock and bounded reference fixtures. Retain tests for two chain configurations. | Preserve tested baseline. No repeat audit. |
+| P03-B1 | Probe configured read-only endpoints within explicit call/time budgets. Verify chain, block 250000000 and manifest hash. Compare WETH decimals at recent and historical heights using number, hash and EIP-1898 requireCanonical. Check a changing pool value against an independent pinned reference or proof. Test receipts, logs, retention for the intended window and transaction pre-state capability. Record redacted capability matrix, exact errors, quota and storage estimates. | Distinguish pruned state, unsupported parameters and transient limits. Numeric reads are diagnostic only. Require verified canonical reads and a feasible pre-state method before B2. If unavailable, report the exact missing capability and stop. |
+| P03-B2 | Predeclare UTC window, universe, competitor sampling, splits, exclusions and request limits. Capture contiguous canonical data with verified economic inputs and versioned manifests. Test interrupted resume, missing blocks, reorg and checksum corruption. | Verify ≥3 complete UTC days (T), gaps, coverage, cost and reproducible offline checksums. No synthetic gap filling. |
+| P03-B3 | Reconstruct sampled landed swaps at transaction index from verified parent state plus preceding transitions or an equivalent verified trace. Include chain-specific system effects. Compare exact balances, fees and receipt deltas. | Document supported sample denominator and exclusions. Fail unexplained mismatches. Block-end snapshots cannot replace pre-state. |
+| P03-C1 | Freeze matching, deduplication and amount rules. Run independent bounded reference, legacy and corrected economics on identical inputs. Enforce causal isolation. Apply sections 3–4 and AC metric contract. | Report walk-forward coverage, precision, recall, missed net and unknowns by tier. Verify no future access. |
+| P03-C2 | Measure opportunity survival by block and observed event time. Link P02 latency distributions, ordering regimes and competitor concentration to arrival scenarios. Separate landed activity from unobservable failed attempts. | Report censoring, uncertainty, sample counts and timing resolution. No millisecond inference from block-only data. Label two regimes only where evidenced. |
+| P03-D | Compare Arbitrum to Base first when equivalent data exists. Screen BSC, Optimism and Polygon only as supported. Normalize USD costs, window, size, coverage, ordering and competition. Reuse the same core with separate adapters. | Produce a comparable network table or explicit unavailable rows. No forced ranking, network activation or additional mandatory chain for AC03. |
+| P03-E | Evaluate A/B/C cost scenarios. Use disjoint success, paid failure, no-fill and unresolved outcomes. Weight net outcome values by calibrated probabilities, subtract incremental overhead once. Show uncertainty bounds, break-even, sensitivity and held-out results. | Unknown probabilities require scenarios, never invented point estimates. Record owner GO, NO-GO or BLOCKED in decision ADR. No P04 without GO and sequential gate evidence. |
+
+## 7. Integration sequence after economic review
+
+Apply these work orders together with section 2 and the corresponding AC row. Exit requires reproducible evidence at the tested SHA. A local milestone never overrides an unmet gate.
+
+- P04 (R-06) Measure cold and warm P01 request amplification against P02 fixtures. Scope coalescing by chain, canonical hash and identical call semantics. Enforce shared quotas and run the complete AC04 fault matrix.
+- P05 (R-07) Partition journals and dirty generations by chain and deployment. Verify restart recovery, immutable snapshot publication, quarantine and continuous reference comparison per AC05.
+- P06 (R-08) Pin each protocol version and differential oracle. Test ticks, dynamic fees and exact revert parity under AC06. Repeat P03 reference comparison and prove zero remote calls for ready local screening.
+- P07 (R-09) Rank work by measured opportunity frequency, competition, survival and compute cost. Reserve exploration capacity, bound starvation and compare eligible sets against full scan. Ranking cannot silently prune.
+- P08 (R-10) Compare feasible net and expected-value sizing against independent integer references. Retain hard profit and safety floors. Keep uncalibrated EV in analysis only. Rerun P03 including recall and sizing gaps.
+- P09 (R-11/12) Revalidate ordering findings before execution design. Test exact call simulation, nonce durability, unknown sends, loss reservations, adversarial fork cases and independent review. No live signing.
+- P10 (R-13) Run independent shadow with signer absent. Measure throughput, CPU, allocations, GC, queue tails, cost per completed evaluation and failure recovery. Complete AC10 before UI.
+- P11 (R-13) Revalidate integrated panel and engine after CP07. Repeat affected gates. Only separately authorized capped canary with exact versions and rollback. Reconcile all outcomes before expansion.
+- P12 (R-14) Evaluate one change at a time against the baseline. Require independent chain qualification, affected gate reruns and separate approval for spending or activation.
+
+## 8. Control plane after AC10 only
+
+Keep the engine independent of panel availability. No UI work during P03–P10. No signer or private key in the panel. Validate each stage before the next.
+
+| ID | Scope | Required proof |
+|---|---|---|
+| CP00 | Inventory existing controls, define API schemas, permissions, threat model and failure behavior. | Versioned contract tests and ownership matrix. |
+| CP01 | Authenticated Go API, least privilege, MFA for sensitive operations, audit and atomic config versions. | Reject unauthorized, invalid, stale and partial changes. Verify rollback. |
+| CP02 | Read-only telemetry, decision ledger, receipts and health. | Reconcile displayed totals with P02, show stale and dropped data. |
+| CP03 | Chain, RPC, DEX and deployment registry. | Reject mismatched identity and unsupported adapters. Verify isolated shadow switch. |
+| CP04 | Strategy, funding, risk caps and emergency stop. | Enforce engine-side limits, durable stop across restart and audited recovery. No implicit live enablement. |
+| CP05 | Replay job management and comparable reports. | Reproduce dataset hashes, cancel jobs safely and isolate resource budgets. |
+| CP06 | Independent security checks on permissions, sessions, MFA, secret redaction and audit integrity. | Negative permission tests, incident drills and remediation evidence. |
+| CP07 | Integrated shadow acceptance, panel outage, rollback and operational handoff. | Demonstrate engine independence, fail-closed writes and zero broadcasts. Record review before P11. |
