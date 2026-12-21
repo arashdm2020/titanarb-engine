@@ -1,0 +1,215 @@
+{
+  "phase": "P00",
+  "requirement": "R-01",
+  "gate": "AC00",
+  "repository": "arashdm2020/titanarb-engine",
+  "branch": "feature/v2-p00-baseline",
+  "audited_base": "eb5b64b139fe84cbb8a1cbdfbbf426cf5e10a478",
+  "observed_remote_master": "eb5b64b139fe84cbb8a1cbdfbbf426cf5e10a478",
+  "tested_source_sha": "212973789a60500637ea2f605198d49739575134",
+  "tested_source_tree": "c867d6a767a3cda6b00f9227279fd66102713300",
+  "candidate_identification": "Git commit containing this manifest. Its diff from the tested source is confined to the listed phase documentation and this manifest.",
+  "specification_documents": [
+    "TITANARB_V2_ACCEPTANCE_CRITERIA.md",
+    "TITANARB_V2_ARCHITECTURE.md",
+    "TITANARB_V2_ECONOMIC_MODEL.md",
+    "TITANARB_V2_IMPLEMENTATION_ROADMAP.md",
+    "TITANARB_V2_MASTER_SPEC.md",
+    "TITANARB_V2_TECHNICAL_AUDIT.md"
+  ],
+  "status": "BLOCKED",
+  "ready_for_p01": false,
+  "reviewer": null,
+  "review_status": "Pending owner review",
+  "checks": [
+    {
+      "id": "go-build",
+      "workdir": "go/",
+      "command": "go build ./...",
+      "exit_code": 0,
+      "status": "PASS",
+      "log": ".git/p00-evidence-logs/go-build.log",
+      "sha256": "b07464874ff29184d16f7bd857334b39e9b85f4fbb60f8850b9888a0d5b336ff"
+    },
+    {
+      "id": "go-test",
+      "workdir": "go/",
+      "command": "go test -count=1 -json ./...",
+      "exit_code": 0,
+      "status": "PASS",
+      "log": ".git/p00-evidence-logs/go-test.log",
+      "sha256": "87d3193f416772db93dafebeb5abc34244accdeecbec9cc3f749e20059a4139f"
+    },
+    {
+      "id": "go-race",
+      "workdir": "go/",
+      "command": "go test -race -count=1 -json ./...",
+      "exit_code": 0,
+      "status": "PASS",
+      "log": ".git/p00-evidence-logs/go-race.log",
+      "sha256": "095652c5c6edb4c0415d82df462686848598358e1d65e7321f36bf548b399ba3"
+    },
+    {
+      "id": "go-vet",
+      "workdir": "go/",
+      "command": "go vet ./...",
+      "exit_code": 0,
+      "status": "PASS",
+      "log": ".git/p00-evidence-logs/go-vet.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "forge-build",
+      "workdir": ".",
+      "command": "forge build",
+      "exit_code": 0,
+      "status": "PASS",
+      "log": ".git/p00-evidence-logs/forge-build.log",
+      "sha256": "974760161092528b81b2e63002343544b3186f0367b294c971ac6d4e28922e85"
+    },
+    {
+      "id": "forge-test",
+      "workdir": ".",
+      "command": "forge test --no-match-path 'test/{ArbitrumFork,Integration}.t.sol'",
+      "exit_code": 0,
+      "status": "PASS",
+      "log": ".git/p00-evidence-logs/forge-test.log",
+      "sha256": "dfce2d83bb5d93fb00f334c266715d343a6d675e9b133395e690647cdf781b4f"
+    }
+  ],
+  "unit_results": {
+    "go": {
+      "passing_test_and_subtest_events": 260,
+      "skipped_test_events": 3,
+      "packages_passed": 39,
+      "packages_without_tests": 10
+    },
+    "go_race": {
+      "passing_test_and_subtest_events": 260,
+      "skipped_test_events": 3,
+      "packages_passed": 39,
+      "packages_without_tests": 10
+    },
+    "foundry": {
+      "passed": 40,
+      "failed": 0,
+      "skipped": 0,
+      "fork_tests_excluded": 10
+    }
+  },
+  "integration": {
+    "go_anvil": "BLOCKED",
+    "foundry_forks": "BLOCKED",
+    "python_calldata_parity": "BLOCKED"
+  },
+  "environment": {
+    "os": "Windows 10 19044 x64",
+    "cpu": "Intel Core i3-4170",
+    "logical_cpus": 4,
+    "memory_gib": 16,
+    "git": "2.56.1.windows.2",
+    "go": "1.26.4 windows/amd64",
+    "foundry": "1.7.1 (4072e48705af9d93e3c0f6e29e93b5e9a40caed8)",
+    "solidity": "0.8.19",
+    "race_cc": "LLVM-MinGW Clang 23.1.8",
+    "modules": {
+      "forge_std": "bf647bd6046f2f7da30d0c2bf435e5c76a780c1b",
+      "openzeppelin_contracts": "fd81a96f01cc42ef1c9a5399364968d0e07e9e90"
+    }
+  },
+  "effective_policy": {
+    "status": "BLOCKED",
+    "sha256": null,
+    "reason": "Operator snapshot and policy version unavailable."
+  },
+  "deployed_comparison": {
+    "status": "BLOCKED",
+    "block": null,
+    "reason": "No pinned deployment attestation, runtime bytecode, role and allowlist evidence or effective configuration."
+  },
+  "dataset": {
+    "status": "BLOCKED",
+    "sha256": null,
+    "coverage": null,
+    "reason": "No canonical archived dataset or pinned integration fixture supplied."
+  },
+  "benchmarks": {
+    "status": "NOT_RUN",
+    "raw_evidence": null,
+    "distributions": null
+  },
+  "findings": {
+    "confirmed_source_ids": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+      "A11",
+      "A12",
+      "A13"
+    ],
+    "runtime_hypotheses": "See AUDIT_REGISTER.md",
+    "reproducer_backlog": "REGRESSION_BACKLOG.md"
+  },
+  "publish": {
+    "status": "BLOCKED",
+    "reason": "No authenticated HTTPS or SSH Git write credential available."
+  },
+  "rollback": "Revert the P00 documentation commit on its phase branch. Source snapshot and local rollback reference are the tested source SHA.",
+  "deliverables": [
+    {
+      "path": "docs/adr/ADR-001-economics-first.md",
+      "sha256": "94f87d44412de35c9c48d668c8a326b2519d5bab07ffdaf3c09d5a1c34330804"
+    },
+    {
+      "path": "docs/adr/ADR-002-pluggable-ingestion.md",
+      "sha256": "fd94f4a16af941907885e19b56a3fd123fd7b11f9daf5b6caf783c4dc2f219ad"
+    },
+    {
+      "path": "docs/adr/ADR-003-local-math-pinned-state.md",
+      "sha256": "aecf37fcb536984beeea762d35d4f18a98c490de4736e1823cece0df3aaeda60"
+    },
+    {
+      "path": "docs/adr/ADR-004-hybrid-sizing.md",
+      "sha256": "abb58dfa72ee1c56889801b22157698a4c33c57a3417bfab04f0f444dc23a3b1"
+    },
+    {
+      "path": "docs/adr/ADR-005-hybrid-route-invalidation.md",
+      "sha256": "a2b0bec7829ba993a7ef37457b6bccf9297327bdd634634274c8240008c391b2"
+    },
+    {
+      "path": "docs/adr/ADR-006-causal-replay.md",
+      "sha256": "95182ea3721396babffc1ba3fd456927bbadda8b59519b06b6bb9c14a0e76b45"
+    },
+    {
+      "path": "docs/adr/ADR-007-ordering-adapter.md",
+      "sha256": "a2985a922b449b75645120df7ac8642e639c2ea6ce7b4f87dc81209a6bac62dc"
+    },
+    {
+      "path": "docs/adr/ADR-008-atomic-execution.md",
+      "sha256": "5d57b247e82851a4f0d334ecfa571296b084185625eb6be6d57897416e8b5351"
+    },
+    {
+      "path": "docs/v2/evidence/P00/AUDIT_REGISTER.md",
+      "sha256": "7ece193e6016abbb9677f9fcf24d2dde6311840a7b71f82782292c9394607d43"
+    },
+    {
+      "path": "docs/v2/evidence/P00/BASELINE.md",
+      "sha256": "05bfc6c28e983d3f652f770229a1683644cedc28f8a3507b761aa22300d1d66b"
+    },
+    {
+      "path": "docs/v2/evidence/P00/REGRESSION_BACKLOG.md",
+      "sha256": "27cc8c1c0356d7a4b04ed392d70409370f952bbc43d8c861759911f5a1a051a2"
+    },
+    {
+      "path": "docs/v2/evidence/P00/TEST_RESULTS.md",
+      "sha256": "57744bdac623e5ae7027c6f4196292290d4c5233385d80c2aecdbde20b6bba45"
+    }
+  ]
+}
