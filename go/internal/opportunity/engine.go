@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/dex"
 	"github.com/titanarb/titanarb-go/internal/metrics"
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/quotes"
 	"github.com/titanarb/titanarb-go/internal/routes"
+	"github.com/titanarb/titanarb-go/internal/rpc"
 )
 
 type EventType string
@@ -34,6 +36,8 @@ type Hop struct {
 	Fee                 uint32
 }
 type Opportunity struct {
+	TraceID        string
+	DecisionID     uint64
 	PolicyVersion  time.Time
 	Route          routes.Route
 	AmountIn       *big.Int
@@ -72,9 +76,11 @@ func (s StaticCostModel) Estimate(_ context.Context, _ config.Token, _ routes.Ro
 }
 
 type EconomicQuote struct {
-	Terms      pricing.Terms
-	ParentCost *big.Int
-	MinOutput  *big.Int
+	Terms       pricing.Terms
+	ParentCost  *big.Int
+	MinOutput   *big.Int
+	FundingRate pricing.Rate
+	MaxRateAge  time.Duration
 }
 
 type RouteEconomics interface {
@@ -149,12 +155,19 @@ func NewEconomic(c Caller, market config.MarketConfig, uni, camelot quotes.Quote
 }
 
 func (e *Engine) evaluatePricing(ctx context.Context, asset config.Token, route routes.Route, hops []Hop, amount, current, premium *big.Int) (pricing.Result, *big.Int, *big.Int, *big.Int, time.Time, error) {
+	defer decisiontrace.Start(ctx, "economics", "")()
 	if e.economics != nil {
 		quote, err := e.economics.QuoteEconomics(ctx, e.market, asset, route, hops)
 		if err != nil {
 			return pricing.Result{}, nil, nil, nil, time.Time{}, err
 		}
 		result, err := quote.Terms.Evaluate(amount, quote.MinOutput, premium)
+		if err == nil && decisiontrace.Current(ctx) != nil {
+			slack := new(big.Int).Sub(result.ExpectedProfit, quote.Terms.Floor.Units())
+			if usd, err := pricing.ValueUSDMicros(slack, quote.FundingRate, time.Now(), quote.MaxRateAge); err == nil {
+				decisiontrace.Current(ctx).Slack(usd.String())
+			}
+		}
 		cost := new(big.Int).Sub(quote.Terms.Cost.Units(), quote.ParentCost)
 		return result, quote.Terms.Floor.Units(), cost, quote.ParentCost, quote.Terms.Version, err
 	}
@@ -327,6 +340,52 @@ func (m *CachedCostModel) Estimate(ctx context.Context, asset config.Token, rout
 // operator events. It is intended for optimizer sampling where intermediate
 // sizes must not become execution candidates.
 func (e *Engine) EvaluateSilent(ctx context.Context, route routes.Route, amount *big.Int) (*Opportunity, error) {
+	return e.traceEvaluation(ctx, "sizing_sample", route, amount, e.evaluateSilent)
+}
+
+func (e *Engine) Evaluate(ctx context.Context, route routes.Route, amount *big.Int) (*Opportunity, error) {
+	if decisiontrace.Current(ctx).IsKind("optimization") {
+		return e.traceEvaluation(ctx, "optimized_screen", route, amount, e.evaluate)
+	}
+	return e.traceEvaluation(ctx, "screen", route, amount, e.evaluate)
+}
+
+func (e *Engine) traceEvaluation(ctx context.Context, kind string, route routes.Route, amount *big.Int,
+	evaluate func(context.Context, routes.Route, *big.Int) (*Opportunity, error)) (*Opportunity, error) {
+	if decisiontrace.From(ctx) == nil {
+		return evaluate(ctx, route, amount)
+	}
+	ctx, attempt := decisiontrace.Begin(ctx, kind, TraceRoute(route), amount.String(), 0, true)
+	defer decisiontrace.Start(ctx, "evaluation", "")()
+	op, err := evaluate(ctx, route, amount)
+	if op != nil && op.DecisionID == 0 {
+		op.TraceID, op.DecisionID = decisiontrace.From(ctx).ID(), attempt.ID()
+	}
+	reason := rpc.DecisionReason(err, decisiontrace.UnknownEconomics)
+	complete := op != nil && op.ExpectedProfit != nil && op.MinProfit != nil
+	if complete {
+		reason = decisiontrace.OK
+		if op.ExpectedProfit.Sign() <= 0 || op.ExpectedProfit.Cmp(op.MinProfit) < 0 {
+			reason = decisiontrace.Threshold
+			if kind == "sizing_sample" {
+				reason = decisiontrace.NetProfit
+			}
+		}
+	}
+	attempt.Finish(decisiontrace.ResultFor(reason), reason, complete)
+	return op, err
+}
+
+// TraceRoute includes ordered pools so equal symbol paths remain distinct.
+func TraceRoute(route routes.Route) string {
+	parts := []string{route.String()}
+	for _, hop := range route.Hops {
+		parts = append(parts, strings.ToLower(hop.Address))
+	}
+	return strings.Join(parts, "|")
+}
+
+func (e *Engine) evaluateSilent(ctx context.Context, route routes.Route, amount *big.Int) (*Opportunity, error) {
 	if amount == nil || amount.Sign() <= 0 || len(route.Hops) < 2 || len(route.Hops) > 4 || len(route.Symbols) != len(route.Hops)+1 {
 		return nil, fmt.Errorf("invalid bounded route")
 	}
@@ -385,9 +444,10 @@ func (e *Engine) EvaluateSilent(ctx context.Context, route routes.Route, amount 
 		current = result.AmountOut
 	}
 
-	premium, err := e.aavePremium(ctx, amount)
+	decisiontrace.Current(ctx).Mark("quoted")
+	premium, err := e.aavePremium(decisiontrace.WithScopedRPCStage(ctx, "funding_premium"), amount)
 	if err != nil {
-		return nil, err
+		return nil, decisiontrace.WithReason(rpc.DecisionReason(err, decisiontrace.Funding), err)
 	}
 
 	result, floor, l2, l1, version, err := e.evaluatePricing(ctx, asset, route, hops, amount, current, premium)
@@ -412,7 +472,7 @@ func (e *Engine) EvaluateSilent(ctx context.Context, route routes.Route, amount 
 	}, nil
 }
 
-func (e *Engine) Evaluate(ctx context.Context, route routes.Route, amount *big.Int) (*Opportunity, error) {
+func (e *Engine) evaluate(ctx context.Context, route routes.Route, amount *big.Int) (*Opportunity, error) {
 	if amount == nil || amount.Sign() <= 0 || len(route.Hops) < 2 || len(route.Hops) > 4 || len(route.Symbols) != len(route.Hops)+1 {
 		return nil, fmt.Errorf("invalid bounded route")
 	}
@@ -450,15 +510,18 @@ func (e *Engine) Evaluate(ctx context.Context, route routes.Route, amount *big.I
 		hops = append(hops, Hop{Pool: pool, AmountIn: new(big.Int).Set(current), AmountOut: quote.AmountOut, QuoteGas: quote.EstimatedGas, Fee: quote.Fee})
 		current = quote.AmountOut
 	}
-	premium, err := e.aavePremium(ctx, amount)
+	decisiontrace.Current(ctx).Mark("quoted")
+	premium, err := e.aavePremium(decisiontrace.WithScopedRPCStage(ctx, "funding_premium"), amount)
 	if err != nil {
-		return nil, err
+		return nil, decisiontrace.WithReason(rpc.DecisionReason(err, decisiontrace.Funding), err)
 	}
 	result, floor, l2, l1, version, err := e.evaluatePricing(ctx, asset, route, hops, amount, current, premium)
 	if err != nil {
 		return nil, err
 	}
 	opportunity := &Opportunity{
+		TraceID:        decisiontrace.From(ctx).ID(),
+		DecisionID:     decisiontrace.Current(ctx).ID(),
 		Route:          route,
 		AmountIn:       new(big.Int).Set(amount),
 		AmountOut:      new(big.Int).Set(current),
@@ -481,7 +544,10 @@ func (e *Engine) Evaluate(ctx context.Context, route routes.Route, amount *big.I
 		if e.metrics != nil {
 			e.metrics.IncOpportunities()
 		}
-		e.emit(Event{Type: Found, Opportunity: opportunity, Timestamp: opportunity.Timestamp})
+		if !e.emit(Event{Type: Found, Opportunity: opportunity, Timestamp: opportunity.Timestamp}) {
+			_, lost := decisiontrace.Begin(ctx, "execution_handoff", TraceRoute(route), amount.String(), 0, false)
+			lost.Finish(decisiontrace.Dropped, decisiontrace.EventOverflow, false)
+		}
 	} else {
 		e.emit(Event{Type: Rejected, Opportunity: opportunity, Reason: "profitability threshold not met", Timestamp: opportunity.Timestamp})
 	}
@@ -489,6 +555,8 @@ func (e *Engine) Evaluate(ctx context.Context, route routes.Route, amount *big.I
 }
 
 func (e *Engine) quote(ctx context.Context, quoter quotes.Quoter, req quotes.Request) (quotes.Result, error) {
+	defer decisiontrace.Start(ctx, "quoting", "")()
+	ctx = decisiontrace.WithScopedRPCStage(ctx, "quote")
 	if e == nil || quoter == nil {
 		return quotes.Result{}, fmt.Errorf("missing quoter")
 	}
@@ -522,7 +590,7 @@ func (e *Engine) quote(ctx context.Context, quoter quotes.Quoter, req quotes.Req
 	if e.quoteBudget > 0 && e.quoteBudgetUsed >= e.quoteBudget {
 		e.quoteBudgetDropped++
 		e.quoteMu.Unlock()
-		return quotes.Result{}, fmt.Errorf("fresh quote budget exhausted")
+		return quotes.Result{}, decisiontrace.WithReason(decisiontrace.QuoteBudget, fmt.Errorf("fresh quote budget exhausted"))
 	}
 	e.quoteBudgetUsed++
 	entry := &quoteCacheEntry{ready: make(chan struct{}), pool: pool}
@@ -678,9 +746,11 @@ func (e *Engine) finishPremiumCall(call *premiumCall, bps *big.Int, err error) {
 	}
 	close(call.ready)
 }
-func (e *Engine) emit(event Event) {
+func (e *Engine) emit(event Event) bool {
 	select {
 	case e.Events <- event:
+		return true
 	default:
+		return false
 	}
 }

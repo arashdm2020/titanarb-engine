@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/metrics"
 )
 
@@ -35,6 +36,33 @@ type Error struct {
 	HTTPStatus int
 	RPCCode    int
 	RPCMessage string
+}
+
+var (
+	errHotQuota = errors.New("RPC hot-path minute budget exhausted")
+	errEthQuota = errors.New("RPC eth_call minute budget exhausted")
+)
+
+func DecisionReason(err error, fallback decisiontrace.Reason) decisiontrace.Reason {
+	reason := decisiontrace.ErrorReason(err, fallback)
+	if reason != fallback {
+		return reason
+	}
+	if errors.Is(err, errHotQuota) || errors.Is(err, errEthQuota) {
+		return decisiontrace.Quota
+	}
+	var rpcErr *Error
+	if errors.As(err, &rpcErr) {
+		switch {
+		case rpcErr.Kind == Timeout:
+			return decisiontrace.Timeout
+		case rpcErr.HTTPStatus == http.StatusTooManyRequests || rpcRateLimited(rpcErr.RPCCode, rpcErr.RPCMessage):
+			return decisiontrace.Quota
+		default:
+			return decisiontrace.RPCFailure
+		}
+	}
+	return fallback
 }
 
 func (e *Error) Error() string { return e.Err.Error() }
@@ -323,14 +351,16 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	class := requestClass(ctx)
 	for attempt := 0; attempt <= c.retries; attempt++ {
 		if method == "eth_call" && class == HotPath && c.hotBudget != nil && !c.hotBudget.Allow() {
-			return &Error{Kind: Network, Err: errors.New("RPC hot-path minute budget exhausted")}
+			return &Error{Kind: Network, Err: errHotQuota}
 		}
 		if method == "eth_call" && class != Critical && c.ethBudget != nil && !c.ethBudget.Allow() {
-			return &Error{Kind: Network, Err: errors.New("RPC eth_call minute budget exhausted")}
+			return &Error{Kind: Network, Err: errEthQuota}
 		}
+		endQueue := decisiontrace.Start(ctx, "rpc_queue", "")
 		if class != Critical && c.readLimiter != nil {
 			waitStarted := time.Now()
 			if err := c.readLimiter.Wait(ctx); err != nil {
+				endQueue()
 				return err
 			}
 			if observer := timingObserver(ctx); observer != nil {
@@ -339,11 +369,13 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 		}
 		provider, providerIndex, providerDelay := c.chooseReadProvider(class)
 		if provider == nil {
+			endQueue()
 			return &Error{Kind: Network, Err: errors.New("no eligible RPC provider configured")}
 		}
 		if provider.cfg.Tier == "premium" && class != Critical && c.premiumLimiter != nil {
 			waitStarted := time.Now()
 			if err := c.premiumLimiter.Wait(ctx); err != nil {
+				endQueue()
 				return err
 			}
 			if observer := timingObserver(ctx); observer != nil {
@@ -352,15 +384,20 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 		}
 		providerWaitStarted := time.Now()
 		if err := waitDelay(ctx, providerDelay); err != nil {
+			endQueue()
 			return err
 		}
 		if observer := timingObserver(ctx); observer != nil {
 			observer.ObserveRPCWait(time.Since(providerWaitStarted))
 		}
 		metadata := requestMetadata(ctx, class)
+		endQueue()
+		decisiontrace.From(ctx).RPC(decisiontrace.RPCStage(ctx, metadata.Stage))
+		endTransport := decisiontrace.Start(ctx, "rpc_transport", decisiontrace.Source(provider.cfg.Name))
 		c.recordRequest(provider, method, class, metadata.Stage)
 		started := time.Now()
 		err := c.callProvider(ctx, provider, body, out)
+		endTransport()
 		if observer := timingObserver(ctx); observer != nil {
 			observer.ObserveRPCTransport(time.Since(started), err == nil)
 		}
@@ -385,10 +422,13 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 			c.metrics.IncRPCErrors()
 		}
 		if attempt < c.retries {
+			endBackoff := decisiontrace.Start(ctx, "rpc_backoff", "")
 			select {
 			case <-ctx.Done():
+				endBackoff()
 				return ctx.Err()
 			case <-time.After(time.Duration(attempt+1) * 100 * time.Millisecond):
+				endBackoff()
 			}
 		}
 	}

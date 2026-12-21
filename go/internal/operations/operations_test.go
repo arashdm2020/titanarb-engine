@@ -2,9 +2,11 @@ package operations
 
 import (
 	"context"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/observability"
 	"github.com/titanarb/titanarb-go/internal/telegram"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -26,6 +28,42 @@ func TestSinkPersistsWithoutBlocking(t *testing.T) {
 	}
 	if strings.Contains(string(data), "credential") {
 		t.Fatalf("secret leaked: %s", data)
+	}
+}
+
+func TestDecisionPersistenceAndBackpressureReconcile(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		dir := t.TempDir()
+		if fail {
+			if err := os.Mkdir(filepath.Join(dir, "performance.jsonl"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		writer, err := observability.New(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := &Sink{writer: writer, queue: make(chan Event, 1), done: make(chan struct{})}
+		trace := decisiontrace.Snapshot{ID: "test", Total: decisiontrace.Totals{Started: 3, Terminal: 3}}
+		s.PublishDecision(trace)
+		s.PublishDecision(trace)
+		go s.run()
+		if err := s.Close(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		s.PublishDecision(trace)
+		stats := s.DecisionStats()
+		if stats.Submitted != (LedgerCount{3, 9}) || stats.Dropped != (LedgerCount{2, 6}) ||
+			stats.Queued != (LedgerCount{}) || stats.WriteFailed.Decisions+stats.Persisted.Decisions != 3 ||
+			(stats.WriteFailed.Traces == 1) != fail {
+			t.Fatalf("failed ledger reconciliation fail=%t %+v", fail, stats)
+		}
+		if !fail {
+			data, err := os.ReadFile(filepath.Join(dir, "performance.jsonl"))
+			if err != nil || !strings.Contains(string(data), `"trace_id":"test"`) {
+				t.Fatalf("trace absent from JSONL, err=%v", err)
+			}
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ package opportunity
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"math/big"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/dex"
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/quotes"
@@ -91,6 +93,40 @@ func (q *countingQuoter) Quote(ctx context.Context, r quotes.Request) (quotes.Re
 }
 func token(symbol, address string) config.Token {
 	return config.Token{Symbol: symbol, Address: address, Decimals: 6}
+}
+
+type unknownPrice struct{}
+
+func (unknownPrice) QuoteEconomics(context.Context, config.MarketConfig, config.Token, routes.Route, []Hop) (EconomicQuote, error) {
+	return EconomicQuote{}, decisiontrace.WithReason(decisiontrace.UnknownPrice, errors.New("fixture price unavailable"))
+}
+
+func TestDecisionAttributionSeparatesUnknownAndUnprofitable(t *testing.T) {
+	a, b := "0x0000000000000000000000000000000000000001", "0x0000000000000000000000000000000000000002"
+	market := config.MarketConfig{Tokens: map[string]config.Token{"A": token("A", a), "B": token("B", b)}}
+	p := pools.Pool{Address: "fixture-pool", Token0: a, Token1: b, DEX: pools.UniswapV3, Fee: 500}
+	route := routes.Route{Symbols: []string{"A", "B", "A"}, Hops: []pools.Pool{p, p}}
+	trace := decisiontrace.NewAt(time.Now(), 12, "fixture", 8)
+	ctx := decisiontrace.WithTrace(context.Background(), trace)
+	unknown := NewEconomic(caller{}, market, quoter{}, quoter{}, unknownPrice{}, 1, nil)
+	if _, err := unknown.Evaluate(ctx, route, big.NewInt(1000)); err == nil {
+		t.Fatal("unknown price should fail")
+	}
+	known := New(caller{}, market, quoter{}, quoter{}, StaticCostModel{L2Fee: big.NewInt(90), L1Fee: big.NewInt(90)}, big.NewInt(50), 1, nil)
+	if _, err := known.Evaluate(ctx, route, big.NewInt(1000)); err != nil {
+		t.Fatal(err)
+	}
+	known.SetQuoteBudget(1)
+	known.ResetQuoteCache(1)
+	if _, err := known.Evaluate(ctx, route, big.NewInt(1001)); err == nil {
+		t.Fatal("quote budget should fail")
+	}
+	data := trace.Snapshot(12)
+	if !data.Active || data.Total.Attempted != 3 || data.Total.Completed != 1 || data.Total.Terminal != 3 ||
+		data.Total.Reasons[decisiontrace.UnknownPrice] != 1 || data.Total.Reasons[decisiontrace.Threshold] != 1 ||
+		data.Total.Reasons[decisiontrace.QuoteBudget] != 1 || data.Total.Outcomes[decisiontrace.Deferred] != 1 {
+		t.Fatalf("unknown economics and threshold attribution: %+v", data.Total)
+	}
 }
 func TestEvaluateAndWorkerShutdown(t *testing.T) {
 	a := "0x0000000000000000000000000000000000000001"

@@ -9,6 +9,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/dex"
 	"github.com/titanarb/titanarb-go/internal/fees"
 	"github.com/titanarb/titanarb-go/internal/metrics"
@@ -48,6 +49,7 @@ type Pipeline struct {
 }
 
 type Outcome struct {
+	Code        decisiontrace.Reason
 	Decision    string
 	Reason      string
 	Request     Request
@@ -157,7 +159,29 @@ func (p *Pipeline) Process(ctx context.Context, opp *opportunity.Opportunity) Ou
 	return p.ProcessWithObserver(ctx, opp, nil)
 }
 
-func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opportunity, observer Observer) Outcome {
+func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opportunity, observer Observer) (out Outcome) {
+	if opp != nil && decisiontrace.From(ctx) != nil {
+		var attempt *decisiontrace.Attempt
+		parent := opp.DecisionID
+		if opp.TraceID != decisiontrace.From(ctx).ID() {
+			parent = 0
+		}
+		ctx, attempt = decisiontrace.Begin(ctx, "execution", opportunity.TraceRoute(opp.Route), opp.AmountIn.String(), parent, false)
+		if parent == 0 {
+			attempt.Link(opp.TraceID, opp.DecisionID)
+		}
+		defer func() {
+			status := decisiontrace.ResultFor(out.Code)
+			if out.Decision == "reject" && status == decisiontrace.Eligible {
+				status = decisiontrace.Rejected
+			}
+			if out.Decision == "simulated" {
+				status = decisiontrace.Simulated
+			}
+			attempt.Finish(status, out.Code, false)
+		}()
+	}
+	defer decisiontrace.Start(ctx, "execution", "")()
 	ctx = rpc.WithRequestClass(ctx, rpc.Critical)
 	if opp != nil && p.latestObservedBlock != nil {
 		latestObservedBlock := p.latestObservedBlock()
@@ -166,7 +190,7 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 			if p.metrics != nil {
 				p.metrics.IncCandidateStaleRejected()
 			}
-			return Outcome{Decision: "reject", Reason: "stale candidate: newer chain state observed"}
+			return Outcome{Decision: "reject", Code: decisiontrace.Stale, Reason: "stale candidate: newer chain state observed"}
 		}
 		if p.metrics != nil {
 			switch lag {
@@ -178,44 +202,53 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 		}
 	}
 	if err := p.gate.Check(ctx, time.Now().UTC()); err != nil {
-		return Outcome{Decision: "reject", Reason: "safety gate: " + err.Error()}
+		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.Policy), Reason: "safety gate: " + err.Error()}
 	}
 	plan, err := p.priceRequest(ctx, opp)
 	if err != nil {
-		return Outcome{Decision: "reject", Reason: err.Error()}
+		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.UnknownEconomics), Reason: err.Error()}
 	}
 	req := plan.request
 	calldata, err := req.Calldata()
 	if err != nil {
-		return Outcome{Decision: "reject", Reason: err.Error(), Request: req}
+		return Outcome{Decision: "reject", Code: decisiontrace.Policy, Reason: err.Error(), Request: req}
 	}
 	if p.metrics != nil {
 		p.metrics.IncSimulationAttempts()
 	}
-	sim, err := simulation.Simulate(ctx, p.chain, p.fees, p.wallet.Address().Hex(), p.config.FlashExecutorAddress, calldata, p.config.GasLimitMultiplierBPS)
+	endSimulation := decisiontrace.Start(ctx, "simulation", "")
+	sim, err := simulation.Simulate(decisiontrace.WithRPCStage(ctx, "simulation"), p.chain, p.fees, p.wallet.Address().Hex(), p.config.FlashExecutorAddress, calldata, p.config.GasLimitMultiplierBPS)
+	endSimulation()
 	if err != nil {
 		if p.metrics != nil {
 			p.metrics.IncSimulationFailures()
 		}
 		p.record("trade_failed", opp, "", nil, nil, err.Error())
-		return Outcome{Decision: "reject", Reason: err.Error(), Request: req}
+		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.SimulationFailure), Reason: err.Error(), Request: req}
 	}
+	decisiontrace.Current(ctx).Mark("simulated")
 	premium, err := p.aavePremium(ctx, req.Amount)
 	if err != nil {
-		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim}
+		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.Funding), Reason: err.Error(), Request: req, Simulation: &sim}
 	}
 	terms, l1, err := plan.rates.terms(sim.Fee.FeeEstimate, time.Now())
 	if err != nil {
-		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim}
+		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.UnknownEconomics), Reason: err.Error(), Request: req, Simulation: &sim}
 	}
 	final := req.Steps[len(req.Steps)-1].AmountOutMinimum
 	economics, err := terms.Evaluate(req.Amount, final, premium)
 	if err != nil {
-		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim}
+		return Outcome{Decision: "reject", Code: decisiontrace.UnknownEconomics, Reason: err.Error(), Request: req, Simulation: &sim}
+	}
+	if decisiontrace.Current(ctx) != nil {
+		slack := new(big.Int).Sub(economics.ExpectedProfit, terms.Floor.Units())
+		if usd, err := pricing.ValueUSDMicros(slack, plan.rates.funding, time.Now(), plan.rates.maxAge); err == nil {
+			decisiontrace.Current(ctx).Slack(usd.String())
+		}
 	}
 	l2 := new(big.Int).Sub(terms.Cost.Units(), l1)
 	if !p.economics.current(terms.Version) || req.MinProfit.Cmp(terms.ContractFloor()) < 0 {
-		return Outcome{Decision: "reject", Reason: "economic policy or fee bound changed", Request: req, Simulation: &sim}
+		return Outcome{Decision: "reject", Code: decisiontrace.Policy, Reason: "economic policy or fee bound changed", Request: req, Simulation: &sim}
 	}
 	if observer != nil {
 		repayment := new(big.Int).Add(req.Amount, premium)
@@ -233,26 +266,26 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 			p.metrics.IncPostGasRejections()
 		}
 		p.record("post_gas_rejected", opp, "", economics.ExpectedProfit, premium, "final gas repricing")
-		return Outcome{Decision: "reject", Reason: "unprofitable after final gas repricing", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+		return Outcome{Decision: "reject", Code: decisiontrace.NetProfit, Reason: "unprofitable after final gas repricing", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
 	if p.config.DryRun || p.config.ExecutionMode != "live" || !p.config.BroadcastEnabled {
 		p.record("simulation_succeeded", opp, "", economics.ExpectedProfit, premium, "broadcast disabled")
-		return Outcome{Decision: "simulated", Reason: "broadcast disabled", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+		return Outcome{Decision: "simulated", Code: decisiontrace.OK, Reason: "broadcast disabled", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
 	if !sim.Fee.Calibrated {
-		return Outcome{Decision: "reject", Reason: "route costs lack pinned-fork calibration", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+		return Outcome{Decision: "reject", Code: decisiontrace.Policy, Reason: "route costs lack pinned-fork calibration", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
 	priorityFee, err := p.chain.MaxPriorityFeePerGas(ctx)
 	if err != nil || priorityFee == nil || priorityFee.Sign() < 0 || priorityFee.Cmp(sim.Fee.FeeCap) > 0 {
-		return Outcome{Decision: "reject", Reason: "priority fee outside validated fee cap", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.Policy), Reason: "priority fee outside validated fee cap", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
 	nonce, err := p.wallet.NextNonce(ctx)
 	if err != nil {
-		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.RPCFailure), Reason: err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
 	if !p.economics.current(terms.Version) {
 		p.wallet.Release(nonce)
-		return Outcome{Decision: "reject", Reason: "economic policy changed", Request: req, Simulation: &sim}
+		return Outcome{Decision: "reject", Code: decisiontrace.Policy, Reason: "economic policy changed", Request: req, Simulation: &sim}
 	}
 	limit := sim.Fee.GasLimit
 	if observer != nil {
@@ -262,7 +295,7 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 	if err != nil {
 		p.wallet.Release(nonce)
 		p.record("trade_failed", opp, "", economics.ExpectedProfit, premium, err.Error())
-		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.RPCFailure), Reason: err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
 	if p.metrics != nil {
 		p.metrics.IncTransactionsBroadcast()
@@ -274,13 +307,13 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 			p.metrics.IncTransactionsFailed()
 		}
 		p.record("trade_failed", opp, hash, economics.ExpectedProfit, premium, receiptResult.Err.Error())
-		return Outcome{Decision: "sent", Reason: receiptResult.Err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit, TxHash: hash, Receipt: receiptResult.Receipt}
+		return Outcome{Decision: "sent", Code: rpc.DecisionReason(receiptResult.Err, decisiontrace.RPCFailure), Reason: receiptResult.Err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit, TxHash: hash, Receipt: receiptResult.Receipt}
 	}
 	if p.metrics != nil {
 		p.metrics.IncTransactionsSucceeded()
 	}
 	p.recordReceipt("trade_success", opp, hash, economics.ExpectedProfit, premium, receiptResult.Receipt, plan.rates, sim.Fee.Timestamp)
-	return Outcome{Decision: "confirmed", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit, TxHash: hash, Receipt: receiptResult.Receipt}
+	return Outcome{Decision: "confirmed", Code: decisiontrace.OK, Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit, TxHash: hash, Receipt: receiptResult.Receipt}
 }
 
 func candidateIsFresh(sourceBlock, latestObservedBlock, maxStalenessBlocks uint64) bool {

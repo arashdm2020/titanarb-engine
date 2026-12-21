@@ -49,3 +49,41 @@ func TestLatestStateWinsWithoutBlockQueue(t *testing.T) {
 		t.Fatalf("scheduler stats coalesced=%d latest=%d", s.BlocksCoalesced(), s.LatestBlock())
 	}
 }
+
+func TestEverySubmittedHeadIsDispatchedOrExplicitlyDiscarded(t *testing.T) {
+	var mu sync.Mutex
+	discarded := make(map[string]int)
+	triggered := make(chan Trigger, 1)
+	s := New(func(_ context.Context, trigger Trigger) { triggered <- trigger })
+	s.SetDiscardObserver(func(_ Trigger, reason string) {
+		mu.Lock()
+		defer mu.Unlock()
+		discarded[reason]++
+	})
+	var writers sync.WaitGroup
+	for block := uint64(1); block <= 64; block++ {
+		writers.Add(1)
+		go func() { defer writers.Done(); s.Submit(Trigger{Block: block, ObservedAt: time.Now()}) }()
+	}
+	writers.Wait()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { s.Run(ctx); close(done) }()
+	defer cancel()
+	select {
+	case trigger := <-triggered:
+		if trigger.Block != 64 || trigger.StartedAt.Before(trigger.EnqueuedAt) || trigger.EnqueuedAt.Before(trigger.ObservedAt) {
+			t.Fatalf("newest trigger or timing lost: %+v", trigger)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("scheduler did not dispatch")
+	}
+	cancel()
+	<-done
+	s.Submit(Trigger{Block: 65})
+	mu.Lock()
+	defer mu.Unlock()
+	if discarded["stale"]+discarded["superseded"] != 63 || discarded["cancelled"] != 1 {
+		t.Fatalf("head accounting mismatch: %+v", discarded)
+	}
+}

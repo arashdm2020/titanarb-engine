@@ -444,6 +444,9 @@ func TestDecisionCycleWithSyncDoesNotTriggerHistoricalGetLogs(t *testing.T) {
 	if report.NoQuoteReason != "market_state_sync_lagging" {
 		t.Fatalf("no_quote_reason=%s", report.NoQuoteReason)
 	}
+	if report.Decisions.Active || report.Decisions.AppliedState != 100 || report.Decisions.ObservedHead != 1000 || report.Decisions.StateReady {
+		t.Fatalf("empty cycle confused observed and applied state: %+v", report.Decisions)
+	}
 }
 
 type syncFakeCaller struct {

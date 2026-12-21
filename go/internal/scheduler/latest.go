@@ -13,6 +13,9 @@ type Trigger struct {
 	Block      uint64
 	Hash       string
 	ObservedAt time.Time
+	EnqueuedAt time.Time
+	StartedAt  time.Time
+	Provider   string
 }
 
 type Handler func(context.Context, Trigger)
@@ -24,6 +27,17 @@ type Latest struct {
 	handler   Handler
 	coalesced atomic.Uint64
 	latest    atomic.Uint64
+	stopped   bool
+	discard   func(Trigger, string)
+}
+
+// SetDiscardObserver is called before running the scheduler.
+func (s *Latest) SetDiscardObserver(fn func(Trigger, string)) { s.discard = fn }
+
+func (s *Latest) discarded(trigger Trigger, reason string) {
+	if s.discard != nil {
+		s.discard(trigger, reason)
+	}
 }
 
 func New(handler Handler) *Latest {
@@ -34,24 +48,30 @@ func New(handler Handler) *Latest {
 // already pending, it is superseded by this newer state.
 func (s *Latest) Submit(trigger Trigger) {
 	if trigger.ObservedAt.IsZero() {
-		trigger.ObservedAt = time.Now().UTC()
+		trigger.ObservedAt = time.Now()
 	}
-	for {
-		current := s.latest.Load()
-		if trigger.Block <= current {
-			return
-		}
-		if s.latest.CompareAndSwap(current, trigger.Block) {
-			break
-		}
-	}
+	trigger.EnqueuedAt = time.Now()
 	s.mu.Lock()
-	if s.pending != nil {
+	if s.stopped {
+		s.mu.Unlock()
+		s.discarded(trigger, "cancelled")
+		return
+	}
+	if trigger.Block <= s.latest.Load() {
+		s.mu.Unlock()
+		s.discarded(trigger, "stale")
+		return
+	}
+	previous := s.pending
+	if previous != nil {
 		s.coalesced.Add(1)
 	}
-	copy := trigger
-	s.pending = &copy
+	s.latest.Store(trigger.Block)
+	s.pending = &trigger
 	s.mu.Unlock()
+	if previous != nil {
+		s.discarded(*previous, "superseded")
+	}
 	select {
 	case s.wake <- struct{}{}:
 	default:
@@ -59,17 +79,31 @@ func (s *Latest) Submit(trigger Trigger) {
 }
 
 func (s *Latest) Run(ctx context.Context) {
+	defer func() {
+		s.mu.Lock()
+		s.stopped = true
+		pending := s.pending
+		s.pending = nil
+		s.mu.Unlock()
+		if pending != nil {
+			s.discarded(*pending, "cancelled")
+		}
+	}()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-s.wake:
 			for {
+				if ctx.Err() != nil {
+					return
+				}
 				trigger, ok := s.take()
 				if !ok {
 					break
 				}
 				if s.handler != nil {
+					trigger.StartedAt = time.Now()
 					s.handler(ctx, trigger)
 				}
 			}

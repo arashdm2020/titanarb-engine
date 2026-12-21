@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/dex"
 	"github.com/titanarb/titanarb-go/internal/fees"
 	"github.com/titanarb/titanarb-go/internal/opportunity"
@@ -83,7 +86,8 @@ func (c *economicChain) SendRawTransaction(context.Context, string) (string, err
 }
 
 func TestDetectorAndPipelineShareDepeggedPolicyAndActualRouteCost(t *testing.T) {
-	ctx := context.Background()
+	trace := decisiontrace.NewAt(time.Now(), 42, "fixture", 32)
+	ctx := decisiontrace.WithTrace(context.Background(), trace)
 	chain := &economicChain{now: time.Now().Unix()}
 	token := config.Token{Symbol: "USDC", Address: testAddress(1), Decimals: 6, USDFeed: testAddress(4)}
 	market := config.MarketConfig{ETHUSDFeed: testAddress(3), SequencerUptimeFeed: testAddress(5), AavePool: testAddress(6),
@@ -144,5 +148,111 @@ func TestDetectorAndPipelineShareDepeggedPolicyAndActualRouteCost(t *testing.T) 
 	}
 	if out := p.Process(ctx, opp); out.Decision != "reject" || out.Reason != "candidate economic policy changed" {
 		t.Fatalf("old policy reached execution: %+v", out)
+	}
+	cycle := trace.Snapshot(42)
+	simulations := 0
+	for _, span := range cycle.Spans {
+		if span.Stage == "simulation" && span.EndNS >= span.StartNS && span.Decision != 0 {
+			simulations++
+		}
+	}
+	if cycle.Total.Outcomes[decisiontrace.Simulated] != 1 || cycle.Total.Reasons[decisiontrace.Policy] != 2 ||
+		cycle.Total.Terminal != 3 || cycle.Entries[0].ProfitSlackMicro != "2536000" ||
+		simulations != 2 {
+		t.Fatalf("simulation and policy attribution mismatch: %+v", cycle)
+	}
+}
+
+func TestMeasureEconomicScreeningRPCOverhead(t *testing.T) {
+	now := time.Now().Unix()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID     int
+			Method string
+			Params []json.RawMessage
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "bad fixture request", http.StatusBadRequest)
+			return
+		}
+		var result any
+		switch req.Method {
+		case "eth_getBlockByNumber":
+			result = map[string]string{"timestamp": fmt.Sprintf("0x%x", now)}
+		case "eth_estimateGas":
+			result = "0x186a0"
+		case "eth_gasPrice":
+			result = "0x3b9aca00"
+		case "eth_call":
+			var call map[string]string
+			if len(req.Params) == 0 || json.Unmarshal(req.Params[0], &call) != nil {
+				http.Error(w, "bad call fixture", http.StatusBadRequest)
+				return
+			}
+			if call["to"] == testAddress(10) {
+				result = economicWords(1, 0, 0, 0, 0, 1_000_000_000)
+			} else {
+				fixture := &economicChain{now: now}
+				raw, err := fixture.EthCall(r.Context(), call)
+				if err != nil {
+					http.Error(w, "unknown call fixture", http.StatusBadRequest)
+					return
+				}
+				result = raw
+			}
+		default:
+			http.Error(w, "unknown method fixture", http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+	}))
+	defer server.Close()
+	chain := rpc.New(server.URL, time.Second, 0, nil)
+	service := fees.New(chain, testAddress(10), testAddress(3), 0)
+	makeCtx := func() (context.Context, *decisiontrace.Trace, *decisiontrace.Attempt) {
+		trace := decisiontrace.NewAt(time.Now(), 42, "fixture", 32)
+		ctx := rpc.WithRequestMetadata(decisiontrace.WithTrace(context.Background(), trace), "legacy", 42)
+		ctx, entry := decisiontrace.Begin(ctx, "screen", "fixture", "1000", 0, true)
+		return ctx, trace, entry
+	}
+	legacyCtx, legacyTrace, legacyAttempt := makeCtx()
+	if _, err := service.Estimate(legacyCtx, 5_000_000, []byte{1, 2, 3, 4}); err != nil {
+		t.Fatal(err)
+	}
+	legacyAttempt.Finish(decisiontrace.Eligible, decisiontrace.OK, true)
+	legacy := legacyTrace.Snapshot(42).RPCRequests["legacy"]
+	if legacy != 4 {
+		t.Fatalf("legacy economics RPCs = %d", legacy)
+	}
+	cfg := config.Config{ChainID: 42161, PriceMaxStalenessSeconds: 300, FlashExecutorAddress: testAddress(7),
+		UniswapV3Adapter: testAddress(8), CamelotV3Adapter: testAddress(9), DeadlineSeconds: 30, GasLimitMultiplierBPS: 10_000}
+	settings := runtimeconfig.Defaults(runtimeconfig.Balanced)
+	model := newRouteEconomics(cfg, chain, service, func() runtimeconfig.Settings { return settings }, testAddress(11))
+	for _, tt := range []struct {
+		token config.Token
+		price uint64
+	}{
+		{config.Token{Symbol: "USDC", Address: testAddress(1), Decimals: 6, USDFeed: testAddress(4)}, 4},
+		{config.Token{Symbol: "WETH", Address: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1", Decimals: 18}, 2},
+	} {
+		ctx, trace, entry := makeCtx()
+		market := config.MarketConfig{ETHUSDFeed: testAddress(3), Tokens: map[string]config.Token{
+			tt.token.Symbol: tt.token, "TKN": {Symbol: "TKN", Address: testAddress(2), Decimals: 18},
+		}}
+		route := routes.Route{Symbols: []string{tt.token.Symbol, "TKN", tt.token.Symbol}}
+		hops := []opportunity.Hop{
+			{Pool: pools.Pool{DEX: pools.UniswapV3}, AmountIn: big.NewInt(1000), AmountOut: big.NewInt(1500), Fee: 500},
+			{Pool: pools.Pool{DEX: pools.CamelotV3}, AmountIn: big.NewInt(1500), AmountOut: big.NewInt(2000)},
+		}
+		if _, err := model.QuoteEconomics(ctx, market, tt.token, route, hops); err != nil {
+			t.Fatal(err)
+		}
+		entry.Finish(decisiontrace.Eligible, decisiontrace.OK, true)
+		s := trace.Snapshot(42)
+		price, gas := s.RPCRequests["screen_economic_price"], s.RPCRequests["screen_economic_gas"]
+		if price != tt.price || gas != 4 || len(s.RPCRequests) != 2 {
+			t.Fatalf("%s screening counters %+v", tt.token.Symbol, s.RPCRequests)
+		}
+		t.Logf("%s cold economics RPCs legacy=%d current=%d price=%d gas=%d", tt.token.Symbol, legacy, price+gas, price, gas)
 	}
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/control"
 	"github.com/titanarb/titanarb-go/internal/dashboard"
 	"github.com/titanarb/titanarb-go/internal/decision"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/dex"
 	"github.com/titanarb/titanarb-go/internal/execution"
 	"github.com/titanarb/titanarb-go/internal/fees"
@@ -176,6 +177,7 @@ func main() {
 					view.ReconciliationPending = report.ReconcilePending
 					view.ReconcileUnitsDone, view.ReconcileUnitsTotal = report.ReconcileUnitsDone, report.ReconcileUnitsTotal
 					view.SyncLagBlocks, view.NoQuoteReason = report.SyncLagBlocks, report.NoQuoteReason
+					view.Decision, view.Ledger = report.Decisions, operationSink.DecisionStats()
 				}
 				return dashboard.FormatMarket(view)
 			},
@@ -202,11 +204,15 @@ func main() {
 	var marketScheduler *scheduler.Latest
 	if marketEngine != nil {
 		var recordedCoalesced uint64
+		var reportedLedgerLoss uint64
 		executionAssets := assetSet(marketCfg.ExecutionAssets())
 		marketScheduler = scheduler.New(func(runCtx context.Context, trigger scheduler.Trigger) {
 			marketBusy.Store(true)
 			defer marketBusy.Store(false)
 			cycleStarted := time.Now()
+			trace := decisiontrace.NewAt(trigger.ObservedAt, trigger.Block, trigger.Provider, 512)
+			trace.Interval(0, "producer_dispatch", trigger.Provider, trigger.ObservedAt, trigger.EnqueuedAt)
+			trace.Interval(0, "scheduler_queue", "", trigger.EnqueuedAt, trigger.StartedAt)
 			before := m.Snapshot()
 			settings := runtimeconfig.Defaults(runtimeconfig.Balanced)
 			if runtimeRisk != nil {
@@ -227,8 +233,26 @@ func main() {
 				cycleCtx, stopStale = cancelWhenSuperseded(timeoutCtx, marketScheduler.LatestBlock, trigger.Block, maxWorkLag)
 			}
 			defer stopStale()
-			report, cycleErr := marketEngine.CycleAtWithSearchOptions(cycleCtx, trigger.Block, settings.RouteSearchDepth, routeBudget(settings), settings.VolatilityWeight, searchOptions)
-			latestMarketReport.Store(&report)
+			trace.Interval(0, "cycle_setup", "", trigger.StartedAt, time.Now())
+			endMarket := decisiontrace.Start(decisiontrace.WithTrace(cycleCtx, trace), "market_cycle", "")
+			report, cycleErr := marketEngine.CycleAtWithSearchOptions(decisiontrace.WithTrace(cycleCtx, trace), trigger.Block, settings.RouteSearchDepth, routeBudget(settings), settings.VolatilityWeight, searchOptions)
+			endMarket()
+			defer func() {
+				trace.End()
+				report.Decisions = trace.Snapshot(marketScheduler.LatestBlock())
+				latestMarketReport.Store(&report)
+				if operationSink != nil {
+					operationSink.PublishDecision(report.Decisions)
+					stats := operationSink.DecisionStats()
+					lost := stats.Dropped.Traces + stats.WriteFailed.Traces
+					if lost > reportedLedgerLoss {
+						reportedLedgerLoss = lost
+						log.Event(logger.Warn, "decision_ledger_loss", "market", "decision trace persistence loss observed",
+							map[string]any{"dropped": stats.Dropped, "write_failed": stats.WriteFailed,
+								"recent_losses": stats.RecentLosses, "loss_detail_overflow": stats.LossOverflow})
+					}
+				}
+			}()
 			if cycleErr != nil {
 				if errors.Is(cycleErr, context.Canceled) || cycleCtx.Err() == context.Canceled {
 					latestBlock := marketScheduler.LatestBlock()
@@ -263,6 +287,7 @@ func main() {
 						log.Event(logger.Info, string(outcome.Type), "market", "profitable candidate detected", fields)
 						alert(operationSink, observability.Opportunities, string(outcome.Type), telegram.Info, "profitable candidate detected", fields)
 						if outcome.Opportunity != nil && !routeStartsAndEndsWithExecutionAsset(outcome.Opportunity.Route.Symbols, executionAssets) {
+							recordPolicyDecision(trace, outcome.Opportunity)
 							fields["execution_eligible"] = false
 							fields["decision"] = "market_only_dynamic_universe"
 							log.Event(logger.Info, "dynamic_candidate_found", "market", "profitable dynamic-universe candidate is not in execution allow-list", fields)
@@ -270,7 +295,7 @@ func main() {
 							continue
 						}
 						if executionPipeline != nil {
-							criticalCtx := rpc.WithRequestMetadata(rpc.WithRequestClass(ctx, rpc.Critical), "execution", trigger.Block)
+							criticalCtx := rpc.WithRequestMetadata(rpc.WithRequestClass(decisiontrace.WithTrace(ctx, trace), rpc.Critical), "execution", trigger.Block)
 							executionCtx, cancelExecution := context.WithTimeout(criticalCtx, 45*time.Second)
 							result := executionPipeline.Process(executionCtx, outcome.Opportunity)
 							cancelExecution()
@@ -278,7 +303,7 @@ func main() {
 								stale++
 							}
 							log.Event(logger.Info, "execution_"+result.Decision, "execution", result.Reason, map[string]any{"tx_hash": result.TxHash})
-							tradeFields := map[string]any{"decision": result.Decision, "reason": result.Reason, "tx_hash": result.TxHash}
+							tradeFields := map[string]any{"decision": result.Decision, "reason": result.Reason, "reason_code": result.Code, "trace_id": trace.ID(), "tx_hash": result.TxHash}
 							if result.FinalProfit != nil {
 								tradeFields["expected_profit"] = result.FinalProfit.String()
 							}
@@ -291,6 +316,8 @@ func main() {
 								category, severity = observability.Errors, telegram.Warning
 							}
 							alert(operationSink, category, "execution_"+result.Decision, severity, result.Reason, tradeFields)
+						} else if outcome.Opportunity != nil {
+							recordPolicyDecision(trace, outcome.Opportunity)
 						}
 					}
 				default:
@@ -298,6 +325,7 @@ func main() {
 				}
 			}
 		eventsDrained:
+			trace.End()
 			if phase4Engine != nil && report.FullReconcile {
 				stats, refreshErr := phase4Engine.Refresh(cycleCtx, boundedHopDepth(settings.RouteSearchDepth), routeBudget(settings))
 				if refreshErr != nil {
@@ -339,7 +367,8 @@ func main() {
 			fields := map[string]any{
 				"block": report.StateBlock, "full_reconcile": report.FullReconcile, "cycles": len(report.Routes),
 				"routes_recomputed": report.RoutesRecomputed, "routes_reused": report.RoutesReused, "routes_evaluated_cycle": report.RoutesEvaluated,
-				"quotes": after.Quotes - before.Quotes, "quote_failures": quoteFailed,
+				"routes_selected_cycle": report.RoutesSelected,
+				"quotes":                after.Quotes - before.Quotes, "quote_failures": quoteFailed,
 				"rejected_min_profit": rejected, "profitable_candidates": found, "stale_candidates": stale,
 				"candidate_lag_1_admitted":       after.CandidateLag1Admitted - before.CandidateLag1Admitted,
 				"candidate_lag_2_admitted":       after.CandidateLag2Admitted - before.CandidateLag2Admitted,
@@ -468,6 +497,21 @@ func main() {
 			log.Event(logger.Info, "market_cycle", "market", "market cycle complete", fields)
 			publish(operationSink, observability.Performance, "market_cycle", telegram.Info, "market cycle complete", fields)
 		})
+		marketScheduler.SetDiscardObserver(func(trigger scheduler.Trigger, why string) {
+			reason := decisiontrace.Superseded
+			switch why {
+			case "stale":
+				reason = decisiontrace.Stale
+			case "cancelled":
+				reason = decisiontrace.ContextCancelled
+			}
+			trace := decisiontrace.NewAt(trigger.ObservedAt, trigger.Block, trigger.Provider, 1)
+			trace.Interval(0, "producer_dispatch", trigger.Provider, trigger.ObservedAt, trigger.EnqueuedAt)
+			trace.Interval(0, "scheduler_queue", "", trigger.EnqueuedAt, time.Now())
+			// A discarded head never acquired an applied-state snapshot.
+			trace.State(0, false, reason)
+			operationSink.PublishDecision(trace.Snapshot(marketScheduler.LatestBlock()))
+		})
 		if executionPipeline != nil {
 			executionPipeline.SetLatestBlockSource(marketScheduler.LatestBlock)
 		}
@@ -520,7 +564,7 @@ func main() {
 					log.Event(logger.Warn, "health_check_failed", "market", "invalid newHeads block number", nil)
 					continue
 				}
-				marketScheduler.Submit(scheduler.Trigger{Block: blockNumber, Hash: event.Hash, ObservedAt: time.Now().UTC()})
+				marketScheduler.Submit(scheduler.Trigger{Block: blockNumber, Hash: event.Hash, ObservedAt: event.ObservedAt, Provider: event.Provider})
 			}
 		case <-pollTicker.C:
 			if marketScheduler == nil || w.Connected() {
@@ -537,7 +581,7 @@ func main() {
 				publish(operationSink, observability.Errors, "rpc_degraded", telegram.Warning, "HTTP fallback block poll failed", map[string]any{"error_type": fmt.Sprintf("%T", pollErr)})
 				continue
 			}
-			marketScheduler.Submit(scheduler.Trigger{Block: latestBlock, ObservedAt: time.Now().UTC()})
+			marketScheduler.Submit(scheduler.Trigger{Block: latestBlock, ObservedAt: time.Now(), Provider: "http_poll"})
 		case <-healthTicker.C:
 			report := monitor.Check(ctx)
 			if report.Status != health.Healthy {
@@ -581,6 +625,7 @@ func main() {
 				view.ReconciliationPending = report.ReconcilePending
 				view.ReconcileUnitsDone, view.ReconcileUnitsTotal = report.ReconcileUnitsDone, report.ReconcileUnitsTotal
 				view.SyncLagBlocks, view.NoQuoteReason = report.SyncLagBlocks, report.NoQuoteReason
+				view.Decision, view.Ledger = report.Decisions, operationSink.DecisionStats()
 			}
 			message := dashboard.FormatMarket(view)
 			alert(operationSink, observability.Performance, "operational_summary", telegram.Info, message, map[string]any{"blocks": snapshot.BlocksReceived, "routes": snapshot.RoutesEvaluated, "quotes": snapshot.Quotes, "opportunities": snapshot.Opportunities, "rpc_errors": snapshot.RPCErrors, "wss_disconnects": snapshot.WSSDisconnects, "transactions": snapshot.TransactionsBroadcast})
@@ -1149,6 +1194,13 @@ func addMarketSyncFields(fields map[string]any, report market.CycleReport) {
 	fields["market_state_sync_lagging"] = report.MarketStateSyncLagging
 }
 
+func recordPolicyDecision(trace *decisiontrace.Trace, opp *opportunity.Opportunity) {
+	ctx := decisiontrace.WithTrace(context.Background(), trace)
+	_, entry := decisiontrace.Begin(ctx, "execution_policy", opportunity.TraceRoute(opp.Route), opp.AmountIn.String(), 0, false)
+	entry.Link(opp.TraceID, opp.DecisionID)
+	entry.Finish(decisiontrace.Rejected, decisiontrace.Policy, false)
+}
+
 func cancelWhenSuperseded(parent context.Context, latest func() uint64, source, tolerance uint64) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(parent)
 	if latest == nil || source == 0 {
@@ -1479,11 +1531,23 @@ func runForcedTrade(ctx context.Context, cfg forcedTradeConfig, engine forcedOpp
 		failForcedTrade(sink, log, "forced_trade_failed", "latest block unavailable: "+err.Error(), fields)
 		return
 	}
+	trace := decisiontrace.NewAt(time.Now(), stateBlock, "forced_observation", 128)
+	ctx = decisiontrace.WithTrace(ctx, trace)
+	defer func() {
+		trace.End()
+		sink.PublishDecision(trace.Snapshot(stateBlock))
+	}()
+	start := time.Now()
 	opp, err := engine.ForcedOpportunity(ctx, stateBlock, cfg.Route, cfg.Amount)
+	trace.Interval(0, "discovery", "", start, time.Now())
 	if err != nil {
+		reason := rpc.DecisionReason(err, decisiontrace.Incomplete)
+		_, entry := decisiontrace.Begin(ctx, "forced_discovery", strings.Join(cfg.Route, "|"), cfg.Amount.String(), 0, false)
+		entry.Finish(decisiontrace.ResultFor(reason), reason, false)
 		failForcedTrade(sink, log, "forced_trade_failed", err.Error(), fields)
 		return
 	}
+	trace.State(opp.SourceBlock, opp.SourceBlock != 0, "")
 	mergeFields(fields, opportunityTelemetry(opp))
 	fields["source_block"] = opp.SourceBlock
 
@@ -1497,6 +1561,8 @@ func runForcedTrade(ctx context.Context, cfg forcedTradeConfig, engine forcedOpp
 	resultFields := cloneAnyMap(fields)
 	resultFields["decision"] = outcome.Decision
 	resultFields["reason"] = outcome.Reason
+	resultFields["reason_code"] = outcome.Code
+	resultFields["trace_id"] = trace.ID()
 	resultFields["tx_hash"] = outcome.TxHash
 	if outcome.FinalProfit != nil {
 		resultFields["final_net_profit"] = outcome.FinalProfit.String()

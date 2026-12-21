@@ -18,6 +18,8 @@ type NewBlockEvent struct {
 	Number    string
 	Hash      string
 	Timestamp string
+	ObservedAt time.Time
+	Provider string
 }
 type Client struct {
 	url        string
@@ -215,7 +217,8 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, out chan<- NewB
 				n, err := strconv.ParseUint(msg.Params.Result.Number, 0, 64); if err != nil { continue }
 				c.mu.Lock(); if n<=c.lastBlock { c.mu.Unlock(); continue }; c.lastBlock=n; if len(c.states)>0 { c.states[c.active].heads++ }; c.mu.Unlock()
 				select {
-				case out <- NewBlockEvent{msg.Params.Result.Number, msg.Params.Result.Hash, msg.Params.Result.Timestamp}:
+				case out <- NewBlockEvent{Number: msg.Params.Result.Number, Hash: msg.Params.Result.Hash,
+					Timestamp: msg.Params.Result.Timestamp, ObservedAt: time.Now(), Provider: c.ActiveProvider()}:
 					c.metrics.IncBlocks()
 				case <-ctx.Done():
 					received <- ctx.Err()

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/graph"
 )
 
@@ -72,10 +73,15 @@ func (o Optimizer) Optimize(ctx context.Context, evaluator Evaluator, asset stri
 		}()
 	}
 	go func() {
-		for _, amount := range amounts {
+		for i, amount := range amounts {
 			select {
 			case jobs <- amount:
 			case <-ctx.Done():
+				for _, skipped := range amounts[i:] {
+					_, entry := decisiontrace.Begin(ctx, "sizing_sample", route.String(), skipped.String(), 0, false)
+					reason := decisiontrace.ErrorReason(ctx.Err(), decisiontrace.ContextCancelled)
+					entry.Finish(decisiontrace.Cancelled, reason, false)
+				}
 				close(jobs)
 				wg.Wait()
 				close(results)

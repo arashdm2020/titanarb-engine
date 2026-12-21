@@ -14,6 +14,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/cache"
 	"github.com/titanarb/titanarb-go/internal/config"
 	"github.com/titanarb/titanarb-go/internal/decision"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/graph"
 	"github.com/titanarb/titanarb-go/internal/metrics"
 	"github.com/titanarb/titanarb-go/internal/nearmiss"
@@ -133,6 +134,7 @@ type Snapshot struct {
 }
 
 type CycleReport struct {
+	Decisions                decisiontrace.Snapshot
 	StateBlock               uint64
 	FullReconcile            bool
 	DirtyPools               uint64
@@ -142,6 +144,7 @@ type CycleReport struct {
 	OptimizerDuration        time.Duration
 	OptimizerRuns            uint64
 	OptimizerSamples         uint64
+	RoutesSelected           uint64
 	RoutesEvaluated          uint64
 	Duration                 time.Duration
 	Routes                   []routes.Route
@@ -764,6 +767,38 @@ func (e *Engine) RequiresFullReconcile(maxHops, maxRoutes int, options SearchOpt
 // CycleAtWithSearchOptions lets runtime risk profiles widen or narrow the
 // read-only market search envelope without touching execution safety gates.
 func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64, maxHops, maxRoutes int, volatilityWeight float64, options SearchOptions) (report CycleReport, err error) {
+	trace := decisiontrace.From(ctx)
+	if trace == nil {
+		trace = decisiontrace.NewAt(time.Now(), stateBlock, "market", 256)
+		ctx = decisiontrace.WithTrace(ctx, trace)
+	}
+	stateStarted := time.Now()
+	var stateEnded time.Time
+	defer func() {
+		if stateEnded.IsZero() {
+			stateEnded = time.Now()
+		}
+		trace.Interval(0, "state_application", "", stateStarted, stateEnded)
+		var reason decisiontrace.Reason
+		if err != nil {
+			reason = rpc.DecisionReason(err, decisiontrace.Incomplete)
+		}
+		switch {
+		case reason != "":
+		case report.MarketStateIncomplete || !report.RouteCacheReady:
+			reason = decisiontrace.Incomplete
+		case report.NoQuoteReason == "incremental_refresh_deferred":
+			reason = decisiontrace.Stale
+		}
+		trace.State(e.getLastStateBlock(), report.MarketStateComplete && report.RouteCacheReady, reason)
+		report.Decisions = trace.Snapshot(report.DecisionLatestHead)
+		report.RejectionReasons = make(map[string]int)
+		for reason, count := range report.Decisions.Total.Reasons {
+			if reason != decisiontrace.OK {
+				report.RejectionReasons[string(reason)] = int(count)
+			}
+		}
+	}()
 	lastStateAtStart := e.getLastStateBlock()
 	tracker := newDetectorStageTracker(stateBlock, lastStateAtStart, nil)
 	defer func() {
@@ -901,9 +936,11 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 	})
 	affected := routesAffectedBy(routesFound, dirty, forceAllEvaluation)
 	if len(refresh.UnresolvedDirty) > 0 {
+		beforeFilter := affected
 		before := len(affected)
 		affected = routesWithoutPools(affected, refresh.UnresolvedDirty)
 		report.RoutesSkippedUnresolved = uint64(before - len(affected))
+		recordSkipped(ctx, beforeFilter, affected, decisiontrace.Incomplete)
 	}
 	e.reviveDirtyRouteMemory(affected, stateBlock)
 	tracker.SetAffectedRoutes(uint64(len(affected)))
@@ -916,6 +953,7 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 	e.cycles = uint64(len(routesFound))
 	e.statsMu.Unlock()
 	tracker.Stage(stagePreQuote)
+	stateEnded = time.Now()
 	quoteStarted := time.Now()
 	if e.evaluator != nil {
 		e.evaluator.PrepareQuoteCache(stateBlock, dirty, options.PersistentQuoteCache)
@@ -930,7 +968,7 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 	report.OptimizerDuration = evaluation.OptimizerDuration
 	report.OptimizerRuns = evaluation.OptimizerRuns
 	report.OptimizerSamples = evaluation.OptimizerSamples
-	report.RoutesEvaluated = evaluation.RoutesEvaluated
+	report.RoutesSelected, report.RoutesEvaluated = evaluation.RoutesSelected, evaluation.RoutesEvaluated
 	e.recentNearMisses = mergeNearMisses(e.recentNearMisses, evaluation.NearMisses, 100)
 	report.TopNearMisses = nearmiss.Snapshot(e.recentNearMisses, 10)
 	report.RouteScores = nearmiss.Distribution(evaluation.NearMisses)
@@ -967,9 +1005,9 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 		} else {
 			report.NoQuoteReason = "no_dirty_routes"
 		}
-	} else if evaluation.RoutesEvaluated == 0 {
+	} else if evaluation.RoutesSelected == 0 {
 		report.NoQuoteReason = "prequote_or_quote_budget"
-	} else if len(evaluation.NearMisses) == 0 {
+	} else if evaluation.RoutesEvaluated == 0 {
 		report.NoQuoteReason = "no_complete_economic_evaluation"
 	}
 	report.OptimizerRequested = evaluation.OptimizerRequested
@@ -1637,6 +1675,7 @@ type evaluationReport struct {
 	OptimizerRequested      uint64
 	OptimizerSamples        uint64
 	RoutesEvaluated         uint64
+	RoutesSelected          uint64
 	OptimizerDuration       time.Duration
 	NearMisses              []nearmiss.Record
 	OptimizerBudget         map[string]int
@@ -1694,6 +1733,7 @@ func (e *Engine) evaluate(ctx context.Context, candidates []routes.Route, option
 		assetCandidates := byAsset[asset]
 		amount, ok := e.amounts[asset]
 		if !ok {
+			recordSkipped(ctx, assetCandidates, nil, decisiontrace.Funding)
 			// Discovery remains asset-agnostic, but economics are unsafe without
 			// an asset-specific notional. Skip rather than reuse another token's
 			// raw units or manufacture a USD conversion.
@@ -1707,7 +1747,10 @@ func (e *Engine) evaluate(ctx context.Context, candidates []routes.Route, option
 		}
 		tracker.Stage(stageRouteSelection)
 		evaluationCandidates, selection := e.selectEvaluationCandidates(assetCandidates, assetOptions, signals, volatilityWeight, stateBlock)
+		recordSkipped(ctx, assetCandidates, evaluationCandidates, decisiontrace.SelectionBudget)
+		selected := evaluationCandidates
 		evaluationCandidates, usedQuotes := boundRoutesByQuoteCost(evaluationCandidates, assetQuoteBudget)
+		recordSkipped(ctx, selected, evaluationCandidates, decisiontrace.QuoteBudget)
 		tracker.AddRoutesSelected(len(evaluationCandidates))
 		selection = summarizeBoundedSelection(evaluationCandidates, selection)
 		if usedQuotes > remainingQuotes {
@@ -1723,9 +1766,14 @@ func (e *Engine) evaluate(ctx context.Context, candidates []routes.Route, option
 		report.NewSelected += uint64(selection.New)
 		report.CrossVenueQuoted += uint64(selection.CrossVenue)
 		report.SameDEXQuoted += uint64(selection.SameDEX)
-		report.AvgPreQuoteScore = combineAverages(report.AvgPreQuoteScore, report.RoutesEvaluated, selection.AvgScore, uint64(len(evaluationCandidates)))
-		report.RoutesEvaluated += uint64(len(evaluationCandidates))
+		report.AvgPreQuoteScore = combineAverages(report.AvgPreQuoteScore, report.RoutesSelected, selection.AvgScore, uint64(len(evaluationCandidates)))
+		report.RoutesSelected += uint64(len(evaluationCandidates))
 		evaluated := e.evaluateCurrent(ctx, evaluationCandidates, amount, stateBlock, selection.Scores, tracker)
+		for _, item := range evaluated {
+			if item.quoteSuccessful {
+				report.RoutesEvaluated++
+			}
+		}
 		allEvaluated = append(allEvaluated, evaluated...)
 		e.updateRouteFailures(evaluated)
 		e.updateRouteMemory(evaluated, stateBlock)
@@ -1748,6 +1796,17 @@ func (e *Engine) evaluate(ctx context.Context, candidates []routes.Route, option
 		}
 		tracker.Stage(stageOptimizerSelection)
 		optimizerCandidates := selectOptimizerCandidates(append([]evaluatedRoute(nil), evaluated...), optimizerLimit)
+		if decisiontrace.From(ctx) != nil {
+			planned := make(map[string]bool, len(optimizerCandidates))
+			for _, candidate := range optimizerCandidates {
+				planned[routeKey(candidate.route)] = true
+			}
+			for _, item := range evaluated {
+				if optimizerEligible(item) && !planned[routeKey(item.route)] {
+					deferOptimization(ctx, item.route, item.decisionID)
+				}
+			}
+		}
 		if len(optimizerCandidates) > 0 {
 			pending = append(pending, pendingOptimization{asset: asset, amount: amount, candidates: optimizerCandidates})
 		}
@@ -1767,6 +1826,7 @@ func (e *Engine) evaluate(ctx context.Context, candidates []routes.Route, option
 			assetsRemaining := len(pending) - index
 			if remainingBudget < 2 || assetsRemaining < 1 {
 				for _, candidate := range item.candidates {
+					deferOptimization(ctx, candidate.route, candidate.decisionID)
 					report.OptimizerRequested += uint64(samplesForScore(candidate.score, options.OptimizerSamplesPerRoute, options.NormalOptimizerSamples))
 					report.RoutesSkippedDeep++
 				}
@@ -1778,8 +1838,10 @@ func (e *Engine) evaluate(ctx context.Context, candidates []routes.Route, option
 			}
 		}
 		optimizerStarted := time.Now()
+		endOptimization := decisiontrace.Start(ctx, "optimization", "")
 		tracker.Stage(stageOptimizer)
 		optimized := e.optimizeRoutes(ctx, item.asset, item.candidates, item.amount, options.OptimizerSamplesPerRoute, options.NormalOptimizerSamples, assetBudget, options.AdaptiveOptimizer, options.EarlyStop)
+		endOptimization()
 		report.OptimizerDuration += time.Since(optimizerStarted)
 		report.OptimizerRuns += optimized.OptimizerRuns
 		report.OptimizerRequested += optimized.OptimizerRequested
@@ -1860,6 +1922,7 @@ func (e *Engine) publishUniverseFeedback(evaluated []evaluatedRoute) {
 }
 
 type evaluatedRoute struct {
+	decisionID      uint64
 	route           routes.Route
 	score           *big.Int
 	nearMiss        *nearmiss.Record
@@ -1867,6 +1930,48 @@ type evaluatedRoute struct {
 	preQuoteScore   int64
 	quoteSuccessful bool
 	quoteAgeBlocks  uint64
+}
+
+func deferOptimization(ctx context.Context, route routes.Route, parent uint64) {
+	_, entry := decisiontrace.Begin(ctx, "optimization", opportunity.TraceRoute(route), "", parent, false)
+	entry.Finish(decisiontrace.Deferred, decisiontrace.OptimizationBudget, false)
+}
+
+func finishOptimization(ctx context.Context, entry *decisiontrace.Attempt, best optimizer.OptimalLoan, min, max *big.Int) {
+	reason := decisiontrace.NoFeasibleSize
+	switch {
+	case ctx.Err() != nil:
+		reason = decisiontrace.ErrorReason(ctx.Err(), decisiontrace.NoFeasibleSize)
+	case max.Cmp(min) < 0:
+		reason = decisiontrace.Funding
+	case best.Amount != nil:
+		entry.Mark("optimized")
+		reason = decisiontrace.OK
+	}
+	entry.Finish(decisiontrace.ResultFor(reason), reason, false)
+}
+
+func recordSkipped(ctx context.Context, candidates, selected []routes.Route, reason decisiontrace.Reason) {
+	if decisiontrace.From(ctx) == nil {
+		return
+	}
+	kept := make(map[string]int, len(selected))
+	for _, route := range selected {
+		kept[routeKey(route)]++
+	}
+	for _, route := range candidates {
+		key := routeKey(route)
+		if kept[key] > 0 {
+			kept[key]--
+			continue
+		}
+		_, entry := decisiontrace.Begin(ctx, "skipped", opportunity.TraceRoute(route), "", 0, false)
+		outcome := decisiontrace.ResultFor(reason)
+		if reason == decisiontrace.Funding {
+			outcome = decisiontrace.Deferred
+		}
+		entry.Finish(outcome, reason, false)
+	}
 }
 
 func (e *Engine) evaluateCurrent(ctx context.Context, candidates []routes.Route, amount *big.Int, stateBlock uint64, preQuoteScores map[string]int64, tracker *detectorStageTracker) []evaluatedRoute {
@@ -1889,7 +1994,8 @@ func (e *Engine) evaluateCurrent(ctx context.Context, candidates []routes.Route,
 				op, err := e.evaluator.Evaluate(quoteCtx, route, amount)
 				if err != nil || op == nil || op.ExpectedProfit == nil {
 					if e.shadow != nil {
-						e.shadow.Observe(route, e.market, nearmiss.Record{Route: route.String(), AmountIn: amount, QuoteSuccessful: false, RejectionReason: "incomplete economic evaluation", Timestamp: time.Now().UTC()}, stateBlock)
+						code := rpc.DecisionReason(err, decisiontrace.UnknownEconomics)
+						e.shadow.Observe(route, e.market, nearmiss.Record{Route: route.String(), AmountIn: amount, QuoteSuccessful: false, RejectionReason: string(code), Timestamp: time.Now().UTC()}, stateBlock)
 					}
 					tracker.RouteEvaluationFinished(false)
 					results <- evaluatedRoute{route: route, preQuoteScore: preQuoteScores[routeKey(route)]}
@@ -1905,14 +2011,15 @@ func (e *Engine) evaluateCurrent(ctx context.Context, candidates []routes.Route,
 					e.shadow.Observe(route, e.market, record, stateBlock)
 				}
 				tracker.RouteEvaluationFinished(true)
-				results <- evaluatedRoute{route: route, score: new(big.Int).Set(op.ExpectedProfit), nearMiss: &record, routeScore: record.Score, preQuoteScore: preQuoteScores[routeKey(route)], quoteSuccessful: true, quoteAgeBlocks: quoteAgeBlocks(stateBlock, forcedRouteSourceBlock(route))}
+				results <- evaluatedRoute{decisionID: op.DecisionID, route: route, score: new(big.Int).Set(op.ExpectedProfit), nearMiss: &record, routeScore: record.Score, preQuoteScore: preQuoteScores[routeKey(route)], quoteSuccessful: true, quoteAgeBlocks: quoteAgeBlocks(stateBlock, forcedRouteSourceBlock(route))}
 			}
 		}()
 	}
-	for _, route := range candidates {
+	for i, route := range candidates {
 		select {
 		case jobs <- route:
 		case <-ctx.Done():
+			recordSkipped(ctx, candidates[i:], nil, decisiontrace.ContextCancelled)
 			close(jobs)
 			wg.Wait()
 			close(results)
@@ -2227,11 +2334,12 @@ func dedupeRoutes(candidates []routes.Route) []routes.Route {
 }
 
 type optimizerCandidate struct {
-	route     routes.Route
-	score     int64
-	netProfit *big.Int
-	minProfit *big.Int
-	gap       *big.Int
+	decisionID uint64
+	route      routes.Route
+	score      int64
+	netProfit  *big.Int
+	minProfit  *big.Int
+	gap        *big.Int
 }
 
 func selectOptimizerCandidates(evaluated []evaluatedRoute, limit int) []optimizerCandidate {
@@ -2256,7 +2364,7 @@ func selectOptimizerCandidates(evaluated []evaluatedRoute, limit int) []optimize
 		if !optimizerEligible(item) {
 			continue
 		}
-		candidate := optimizerCandidate{route: item.route, score: item.routeScore}
+		candidate := optimizerCandidate{route: item.route, score: item.routeScore, decisionID: item.decisionID}
 		if item.nearMiss != nil {
 			if item.nearMiss.NetProfit != nil {
 				candidate.netProfit = new(big.Int).Set(item.nearMiss.NetProfit)
@@ -2655,6 +2763,7 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 		requestedSamples := samplesForScore(candidate.score, samples, normalSamples)
 		report.OptimizerRequested += uint64(requestedSamples)
 		if remaining < 2 {
+			deferOptimization(ctx, route, candidate.decisionID)
 			report.RoutesSkippedDeep++
 			continue
 		}
@@ -2672,8 +2781,9 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 		if minimum.Sign() <= 0 {
 			minimum = new(big.Int).Set(current)
 		}
+		optCtx, entry := decisiontrace.Begin(ctx, "optimization", opportunity.TraceRoute(route), current.String(), candidate.decisionID, false)
 		best, err := e.optimizer.Optimize(
-			ctx,
+			optCtx,
 			adapter,
 			asset,
 			graphRoute,
@@ -2683,6 +2793,7 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 		remaining -= minInt(best.Evaluated, remaining)
 
 		if err != nil && best.AnalyticalAmount == nil {
+			finishOptimization(ctx, entry, best, minimum, max)
 			report.RoutesProbeOnly++
 			report.RoutesSkippedDeep++
 			continue
@@ -2690,6 +2801,7 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 
 		deepSamples := allocatedSamples - best.Evaluated
 		if (earlyStop && shouldStopOptimizerAfterProbe(candidate, best, current)) || deepSamples < 2 {
+			finishOptimization(ctx, entry, best, minimum, max)
 			report.RoutesProbeOnly++
 			report.RoutesSkippedDeep++
 			if best.Amount != nil && best.NetProfit != nil && best.NetProfit.Sign() > 0 {
@@ -2697,7 +2809,7 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 					Symbols: append([]string(nil), route.Symbols...),
 					Hops:    append([]pools.Pool(nil), route.Hops...),
 				}
-				_, _ = e.evaluator.Evaluate(ctx, optimizedRoute, best.Amount)
+				_, _ = e.evaluator.Evaluate(optCtx, optimizedRoute, best.Amount)
 			}
 			continue
 		}
@@ -2708,7 +2820,7 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 		}
 		refinedMin, refinedMax := refineOptimizerRange(minimum, max, anchor)
 		deep, err := e.optimizer.Optimize(
-			ctx,
+			optCtx,
 			adapter,
 			asset,
 			graphRoute,
@@ -2721,6 +2833,7 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 		if err == nil && deep.NetProfit != nil && (best.NetProfit == nil || deep.NetProfit.Cmp(best.NetProfit) > 0) {
 			best = deep
 		}
+		finishOptimization(ctx, entry, best, minimum, max)
 
 		// Optimizer-selected amount becomes the evaluation amount only when
 		// economics are positive. Negative candidates remain rejected.
@@ -2729,7 +2842,7 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 				Symbols: append([]string(nil), route.Symbols...),
 				Hops:    append([]pools.Pool(nil), route.Hops...),
 			}
-			_, _ = e.evaluator.Evaluate(ctx, optimizedRoute, best.Amount)
+			_, _ = e.evaluator.Evaluate(optCtx, optimizedRoute, best.Amount)
 		}
 	}
 	if report.OptimizerRequested > report.OptimizerSamples {
@@ -2759,10 +2872,11 @@ func (e *Engine) optimizeRoutesLegacy(ctx context.Context, asset string, candida
 			minimum = new(big.Int).Set(current)
 		}
 		report.OptimizerRuns++
-		best, err := e.optimizer.Optimize(ctx, optimizerAdapter{evaluator: e.evaluator}, asset, graphRoute, optimizer.Range{Min: minimum, Max: max, Samples: minInt(allocated, 3)})
+		optCtx, entry := decisiontrace.Begin(ctx, "optimization", opportunity.TraceRoute(candidate.route), current.String(), candidate.decisionID, false)
+		best, err := e.optimizer.Optimize(optCtx, optimizerAdapter{evaluator: e.evaluator}, asset, graphRoute, optimizer.Range{Min: minimum, Max: max, Samples: minInt(allocated, 3)})
 		report.OptimizerSamples += uint64(best.Evaluated)
 		if (err == nil || best.AnalyticalAmount != nil) && minInt(allocated, 3) < allocated {
-			deep, deepErr := e.optimizer.Optimize(ctx, optimizerAdapter{evaluator: e.evaluator}, asset, graphRoute, optimizer.Range{Min: minimum, Max: max, Samples: allocated})
+			deep, deepErr := e.optimizer.Optimize(optCtx, optimizerAdapter{evaluator: e.evaluator}, asset, graphRoute, optimizer.Range{Min: minimum, Max: max, Samples: allocated})
 			report.OptimizerSamples += uint64(deep.Evaluated)
 			if deepErr == nil && deep.NetProfit != nil && (best.NetProfit == nil || deep.NetProfit.Cmp(best.NetProfit) > 0) {
 				best = deep
@@ -2771,8 +2885,9 @@ func (e *Engine) optimizeRoutesLegacy(ctx context.Context, asset string, candida
 		} else {
 			report.RoutesProbeOnly++
 		}
+		finishOptimization(ctx, entry, best, minimum, max)
 		if best.Amount != nil && best.NetProfit != nil && best.NetProfit.Sign() > 0 {
-			_, _ = e.evaluator.Evaluate(ctx, candidate.route, best.Amount)
+			_, _ = e.evaluator.Evaluate(optCtx, candidate.route, best.Amount)
 		}
 	}
 	return report

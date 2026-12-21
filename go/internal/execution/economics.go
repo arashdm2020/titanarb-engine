@@ -10,10 +10,12 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/fees"
 	"github.com/titanarb/titanarb-go/internal/opportunity"
 	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/routes"
+	"github.com/titanarb/titanarb-go/internal/rpc"
 	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
 	"github.com/titanarb/titanarb-go/internal/simulation"
 	"github.com/titanarb/titanarb-go/internal/wallet"
@@ -85,7 +87,8 @@ func (m *RouteEconomics) QuoteEconomics(ctx context.Context, market config.Marke
 		return opportunity.EconomicQuote{}, err
 	}
 	return opportunity.EconomicQuote{Terms: plan.terms, ParentCost: plan.parent,
-		MinOutput: plan.request.Steps[len(plan.request.Steps)-1].AmountOutMinimum}, nil
+		MinOutput:   plan.request.Steps[len(plan.request.Steps)-1].AmountOutMinimum,
+		FundingRate: plan.rates.funding, MaxRateAge: plan.rates.maxAge}, nil
 }
 
 func (m *RouteEconomics) prepare(ctx context.Context, market config.MarketConfig, token config.Token, opp *opportunity.Opportunity) (pricedRequest, error) {
@@ -96,16 +99,17 @@ func (m *RouteEconomics) prepare(ctx context.Context, market config.MarketConfig
 	}
 	policy := m.policy()
 	if err := policy.Validate(); err != nil || policy.UpdatedAt.IsZero() {
-		return pricedRequest{}, fmt.Errorf("invalid economic policy")
+		return pricedRequest{}, decisiontrace.WithReason(decisiontrace.Policy, fmt.Errorf("invalid economic policy"))
 	}
 	if !opp.PolicyVersion.IsZero() && opp.PolicyVersion != policy.UpdatedAt {
-		return pricedRequest{}, fmt.Errorf("candidate economic policy changed")
+		return pricedRequest{}, decisiontrace.WithReason(decisiontrace.Policy, fmt.Errorf("candidate economic policy changed"))
 	}
 	maxAge := time.Duration(m.cfg.PriceMaxStalenessSeconds) * time.Second
 	now := time.Now().UTC()
-	native, err := m.fees.ReadRate(ctx, pricing.Asset{ChainID: m.cfg.ChainID, Decimals: 18}, market.ETHUSDFeed, now, maxAge)
+	priceCtx := decisiontrace.WithScopedRPCStage(ctx, "economic_price")
+	native, err := m.fees.ReadRate(priceCtx, pricing.Asset{ChainID: m.cfg.ChainID, Decimals: 18}, market.ETHUSDFeed, now, maxAge)
 	if err != nil {
-		return pricedRequest{}, err
+		return pricedRequest{}, decisiontrace.WithReason(rpc.DecisionReason(err, decisiontrace.UnknownPrice), err)
 	}
 	asset := pricing.Asset{ChainID: m.cfg.ChainID, Address: common.HexToAddress(token.Address), Decimals: token.Decimals}
 	funding := native
@@ -113,9 +117,9 @@ func (m *RouteEconomics) prepare(ctx context.Context, market config.MarketConfig
 	if strings.EqualFold(token.Address, "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1") && token.Decimals == 18 {
 		funding.Asset = asset
 	} else {
-		funding, err = m.fees.ReadRate(ctx, asset, token.USDFeed, now, maxAge)
+		funding, err = m.fees.ReadRate(priceCtx, asset, token.USDFeed, now, maxAge)
 		if err != nil {
-			return pricedRequest{}, err
+			return pricedRequest{}, decisiontrace.WithReason(rpc.DecisionReason(err, decisiontrace.UnknownPrice), err)
 		}
 	}
 	floorUSD, err := pricing.ParseUSDFloor(string(policy.MinProfitUSD))
@@ -126,7 +130,8 @@ func (m *RouteEconomics) prepare(ctx context.Context, market config.MarketConfig
 	if err != nil {
 		return pricedRequest{}, err
 	}
-	request, err := buildRequest(ctx, m.chain, m.cfg, market, opp, floor.Units())
+	gasCtx := decisiontrace.WithScopedRPCStage(ctx, "economic_gas")
+	request, err := buildRequest(gasCtx, m.chain, m.cfg, market, opp, floor.Units())
 	if err != nil {
 		return pricedRequest{}, err
 	}
@@ -134,9 +139,9 @@ func (m *RouteEconomics) prepare(ctx context.Context, market config.MarketConfig
 	if err != nil {
 		return pricedRequest{}, err
 	}
-	fee, err := simulation.Estimate(ctx, m.chain, m.fees, m.sender, m.cfg.FlashExecutorAddress, data, m.cfg.GasLimitMultiplierBPS)
+	fee, err := simulation.Estimate(gasCtx, m.chain, m.fees, m.sender, m.cfg.FlashExecutorAddress, data, m.cfg.GasLimitMultiplierBPS)
 	if err != nil {
-		return pricedRequest{}, err
+		return pricedRequest{}, decisiontrace.WithReason(rpc.DecisionReason(err, decisiontrace.UnknownGas), err)
 	}
 	rates := routeRates{native: native, funding: funding, floor: floor, maxAge: maxAge, version: policy.UpdatedAt}
 	terms, parent, err := rates.terms(fee.FeeEstimate, time.Now())
