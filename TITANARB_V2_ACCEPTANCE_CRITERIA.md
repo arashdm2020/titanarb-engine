@@ -1,6 +1,6 @@
 # TitanArb V2 — Acceptance Criteria
 
-**Version:** 1.0.0 · **Date:** 2026-12-20 · **Status:** proposed normative baseline for owner review; implementation and live authorization pending.
+**Version:** 1.1.0 · **Date:** 2026-12-21 · **Status:** Revised development plan. Live authorization pending.
 **Repository:** https://github.com/arashdm2020/titanarb-engine · **Audited source:** `eb5b64b139fe84cbb8a1cbdfbbf426cf5e10a478` (master, 2026-09-06).
 
 ## 1. Gate semantics
@@ -35,6 +35,12 @@ Never claim fork tests passed without an actual fork; use repo-specific targets 
 | AC10 / R13 | 7 days continuous representative read-only/shadow (T), zero broadcasts and production signer unavailable by design; no unexplained drift or decision/fee mismatches; no critical telemetry drops, fault/kill/recovery drills passed; compare legacy/new and independent replay with denominator and limitations; all prior gates PASS; record p50/p95/p99, costs and budget misses, operational playbook/rollback. | shadow counters and independent receipts/signer logs, benchmark report, approved release checklist |
 | AC11 / R13 | separate explicit owner approval, signed policy/caps and exact reviewed deployment version; dry-run preflight, capped live canary, verified receipts and PnL reconciliation incl. reverts, cap never exceeded, kill switch demonstrated without forcing a trade; halt on violations/unknowns; promotion reviewed independent of trade count; absence of opportunities NOT failure if attribution correct, but profitability remains unproven. | release authorization, caps, deployment hashes, canary evidence and owner sign-off |
 | AC12 / R14 | marginal infrastructure benefit and cost quantified versus A, no purchased resources without approval; per new venue/funding protocol differential/security/fork tests, allowlist and replay review, rerun affected gates, rollback ready. | cost/latency ADR and test artifact |
+
+### Evidence mapping for roadmap v1.1
+
+P03-A through P03-E are work orders under AC03. Track each separately. B1 requires a redacted provider matrix and a verified pre-state route. B2 requires the contiguous dataset manifest. B3 requires pre-state fixtures and receipt reconciliation. C1/C2 require independent causal comparisons, survival, competition and ordering evidence with uncertainty. D reports comparable networks or explicit data limitations. E requires cost scenarios, probability provenance, break-even sensitivity and an owner decision. Unsupported data cannot count as zero. Never promote on a successful probe alone.
+
+CP00–CP07 follow AC10. Apply Roadmap §8 proof requirements and record each outcome in docs/v2/evidence/CPnn/. Require CP07 acceptance and revalidation of affected gates before AC11. Preserve separate owner authorization for live activity.
 
 ## 3. Performance acceptance definitions
 Proposed T budgets, subject to measured workload and owner-reviewed change: ready local single-hop quote p95 <=5ms (including representative tick crossings; stratify extreme cases); active local evaluation of current 256-route reference universe p99 <=20ms for screening and separately measure sizing; state-ready p99 <=100ms after observed canonical head on chosen infrastructure (not sequencer inclusion-to-head time); canonical applied state lag p95 <=1 block in stable representative conditions; zero remote calls for ready-state local screening; benchmark aim >=100 completed route eval/s and >=1,000 local hop quote/s on declared hardware/workload. These are distinct throughput and latency workloads, not cumulative promises. End-to-end head→decision→simulation→submit deadline determined from verified regime, state freshness and measured latencies; if cannot meet safety budget do not promote live just because compute target passes. Count active/empty/skipped cycles separately; report GC, CPU, RSS, backlog p99, max and dropped/late count. Run multiple seeds and repeat samples; benchmark full scan vs incremental crossover and stress on scaled graphs. No false speedup from dropping routes. Report p99 confidence/sample count and exact time window, no fabricated baselines.
