@@ -132,6 +132,7 @@ type Snapshot struct {
 type Trace struct {
 	mu       sync.Mutex
 	origin   time.Time
+	now      func() time.Time
 	capacity int
 	data     Snapshot
 	ended    time.Time
@@ -143,8 +144,18 @@ func NewAt(observed time.Time, head uint64, source string, capacity int) *Trace 
 	if observed.IsZero() {
 		observed = time.Now()
 	}
-	return &Trace{origin: observed, capacity: max(capacity, 0), data: Snapshot{
-		Version: 1, ID: fmt.Sprintf("%d-%d", observed.UnixNano(), nextTrace.Add(1)), Source: Source(source),
+	return newTrace(fmt.Sprintf("%d-%d", observed.UnixNano(), nextTrace.Add(1)), observed, head, source, capacity, time.Now)
+}
+
+// NewReplay records historical decisions on a fixed simulated block clock.
+// Replay spans represent simulated time, independent of host execution speed.
+func NewReplay(id string, at time.Time, head uint64, capacity int) *Trace {
+	return newTrace(id, at, head, "replay", capacity, func() time.Time { return at })
+}
+
+func newTrace(id string, observed time.Time, head uint64, source string, capacity int, now func() time.Time) *Trace {
+	return &Trace{origin: observed, now: now, capacity: max(capacity, 0), data: Snapshot{
+		Version: 1, ID: id, Source: Source(source),
 		ObservedAt: observed.UTC(), ObservedHead: head,
 		Total:       Totals{Outcomes: make(map[Outcome]uint64), Reasons: make(map[Reason]uint64)},
 		RPCRequests: make(map[string]uint64),
@@ -210,7 +221,7 @@ func Begin(ctx context.Context, kind, route, amount string, parent uint64, evalu
 	if t == nil {
 		return ctx, nil
 	}
-	start := time.Now()
+	start := t.now()
 	t.mu.Lock()
 	t.data.Total.Started++
 	id := t.data.Total.Started
@@ -276,7 +287,7 @@ func (a *Attempt) Finish(outcome Outcome, reason Reason, economicsComplete bool)
 	}
 	a.done = true
 	a.entry.Outcome, a.entry.Reason = outcome, reason
-	a.entry.ElapsedNS = time.Since(a.start)
+	a.entry.ElapsedNS = t.now().Sub(a.start)
 	t.data.Total.Terminal++
 	t.data.Total.Outcomes[outcome]++
 	t.data.Total.Reasons[reason]++
@@ -308,9 +319,9 @@ func Start(ctx context.Context, stage, source string) func() {
 	if t == nil {
 		return func() {}
 	}
-	start := time.Now()
+	start := t.now()
 	id := Current(ctx).ID()
-	return func() { t.Interval(id, stage, source, start, time.Now()) }
+	return func() { t.Interval(id, stage, source, start, t.now()) }
 }
 
 func (t *Trace) offset(at time.Time) time.Duration { return max(0, at.Sub(t.origin)) }
@@ -349,7 +360,7 @@ func (t *Trace) End() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.ended.IsZero() {
-		t.ended = time.Now()
+		t.ended = t.now()
 	}
 }
 
@@ -360,7 +371,7 @@ func (t *Trace) Snapshot(latest uint64) Snapshot {
 	s.LatestHead = latest
 	end := t.ended
 	if end.IsZero() {
-		end = time.Now()
+		end = t.now()
 	}
 	s.ElapsedNS = t.offset(end)
 	s.Active = s.Total.Attempted > 0

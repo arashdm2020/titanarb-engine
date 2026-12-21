@@ -1,0 +1,41 @@
+{
+  "plan": {
+    "schema_version": 1,
+    "chain_id": 42161,
+    "first": {
+      "number": 250000000,
+      "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5"
+    },
+    "last": {
+      "number": 250000000,
+      "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5"
+    },
+    "provider": "arbitrum-public",
+    "provenance": "arbitrum-one-logs-only-probe",
+    "protocol_version": "nitro",
+    "adapter_version": "capture-probe-v1",
+    "receipt_format": "arbitrum-nitro-receipts-v1"
+  },
+  "plan_sha256": "69d1b8d0bcca74d024e44784f7f53fcd7d1ba4c15e796836c9b3caf7f7490567",
+  "data_sha256": "dfcaab38fd9043a9f4c74445ffcf285e1da0a5f83bc5e602f935d409b5deb57b",
+  "captured_blocks": 1,
+  "first_captured": {
+    "number": 250000000,
+    "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+    "parent_hash": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+    "timestamp_utc": "2024-09-04T12:42:17Z"
+  },
+  "last_captured": {
+    "number": 250000000,
+    "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+    "parent_hash": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+    "timestamp_utc": "2024-09-04T12:42:17Z"
+  },
+  "complete_utc_days": 0,
+  "gaps": [],
+  "capture_status": "COMPLETE",
+  "rpc_calls": 5,
+  "requests_per_second": 2,
+  "request_budget": 5,
+  "timeout": "15s"
+}

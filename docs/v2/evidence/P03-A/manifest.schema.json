@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TitanArb historical replay manifest v1",
+  "type": "object",
+  "required": ["plan", "plan_sha256", "data_sha256", "captured_blocks", "complete_utc_days", "gaps"],
+  "properties": {
+    "plan": { "$ref": "#/$defs/plan" },
+    "plan_sha256": { "$ref": "#/$defs/checksum" },
+    "data_sha256": { "$ref": "#/$defs/checksum" },
+    "captured_blocks": { "type": "integer", "minimum": 0 },
+    "first_captured": { "$ref": "#/$defs/block" },
+    "last_captured": { "$ref": "#/$defs/block" },
+    "complete_utc_days": { "type": "integer", "minimum": 0 },
+    "gaps": { "type": "array", "items": { "$ref": "#/$defs/gap" } },
+    "capture_status": { "enum": ["COMPLETE", "BLOCKED"] },
+    "rpc_calls": { "type": "integer", "minimum": 0 },
+    "request_budget": { "type": "integer", "minimum": 1 },
+    "requests_per_second": { "type": "integer", "minimum": 1 },
+    "timeout": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "checksum": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "hash": { "type": "string", "pattern": "^0x[0-9a-fA-F]{64}$" },
+    "label": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,95}$" },
+    "anchor": {
+      "type": "object",
+      "required": ["number", "hash"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "hash": { "$ref": "#/$defs/hash" }
+      },
+      "additionalProperties": false
+    },
+    "block": {
+      "type": "object",
+      "required": ["number", "hash", "parent_hash", "timestamp_utc"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "hash": { "$ref": "#/$defs/hash" },
+        "parent_hash": { "$ref": "#/$defs/hash" },
+        "timestamp_utc": { "type": "string", "format": "date-time", "pattern": "Z$" }
+      },
+      "additionalProperties": false
+    },
+    "state_call": {
+      "type": "object",
+      "required": ["id", "to", "data"],
+      "properties": {
+        "id": { "$ref": "#/$defs/label" },
+        "to": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+        "data": { "type": "string", "pattern": "^0x([0-9a-fA-F]{2}){4,65536}$" }
+      },
+      "additionalProperties": false
+    },
+    "gap": {
+      "type": "object",
+      "required": ["first", "last", "reason"],
+      "properties": {
+        "first": { "type": "integer", "minimum": 1 },
+        "last": { "type": "integer", "minimum": 1 },
+        "reason": { "type": "string", "pattern": "^[A-Z_]+$" }
+      },
+      "additionalProperties": false
+    },
+    "plan": {
+      "type": "object",
+      "required": ["schema_version", "chain_id", "first", "last", "provider", "provenance", "protocol_version", "adapter_version", "receipt_format"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "chain_id": { "type": "integer", "minimum": 1 },
+        "first": { "$ref": "#/$defs/anchor" },
+        "last": { "$ref": "#/$defs/anchor" },
+        "provider": { "$ref": "#/$defs/label" },
+        "provenance": { "$ref": "#/$defs/label" },
+        "protocol_version": { "$ref": "#/$defs/label" },
+        "adapter_version": { "$ref": "#/$defs/label" },
+        "receipt_format": { "enum": ["evm-receipts-v1", "arbitrum-nitro-receipts-v1"] },
+        "state_calls": { "type": "array", "items": { "$ref": "#/$defs/state_call" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}
