@@ -140,5 +140,5 @@ func callback(fn func() string, fallback string) string {
 }
 
 func formatSettings(s runtimeconfig.Settings) string {
-	return fmt.Sprintf("🧠 Risk: %s\n🎯 Min profit: $%.2f\n📉 Max price impact: %d bps\n↔️ Slippage: %d bps\n💧 Liquidity utilization: %.0f%%\n🔎 Optimizer depth: %d\n🧭 Route depth: %d\n🌊 Volatility weight: %.2f", s.Profile, s.MinProfitUSD, s.MaxPriceImpactBPS, s.SlippageBPS, s.LiquidityUtilization*100, s.OptimizerDepth, s.RouteSearchDepth, s.VolatilityWeight)
+	return fmt.Sprintf("🧠 Risk: %s\n🎯 Min profit: $%s\n📉 Max price impact: %d bps\n↔️ Slippage: %d bps\n💧 Liquidity utilization: %.0f%%\n🔎 Optimizer depth: %d\n🧭 Route depth: %d\n🌊 Volatility weight: %.2f", s.Profile, s.MinProfitUSD, s.MaxPriceImpactBPS, s.SlippageBPS, s.LiquidityUtilization*100, s.OptimizerDepth, s.RouteSearchDepth, s.VolatilityWeight)
 }

@@ -1897,7 +1897,7 @@ func (e *Engine) evaluateCurrent(ctx context.Context, candidates []routes.Route,
 				}
 				tracker.Stage(stageEconomicEvaluation)
 				reason := ""
-				if op.MinProfit != nil && op.ExpectedProfit.Cmp(op.MinProfit) <= 0 {
+				if op.MinProfit != nil && op.ExpectedProfit.Cmp(op.MinProfit) < 0 {
 					reason = "profitability threshold not met"
 				}
 				record := nearmiss.FromOpportunity(op, reason, time.Since(started), failures[routeKey(route)])
@@ -2479,7 +2479,7 @@ func (a optimizerAdapter) Evaluate(ctx context.Context, asset string, route grap
 	return optimizer.Evaluation{
 		Amount:     new(big.Int).Set(amount),
 		NetProfit:  new(big.Int).Set(op.ExpectedProfit),
-		Executable: op.ExpectedProfit != nil && op.ExpectedProfit.Sign() > 0,
+		Executable: op.MinProfit != nil && op.ExpectedProfit.Sign() > 0 && op.ExpectedProfit.Cmp(op.MinProfit) >= 0,
 	}, nil
 }
 
@@ -2682,7 +2682,7 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 		report.OptimizerSamples += uint64(best.Evaluated)
 		remaining -= minInt(best.Evaluated, remaining)
 
-		if err != nil {
+		if err != nil && best.AnalyticalAmount == nil {
 			report.RoutesProbeOnly++
 			report.RoutesSkippedDeep++
 			continue
@@ -2702,7 +2702,11 @@ func (e *Engine) optimizeRoutes(ctx context.Context, asset string, candidates []
 			continue
 		}
 
-		refinedMin, refinedMax := refineOptimizerRange(minimum, max, best.Amount)
+		anchor := best.Amount
+		if anchor == nil {
+			anchor = best.AnalyticalAmount
+		}
+		refinedMin, refinedMax := refineOptimizerRange(minimum, max, anchor)
 		deep, err := e.optimizer.Optimize(
 			ctx,
 			adapter,
@@ -2757,7 +2761,7 @@ func (e *Engine) optimizeRoutesLegacy(ctx context.Context, asset string, candida
 		report.OptimizerRuns++
 		best, err := e.optimizer.Optimize(ctx, optimizerAdapter{evaluator: e.evaluator}, asset, graphRoute, optimizer.Range{Min: minimum, Max: max, Samples: minInt(allocated, 3)})
 		report.OptimizerSamples += uint64(best.Evaluated)
-		if err == nil && minInt(allocated, 3) < allocated {
+		if (err == nil || best.AnalyticalAmount != nil) && minInt(allocated, 3) < allocated {
 			deep, deepErr := e.optimizer.Optimize(ctx, optimizerAdapter{evaluator: e.evaluator}, asset, graphRoute, optimizer.Range{Min: minimum, Max: max, Samples: allocated})
 			report.OptimizerSamples += uint64(deep.Evaluated)
 			if deepErr == nil && deep.NetProfit != nil && (best.NetProfit == nil || deep.NetProfit.Cmp(best.NetProfit) > 0) {
@@ -2827,10 +2831,14 @@ func maxInt(a, b int) int {
 }
 
 func shouldStopOptimizerAfterProbe(candidate optimizerCandidate, best optimizer.OptimalLoan, current *big.Int) bool {
-	if best.NetProfit == nil {
+	profit := best.NetProfit
+	if best.AnalyticalNetProfit != nil && best.Amount == nil {
+		profit = best.AnalyticalNetProfit
+	}
+	if profit == nil {
 		return true
 	}
-	if best.NetProfit.Sign() > 0 {
+	if profit.Sign() > 0 {
 		return false
 	}
 	if candidate.score < 2_000 {
@@ -2849,7 +2857,7 @@ func shouldStopOptimizerAfterProbe(candidate optimizerCandidate, best optimizer.
 	if limit.Sign() <= 0 {
 		limit = big.NewInt(1)
 	}
-	return new(big.Int).Neg(best.NetProfit).Cmp(limit) > 0
+	return new(big.Int).Neg(profit).Cmp(limit) > 0
 }
 
 func minInt(a, b int) int {

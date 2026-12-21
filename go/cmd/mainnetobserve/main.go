@@ -25,6 +25,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/quotes"
 	"github.com/titanarb/titanarb-go/internal/routes"
 	"github.com/titanarb/titanarb-go/internal/rpc"
+	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
 	"github.com/titanarb/titanarb-go/internal/safety"
 )
 
@@ -61,11 +62,6 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	minimum, err := executionMinProfit()
-	if err != nil {
-		fail(err)
-	}
-
 	m := metrics.New()
 	chain := rpc.New(cfg.HTTPRPCURL, 15*time.Second, 1, m)
 	chainID, err := chain.ChainID(ctx)
@@ -74,7 +70,9 @@ func main() {
 	}
 	feeService := fees.New(chain, market.ArbGasInfo, market.ETHUSDFeed, safetyMarginBPS())
 	gate := safety.New(chain, market.ETHUSDFeed, market.SequencerUptimeFeed, time.Duration(cfg.PriceMaxStalenessSeconds)*time.Second, time.Duration(cfg.SequencerGraceSeconds)*time.Second)
-	pipeline, err := execution.NewPipeline(cfg, market, chain, feeService, gate, minimum, profit.New(filepath.Join("runtime", "mainnet-observation.jsonl")), m)
+	settings := runtimeconfig.Defaults(runtimeconfig.Balanced)
+	policy := func() runtimeconfig.Settings { return settings }
+	pipeline, err := execution.NewPipeline(cfg, market, chain, feeService, gate, policy, profit.New(filepath.Join("runtime", "mainnet-observation.jsonl")), m)
 	if err != nil {
 		fail(err)
 	}
@@ -83,7 +81,11 @@ func main() {
 	}
 
 	discoverer := pools.NewDiscoverer(chain, market.UniswapFactory, market.CamelotFactory, market.UniswapFeeTiers)
-	evaluator := opportunity.New(chain, market, quotes.NewUniswapV3(chain, market.UniswapQuoterV2, m), quotes.NewCamelot(chain, market.CamelotQuoter, m), opportunity.ArbitrumCostModel{Service: feeService}, minimum, 4, m)
+	model, err := execution.NewRouteEconomics(cfg, chain, feeService, policy)
+	if err != nil {
+		fail(err)
+	}
+	evaluator := opportunity.NewEconomic(chain, market, quotes.NewUniswapV3(chain, market.UniswapQuoterV2, m), quotes.NewCamelot(chain, market.CamelotQuoter, m), model, 4, m)
 
 	var (
 		blocks                = map[uint64]struct{}{}
@@ -117,7 +119,7 @@ func main() {
 			if err != nil {
 				continue
 			}
-			if opp.ExpectedProfit.Cmp(minimum) <= 0 {
+			if opp.ExpectedProfit.Cmp(opp.MinProfit) < 0 {
 				closest = append(closest, rejected{route: route.String(), profit: new(big.Int).Set(opp.ExpectedProfit)})
 				continue
 			}
@@ -143,7 +145,7 @@ func main() {
 	fmt.Printf("MAINNET_OBSERVATION duration=%s cycles=%d blocks=%d routes=%d quotes=%d preliminary_candidates=%d simulation_attempts=%d simulation_successes=%d simulation_failures=%d post_gas_rejections=%d quote_failures=%d broadcasts=%d\n",
 		time.Since(started).Round(time.Millisecond), cycles, len(blocks), routesChecked, snapshot.Quotes, preliminaryCandidates, snapshot.SimulationAttempts, simulationSuccesses, snapshot.SimulationFailures, snapshot.PostGasRejections, snapshot.QuoteFailures, snapshot.TransactionsBroadcast)
 	for _, item := range closest {
-		fmt.Printf("CLOSEST_REJECTED route=%s expected_net_profit_raw=%s min_profit_raw=%s\n", item.route, item.profit, minimum)
+		fmt.Printf("CLOSEST_REJECTED route=%s expected_net_profit_raw=%s\n", item.route, item.profit)
 	}
 	if snapshot.TransactionsBroadcast != 0 {
 		fail(fmt.Errorf("read-only guard failure: broadcasts=%d", snapshot.TransactionsBroadcast))
@@ -250,13 +252,6 @@ func requiredRawEnv(name string) (*big.Int, error) {
 		return nil, fmt.Errorf("%s must be a positive raw token amount", name)
 	}
 	return value, nil
-}
-
-func executionMinProfit() (*big.Int, error) {
-	if value, err := requiredRawEnv("TITANARB_EXECUTION_MIN_PROFIT_RAW"); err == nil {
-		return value, nil
-	}
-	return requiredRawEnv("TITANARB_MARKET_MIN_PROFIT_RAW")
 }
 
 func safetyMarginBPS() uint64 {

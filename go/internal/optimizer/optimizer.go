@@ -33,12 +33,14 @@ type Range struct {
 }
 
 type OptimalLoan struct {
-	Asset      string
-	Route      graph.Route
-	Amount     *big.Int
-	NetProfit  *big.Int
-	Evaluated  int
-	Confidence string
+	Asset               string
+	Route               graph.Route
+	Amount              *big.Int
+	NetProfit           *big.Int
+	AnalyticalAmount    *big.Int
+	AnalyticalNetProfit *big.Int
+	Evaluated           int
+	Confidence          string
 }
 
 type Optimizer struct{ Workers int }
@@ -87,13 +89,17 @@ func (o Optimizer) Optimize(ctx context.Context, evaluator Evaluator, asset stri
 	best := OptimalLoan{Asset: asset, Route: route, NetProfit: new(big.Int).Neg(big.NewInt(1))}
 	for out := range results {
 		best.Evaluated++
-		if out.err != nil || out.evaluation.NetProfit == nil {
+		sample := out.evaluation
+		if out.err != nil || sample.NetProfit == nil || sample.Amount == nil {
 			continue
 		}
-
-		if best.Amount == nil || out.evaluation.NetProfit.Cmp(best.NetProfit) > 0 {
-			best.Amount = new(big.Int).Set(out.evaluation.Amount)
-			best.NetProfit = new(big.Int).Set(out.evaluation.NetProfit)
+		if better(sample, best.AnalyticalAmount, best.AnalyticalNetProfit) {
+			best.AnalyticalAmount = new(big.Int).Set(sample.Amount)
+			best.AnalyticalNetProfit = new(big.Int).Set(sample.NetProfit)
+		}
+		if sample.Executable && sample.NetProfit.Sign() > 0 && better(sample, best.Amount, best.NetProfit) {
+			best.Amount = new(big.Int).Set(sample.Amount)
+			best.NetProfit = new(big.Int).Set(sample.NetProfit)
 			best.Confidence = "quote_and_fee_screened"
 		}
 	}
@@ -101,6 +107,14 @@ func (o Optimizer) Optimize(ctx context.Context, evaluator Evaluator, asset stri
 		return best, fmt.Errorf("no profitable executable size")
 	}
 	return best, nil
+}
+
+func better(sample Evaluation, amount, profit *big.Int) bool {
+	if amount == nil {
+		return true
+	}
+	order := sample.NetProfit.Cmp(profit)
+	return order > 0 || (order == 0 && sample.Amount.Cmp(amount) < 0)
 }
 
 func candidates(r Range) []*big.Int {

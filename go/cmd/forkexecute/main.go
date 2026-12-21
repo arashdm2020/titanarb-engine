@@ -25,6 +25,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/quotes"
 	"github.com/titanarb/titanarb-go/internal/routes"
 	"github.com/titanarb/titanarb-go/internal/rpc"
+	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
 	"github.com/titanarb/titanarb-go/internal/safety"
 )
 
@@ -70,7 +71,9 @@ func main() {
 	if jsonl == "" {
 		jsonl = filepath.Join("runtime", "go-fork-trades.jsonl")
 	}
-	pipeline, err := execution.NewPipeline(cfg, market, localChain, feeService, gate, minimum, profit.New(jsonl), metrics.New())
+	settings := runtimeconfig.Defaults(runtimeconfig.Balanced)
+	policy := func() runtimeconfig.Settings { return settings }
+	pipeline, err := execution.NewPipeline(cfg, market, localChain, feeService, gate, policy, profit.New(jsonl), metrics.New())
 	if err != nil {
 		panic(err)
 	}

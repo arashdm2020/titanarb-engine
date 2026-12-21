@@ -35,3 +35,27 @@ func TestParityFormula(t *testing.T) {
 		t.Fatalf("%+v", e)
 	}
 }
+
+func TestRouteFeeDoesNotCountParentOrPriorityTwice(t *testing.T) {
+	from := "0x0000000000000000000000000000000000000001"
+	to := "0x0000000000000000000000000000000000000002"
+	destination, _ := dex.AddressWord(to)
+	payload := []byte{1, 2, 3, 4}
+	node := dex.DynamicBytesCall("gasEstimateComponents(address,bool,bytes)", [][]byte{destination, dex.BoolWord(false)}, payload)
+	f := fake{map[string]string{NodeInterface + "|" + node: words(100, 30, 2, 7)}}
+	estimate, err := New(f, "", "", 1000).EstimateRoute(context.Background(), from, to, payload, 110, 12000, big.NewInt(3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if estimate.L2Cost.Int64() != 140 || estimate.L1Cost.Int64() != 60 ||
+		estimate.GasLimit != 132 || estimate.FeeCap.Int64() != 4 ||
+		estimate.TotalWei.Int64() != 528 || estimate.SafetyMarginWei.Int64() != 328 || estimate.Calibrated {
+		t.Fatalf("unexpected route cost %+v", estimate)
+	}
+	for _, invalid := range []string{words(0, 0, 2, 7), words(100, 101, 2, 7), words(100, 30, 4, 7)} {
+		f.responses[NodeInterface+"|"+node] = invalid
+		if _, err := New(f, "", "", 1000).EstimateRoute(context.Background(), from, to, payload, 110, 12000, big.NewInt(3)); err == nil {
+			t.Fatalf("accepted invalid route gas components")
+		}
+	}
+}

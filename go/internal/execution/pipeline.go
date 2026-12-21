@@ -16,6 +16,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/profit"
 	"github.com/titanarb/titanarb-go/internal/rpc"
+	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
 	"github.com/titanarb/titanarb-go/internal/safety"
 	"github.com/titanarb/titanarb-go/internal/simulation"
 	"github.com/titanarb/titanarb-go/internal/tx"
@@ -41,7 +42,7 @@ type Pipeline struct {
 	tracker                     *profit.Tracker
 	gate                        *safety.Gate
 	metrics                     *metrics.Metrics
-	minProfit                   *big.Int
+	economics                   *RouteEconomics
 	latestObservedBlock         func() uint64
 	maxCandidateStalenessBlocks uint64
 }
@@ -67,9 +68,9 @@ func (p *Pipeline) SetLatestBlockSource(source func() uint64) {
 	p.latestObservedBlock = source
 }
 
-func NewPipeline(cfg config.Config, market config.MarketConfig, chain Chain, feeService *fees.Service, gate *safety.Gate, minProfit *big.Int, tracker *profit.Tracker, metricStore *metrics.Metrics) (*Pipeline, error) {
-	if minProfit == nil || minProfit.Sign() <= 0 {
-		return nil, fmt.Errorf("positive raw minProfit is required")
+func NewPipeline(cfg config.Config, market config.MarketConfig, chain Chain, feeService *fees.Service, gate *safety.Gate, policy func() runtimeconfig.Settings, tracker *profit.Tracker, metricStore *metrics.Metrics) (*Pipeline, error) {
+	if policy == nil {
+		return nil, fmt.Errorf("normalized economic policy is required")
 	}
 	if gate == nil {
 		return nil, fmt.Errorf("oracle/sequencer safety gate is required")
@@ -78,18 +79,33 @@ func NewPipeline(cfg config.Config, market config.MarketConfig, chain Chain, fee
 	if err != nil {
 		return nil, err
 	}
-	return &Pipeline{config: cfg, market: market, chain: chain, fees: feeService, wallet: w, tracker: tracker, gate: gate, metrics: metricStore, minProfit: new(big.Int).Set(minProfit), maxCandidateStalenessBlocks: cfg.MaxCandidateStalenessBlocks}, nil
+	return &Pipeline{config: cfg, market: market, chain: chain, fees: feeService, wallet: w, tracker: tracker, gate: gate, metrics: metricStore, economics: newRouteEconomics(cfg, chain, feeService, policy, w.Address().Hex()), maxCandidateStalenessBlocks: cfg.MaxCandidateStalenessBlocks}, nil
 }
 
 // BuildRequest converts a quoted opportunity into precisely the Solidity
 // SwapStep[] ABI layout and derives a non-zero per-hop minOut from the current
 // configured slippage policy.
 func (p *Pipeline) BuildRequest(ctx context.Context, opp *opportunity.Opportunity) (Request, error) {
-	if opp == nil || len(opp.Hops) < 2 || len(opp.Hops) > 4 || len(opp.Route.Symbols) != len(opp.Hops)+1 {
+	plan, err := p.priceRequest(ctx, opp)
+	return plan.request, err
+}
+
+func (p *Pipeline) priceRequest(ctx context.Context, opp *opportunity.Opportunity) (pricedRequest, error) {
+	if opp == nil || len(opp.Route.Symbols) == 0 || p.economics == nil {
+		return pricedRequest{}, fmt.Errorf("missing candidate or route economics")
+	}
+	token, ok := p.market.Tokens[opp.Route.Symbols[0]]
+	if !ok {
+		return pricedRequest{}, fmt.Errorf("funding token not configured")
+	}
+	return p.economics.prepare(ctx, p.market, token, opp)
+}
+func buildRequest(ctx context.Context, chain Chain, cfg config.Config, market config.MarketConfig, opp *opportunity.Opportunity, floor *big.Int) (Request, error) {
+	if opp == nil || opp.AmountIn == nil || opp.AmountIn.Sign() <= 0 || opp.AmountIn.BitLen() > 256 || cfg.SlippageBPS >= 10_000 || len(opp.Hops) < 2 || len(opp.Hops) > 4 || len(opp.Route.Symbols) != len(opp.Hops)+1 {
 		return Request{}, fmt.Errorf("invalid opportunity")
 	}
 	assetSymbol := opp.Route.Symbols[0]
-	asset, ok := p.market.Tokens[assetSymbol]
+	asset, ok := market.Tokens[assetSymbol]
 	if !ok {
 		return Request{}, fmt.Errorf("loan asset %s not configured", assetSymbol)
 	}
@@ -98,12 +114,12 @@ func (p *Pipeline) BuildRequest(ctx context.Context, opp *opportunity.Opportunit
 	}
 	steps := make([]SwapStep, 0, len(opp.Hops))
 	for i, hop := range opp.Hops {
-		in := p.market.Tokens[opp.Route.Symbols[i]]
-		out := p.market.Tokens[opp.Route.Symbols[i+1]]
-		adapter := p.config.UniswapV3Adapter
+		in := market.Tokens[opp.Route.Symbols[i]]
+		out := market.Tokens[opp.Route.Symbols[i+1]]
+		adapter := cfg.UniswapV3Adapter
 		data, err := EncodeUniswapFee(hop.Fee)
 		if string(hop.Pool.DEX) == "camelot_v3" {
-			adapter = p.config.CamelotV3Adapter
+			adapter = cfg.CamelotV3Adapter
 			data = []byte{}
 			err = nil
 		}
@@ -113,18 +129,24 @@ func (p *Pipeline) BuildRequest(ctx context.Context, opp *opportunity.Opportunit
 		if !common.IsHexAddress(adapter) || !common.IsHexAddress(in.Address) || !common.IsHexAddress(out.Address) {
 			return Request{}, fmt.Errorf("invalid configured adapter or token address")
 		}
-		minimum := new(big.Int).Mul(hop.AmountOut, new(big.Int).SetUint64(10_000-p.config.SlippageBPS))
+		if hop.AmountOut == nil || hop.AmountOut.Sign() <= 0 || hop.AmountOut.BitLen() > 256 {
+			return Request{}, fmt.Errorf("invalid hop output")
+		}
+		minimum := new(big.Int).Mul(hop.AmountOut, new(big.Int).SetUint64(10_000-cfg.SlippageBPS))
 		minimum.Div(minimum, big.NewInt(10_000))
 		if minimum.Sign() <= 0 {
 			return Request{}, fmt.Errorf("step %d minOut is zero", i)
 		}
 		steps = append(steps, SwapStep{Adapter: common.HexToAddress(adapter), TokenIn: common.HexToAddress(in.Address), TokenOut: common.HexToAddress(out.Address), AmountOutMinimum: minimum, Data: data})
 	}
-	block, err := p.latestTimestamp(ctx)
+	block, err := latestTimestamp(ctx, chain)
 	if err != nil {
 		return Request{}, err
 	}
-	return Request{Asset: common.HexToAddress(asset.Address), Amount: new(big.Int).Set(opp.AmountIn), Steps: steps, Deadline: new(big.Int).SetUint64(block + p.config.DeadlineSeconds), MinProfit: new(big.Int).Set(p.minProfit)}, nil
+	if block > ^uint64(0)-cfg.DeadlineSeconds {
+		return Request{}, fmt.Errorf("deadline overflow")
+	}
+	return Request{Asset: common.HexToAddress(asset.Address), Amount: new(big.Int).Set(opp.AmountIn), Steps: steps, Deadline: new(big.Int).SetUint64(block + cfg.DeadlineSeconds), MinProfit: new(big.Int).Set(floor)}, nil
 }
 
 // Process applies every production safety gate. Broadcast requires both the
@@ -158,10 +180,11 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 	if err := p.gate.Check(ctx, time.Now().UTC()); err != nil {
 		return Outcome{Decision: "reject", Reason: "safety gate: " + err.Error()}
 	}
-	req, err := p.BuildRequest(ctx, opp)
+	plan, err := p.priceRequest(ctx, opp)
 	if err != nil {
 		return Outcome{Decision: "reject", Reason: err.Error()}
 	}
+	req := plan.request
 	calldata, err := req.Calldata()
 	if err != nil {
 		return Outcome{Decision: "reject", Reason: err.Error(), Request: req}
@@ -169,7 +192,7 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 	if p.metrics != nil {
 		p.metrics.IncSimulationAttempts()
 	}
-	sim, err := simulation.Simulate(ctx, p.chain, p.fees, p.wallet.Address().Hex(), p.config.FlashExecutorAddress, calldata, nil)
+	sim, err := simulation.Simulate(ctx, p.chain, p.fees, p.wallet.Address().Hex(), p.config.FlashExecutorAddress, calldata, p.config.GasLimitMultiplierBPS)
 	if err != nil {
 		if p.metrics != nil {
 			p.metrics.IncSimulationFailures()
@@ -181,14 +204,19 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 	if err != nil {
 		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim}
 	}
-	asset, ok := p.market.Tokens[opp.Route.Symbols[0]]
-	if !ok {
-		return Outcome{Decision: "reject", Reason: "loan asset not configured", Request: req, Simulation: &sim}
+	terms, l1, err := plan.rates.terms(sim.Fee.FeeEstimate, time.Now())
+	if err != nil {
+		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim}
 	}
-	l2 := feeToBaseRaw(sim.Fee.L2Cost, sim.Fee.TotalUSD, sim.Fee.TotalETH, asset.Decimals)
-	l1 := feeToBaseRaw(sim.Fee.L1Cost, sim.Fee.TotalUSD, sim.Fee.TotalETH, asset.Decimals)
-	final := new(big.Int).Set(opp.Hops[len(opp.Hops)-1].AmountOut)
-	economics := pricing.Evaluate(pricing.Inputs{AmountIn: req.Amount, AmountOut: final, AavePremium: premium, L2Fee: l2, L1DataFee: l1, MinProfit: req.MinProfit})
+	final := req.Steps[len(req.Steps)-1].AmountOutMinimum
+	economics, err := terms.Evaluate(req.Amount, final, premium)
+	if err != nil {
+		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim}
+	}
+	l2 := new(big.Int).Sub(terms.Cost.Units(), l1)
+	if !p.economics.current(terms.Version) || req.MinProfit.Cmp(terms.ContractFloor()) < 0 {
+		return Outcome{Decision: "reject", Reason: "economic policy or fee bound changed", Request: req, Simulation: &sim}
+	}
 	if observer != nil {
 		repayment := new(big.Int).Add(req.Amount, premium)
 		observer("forced_trade_simulation", map[string]any{
@@ -211,27 +239,26 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 		p.record("simulation_succeeded", opp, "", economics.ExpectedProfit, premium, "broadcast disabled")
 		return Outcome{Decision: "simulated", Reason: "broadcast disabled", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
+	if !sim.Fee.Calibrated {
+		return Outcome{Decision: "reject", Reason: "route costs lack pinned-fork calibration", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+	}
+	priorityFee, err := p.chain.MaxPriorityFeePerGas(ctx)
+	if err != nil || priorityFee == nil || priorityFee.Sign() < 0 || priorityFee.Cmp(sim.Fee.FeeCap) > 0 {
+		return Outcome{Decision: "reject", Reason: "priority fee outside validated fee cap", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+	}
 	nonce, err := p.wallet.NextNonce(ctx)
 	if err != nil {
-		if p.metrics != nil {
-			p.metrics.IncTransactionsFailed()
-		}
 		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
-	gasPrice, err := p.chain.GasPrice(ctx)
-	if err != nil {
+	if !p.economics.current(terms.Version) {
 		p.wallet.Release(nonce)
-		return Outcome{Decision: "reject", Reason: err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
+		return Outcome{Decision: "reject", Reason: "economic policy changed", Request: req, Simulation: &sim}
 	}
-	priorityFee, priorityErr := p.chain.MaxPriorityFeePerGas(ctx)
-	if priorityErr != nil {
-		priorityFee = big.NewInt(0)
-	}
-	limit := sim.GasEstimate * p.config.GasLimitMultiplierBPS / 10_000
+	limit := sim.Fee.GasLimit
 	if observer != nil {
 		observer("forced_trade_ready", map[string]any{"tx_hash": "", "gas_estimate": sim.GasEstimate, "gas_limit": limit})
 	}
-	hash, err := tx.Broadcast(ctx, p.chain, p.wallet, big.NewInt(p.config.ChainID), nonce, limit, gasPrice, priorityFee, p.config.FlashExecutorAddress, calldata)
+	hash, err := tx.Broadcast(ctx, p.chain, p.wallet, big.NewInt(p.config.ChainID), nonce, limit, sim.Fee.FeeCap, priorityFee, p.config.FlashExecutorAddress, calldata)
 	if err != nil {
 		p.wallet.Release(nonce)
 		p.record("trade_failed", opp, "", economics.ExpectedProfit, premium, err.Error())
@@ -252,7 +279,7 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 	if p.metrics != nil {
 		p.metrics.IncTransactionsSucceeded()
 	}
-	p.recordReceipt("trade_success", opp, hash, economics.ExpectedProfit, premium, receiptResult.Receipt)
+	p.recordReceipt("trade_success", opp, hash, economics.ExpectedProfit, premium, receiptResult.Receipt, plan.rates, sim.Fee.Timestamp)
 	return Outcome{Decision: "confirmed", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit, TxHash: hash, Receipt: receiptResult.Receipt}
 }
 
@@ -279,19 +306,19 @@ func (p *Pipeline) aavePremium(ctx context.Context, amount *big.Int) (*big.Int, 
 	if err != nil || len(words) < 1 {
 		return nil, fmt.Errorf("Aave premium read: %w", err)
 	}
-	return new(big.Int).Div(new(big.Int).Mul(amount, dex.WordUint(words[0])), big.NewInt(10_000)), nil
+	return pricing.FundingPremium(amount, dex.WordUint(words[0]))
 }
-func (p *Pipeline) latestTimestamp(ctx context.Context) (uint64, error) {
+func latestTimestamp(ctx context.Context, chain Chain) (uint64, error) {
 	// eth_getBlockByNumber is intentionally used rather than host time so
 	// deadlines are evaluated against the same chain context as eth_call.
 	var b struct {
 		Timestamp string `json:"timestamp"`
 	}
-	if err := p.chainCall(ctx, "eth_getBlockByNumber", []any{"latest", false}, &b); err != nil {
+	if err := chainCall(chain, ctx, "eth_getBlockByNumber", []any{"latest", false}, &b); err != nil {
 		return 0, err
 	}
 	v := new(big.Int)
-	if _, ok := v.SetString(strings.TrimPrefix(b.Timestamp, "0x"), 16); !ok {
+	if _, ok := v.SetString(strings.TrimPrefix(b.Timestamp, "0x"), 16); !ok || !v.IsUint64() || v.Sign() == 0 {
 		return 0, fmt.Errorf("invalid block timestamp")
 	}
 	return v.Uint64(), nil
@@ -301,22 +328,12 @@ type rawCaller interface {
 	Call(context.Context, string, any, any) error
 }
 
-func (p *Pipeline) chainCall(ctx context.Context, method string, params any, out any) error {
-	c, ok := p.chain.(rawCaller)
+func chainCall(chain Chain, ctx context.Context, method string, params any, out any) error {
+	c, ok := chain.(rawCaller)
 	if !ok {
 		return fmt.Errorf("chain does not expose %s", method)
 	}
 	return c.Call(ctx, method, params, out)
-}
-func feeToBaseRaw(component *big.Int, totalUSD, totalETH *big.Rat, decimals uint8) *big.Int {
-	if component == nil || component.Sign() == 0 || totalETH == nil || totalETH.Sign() == 0 {
-		return big.NewInt(0)
-	}
-	eth := new(big.Rat).SetFrac(component, new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil))
-	price := new(big.Rat).Quo(totalUSD, totalETH)
-	value := new(big.Rat).Mul(eth, price)
-	value.Mul(value, new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)))
-	return new(big.Int).Quo(value.Num(), value.Denom())
 }
 func (p *Pipeline) record(event string, opp *opportunity.Opportunity, hash string, expected, premium *big.Int, reason string) {
 	if p.tracker == nil {
@@ -329,20 +346,29 @@ func (p *Pipeline) record(event string, opp *opportunity.Opportunity, hash strin
 	_ = p.tracker.Write(profit.Record{Event: event, Route: route, TxHash: hash, ExpectedProfit: profit.Decimal(expected), AavePremium: profit.Decimal(premium), Reason: reason})
 }
 
-func (p *Pipeline) recordReceipt(event string, opp *opportunity.Opportunity, hash string, expected, premium *big.Int, receipt *rpc.Receipt) {
+func (p *Pipeline) recordReceipt(event string, opp *opportunity.Opportunity, hash string, expected, premium *big.Int, receipt *rpc.Receipt, rates routeRates, decisionTime time.Time) {
 	if p.tracker == nil {
 		return
 	}
 	record := profit.Record{Event: event, Route: opp.Route.String(), TxHash: hash, ExpectedProfit: profit.Decimal(expected), AavePremium: profit.Decimal(premium)}
 	if receipt != nil {
 		record.ReceiptStatus = receipt.Status
+		var spent *big.Int
 		if gasUsed, ok := hexQuantity(receipt.GasUsed); ok {
 			if unit, ok := hexQuantity(receipt.EffectiveGasPrice); ok {
-				record.GasSpentWei = new(big.Int).Mul(gasUsed, unit).String()
+				spent = new(big.Int).Mul(gasUsed, unit)
+				record.GasSpentWei = spent.String()
 			}
 		}
 		if realized, ok := RealizedProfit(receipt.Logs, p.config.FlashExecutorAddress); ok {
 			record.ActualProfit = realized.String()
+			if cost, err := rates.rawCost(spent, decisionTime); err == nil {
+				net := new(big.Int).Sub(realized, cost.Units())
+				record.ActualNetProfit = net.String()
+				if usd, err := pricing.ValueUSDMicros(net, rates.funding, decisionTime, rates.maxAge); err == nil {
+					record.ActualNetUSDMicrosAtDecision = usd.String()
+				}
+			}
 		}
 	}
 	_ = p.tracker.Write(record)
@@ -350,5 +376,5 @@ func (p *Pipeline) recordReceipt(event string, opp *opportunity.Opportunity, has
 func hexQuantity(raw string) (*big.Int, bool) {
 	v := new(big.Int)
 	_, ok := v.SetString(strings.TrimPrefix(raw, "0x"), 16)
-	return v, ok
+	return v, ok && v.Sign() >= 0 && v.BitLen() <= 256
 }

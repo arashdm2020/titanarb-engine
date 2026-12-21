@@ -11,7 +11,6 @@ import (
 
 	"github.com/titanarb/titanarb-go/internal/config"
 	"github.com/titanarb/titanarb-go/internal/dex"
-	"github.com/titanarb/titanarb-go/internal/fees"
 	"github.com/titanarb/titanarb-go/internal/metrics"
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/pricing"
@@ -35,6 +34,7 @@ type Hop struct {
 	Fee                 uint32
 }
 type Opportunity struct {
+	PolicyVersion  time.Time
 	Route          routes.Route
 	AmountIn       *big.Int
 	AmountOut      *big.Int
@@ -71,32 +71,17 @@ func (s StaticCostModel) Estimate(_ context.Context, _ config.Token, _ routes.Ro
 	return new(big.Int).Set(s.L2Fee), new(big.Int).Set(s.L1Fee), nil
 }
 
-// ArbitrumCostModel mirrors Python's provisional 5M-gas, ABI-size route model
-// but obtains current Arbitrum fee components from the authoritative services.
-type ArbitrumCostModel struct {
-	Service *fees.Service
+type EconomicQuote struct {
+	Terms      pricing.Terms
+	ParentCost *big.Int
+	MinOutput  *big.Int
 }
 
-func (m ArbitrumCostModel) Estimate(ctx context.Context, asset config.Token, _ routes.Route, hops []Hop) (*big.Int, *big.Int, error) {
-	payload := make([]byte, 4+160+256*len(hops))
-	estimate, err := m.Service.Estimate(ctx, 5_000_000, payload)
-	if err != nil {
-		return nil, nil, err
-	}
-	return feeToBaseRaw(estimate.L2Cost, estimate.TotalUSD, estimate.TotalETH, asset.Decimals), feeToBaseRaw(estimate.L1Cost, estimate.TotalUSD, estimate.TotalETH, asset.Decimals), nil
+type RouteEconomics interface {
+	QuoteEconomics(context.Context, config.MarketConfig, config.Token, routes.Route, []Hop) (EconomicQuote, error)
 }
-func feeToBaseRaw(component *big.Int, totalUSD, totalETH *big.Rat, decimals uint8) *big.Int {
-	if component.Sign() == 0 || totalETH.Sign() == 0 {
-		return big.NewInt(0)
-	}
-	componentETH := new(big.Rat).SetFrac(component, new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil))
-	price := new(big.Rat).Quo(totalUSD, totalETH)
-	value := new(big.Rat).Mul(componentETH, price)
-	value.Mul(value, new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)))
-	return new(big.Int).Quo(value.Num(), value.Denom())
-}
-
 type Engine struct {
+	economics          RouteEconomics
 	caller             Caller
 	market             config.MarketConfig
 	uni                quotes.Quoter
@@ -155,6 +140,33 @@ func New(c Caller, market config.MarketConfig, uni, camelot quotes.Quoter, cost 
 	// cycle of diagnostic events so a burst of routine rejections cannot hide a
 	// later profitable candidate before the runner drains the cycle.
 	return &Engine{caller: c, market: market, uni: uni, camelot: camelot, cost: cost, minProfit: new(big.Int).Set(minProfit), workers: workers, metrics: m, Events: make(chan Event, 4096), quoteCache: make(map[string]*quoteCacheEntry)}
+}
+
+func NewEconomic(c Caller, market config.MarketConfig, uni, camelot quotes.Quoter, model RouteEconomics, workers int, m *metrics.Metrics) *Engine {
+	e := New(c, market, uni, camelot, nil, new(big.Int), workers, m)
+	e.economics = model
+	return e
+}
+
+func (e *Engine) evaluatePricing(ctx context.Context, asset config.Token, route routes.Route, hops []Hop, amount, current, premium *big.Int) (pricing.Result, *big.Int, *big.Int, *big.Int, time.Time, error) {
+	if e.economics != nil {
+		quote, err := e.economics.QuoteEconomics(ctx, e.market, asset, route, hops)
+		if err != nil {
+			return pricing.Result{}, nil, nil, nil, time.Time{}, err
+		}
+		result, err := quote.Terms.Evaluate(amount, quote.MinOutput, premium)
+		cost := new(big.Int).Sub(quote.Terms.Cost.Units(), quote.ParentCost)
+		return result, quote.Terms.Floor.Units(), cost, quote.ParentCost, quote.Terms.Version, err
+	}
+	if e.cost == nil {
+		return pricing.Result{}, nil, nil, nil, time.Time{}, fmt.Errorf("route economics unavailable")
+	}
+	l2, l1, err := e.cost.Estimate(ctx, asset, route, hops)
+	if err != nil {
+		return pricing.Result{}, nil, nil, nil, time.Time{}, err
+	}
+	result := pricing.Evaluate(pricing.Inputs{AmountIn: amount, AmountOut: current, AavePremium: premium, L2Fee: l2, L1DataFee: l1, MinProfit: e.minProfit})
+	return result, new(big.Int).Set(e.minProfit), l2, l1, time.Time{}, nil
 }
 
 // SetMarketConfig updates read-only token metadata between market cycles. It
@@ -315,7 +327,7 @@ func (m *CachedCostModel) Estimate(ctx context.Context, asset config.Token, rout
 // operator events. It is intended for optimizer sampling where intermediate
 // sizes must not become execution candidates.
 func (e *Engine) EvaluateSilent(ctx context.Context, route routes.Route, amount *big.Int) (*Opportunity, error) {
-	if len(route.Hops) < 2 || len(route.Hops) > 4 || len(route.Symbols) != len(route.Hops)+1 {
+	if amount == nil || amount.Sign() <= 0 || len(route.Hops) < 2 || len(route.Hops) > 4 || len(route.Symbols) != len(route.Hops)+1 {
 		return nil, fmt.Errorf("invalid bounded route")
 	}
 
@@ -378,19 +390,10 @@ func (e *Engine) EvaluateSilent(ctx context.Context, route routes.Route, amount 
 		return nil, err
 	}
 
-	l2, l1, err := e.cost.Estimate(ctx, asset, route, hops)
+	result, floor, l2, l1, version, err := e.evaluatePricing(ctx, asset, route, hops, amount, current, premium)
 	if err != nil {
 		return nil, err
 	}
-
-	result := pricing.Evaluate(pricing.Inputs{
-		AmountIn:    amount,
-		AmountOut:   current,
-		AavePremium: premium,
-		L2Fee:       l2,
-		L1DataFee:   l1,
-		MinProfit:   e.minProfit,
-	})
 
 	return &Opportunity{
 		Route:          route,
@@ -402,14 +405,15 @@ func (e *Engine) EvaluateSilent(ctx context.Context, route routes.Route, amount 
 		ExpectedProfit: result.ExpectedProfit,
 		GasEstimate:    l2,
 		L1DataFee:      l1,
-		MinProfit:      new(big.Int).Set(e.minProfit),
+		MinProfit:      floor,
+		PolicyVersion:  version,
 		Confidence:     "optimizer_sample",
 		Timestamp:      time.Now().UTC(),
 	}, nil
 }
 
 func (e *Engine) Evaluate(ctx context.Context, route routes.Route, amount *big.Int) (*Opportunity, error) {
-	if len(route.Hops) < 2 || len(route.Hops) > 4 || len(route.Symbols) != len(route.Hops)+1 {
+	if amount == nil || amount.Sign() <= 0 || len(route.Hops) < 2 || len(route.Hops) > 4 || len(route.Symbols) != len(route.Hops)+1 {
 		return nil, fmt.Errorf("invalid bounded route")
 	}
 	asset, ok := e.market.Tokens[route.Symbols[0]]
@@ -450,11 +454,10 @@ func (e *Engine) Evaluate(ctx context.Context, route routes.Route, amount *big.I
 	if err != nil {
 		return nil, err
 	}
-	l2, l1, err := e.cost.Estimate(ctx, asset, route, hops)
+	result, floor, l2, l1, version, err := e.evaluatePricing(ctx, asset, route, hops, amount, current, premium)
 	if err != nil {
 		return nil, err
 	}
-	result := pricing.Evaluate(pricing.Inputs{AmountIn: amount, AmountOut: current, AavePremium: premium, L2Fee: l2, L1DataFee: l1, MinProfit: e.minProfit})
 	opportunity := &Opportunity{
 		Route:          route,
 		AmountIn:       new(big.Int).Set(amount),
@@ -466,7 +469,8 @@ func (e *Engine) Evaluate(ctx context.Context, route routes.Route, amount *big.I
 		ExpectedProfit: result.ExpectedProfit,
 		GasEstimate:    l2,
 		L1DataFee:      l1,
-		MinProfit:      new(big.Int).Set(e.minProfit),
+		MinProfit:      floor,
+		PolicyVersion:  version,
 		Confidence:     "pre_simulation",
 		Timestamp:      time.Now().UTC(),
 	}
@@ -612,7 +616,7 @@ func (e *Engine) aavePremium(ctx context.Context, amount *big.Int) (*big.Int, er
 	if err != nil {
 		return nil, err
 	}
-	return new(big.Int).Div(new(big.Int).Mul(amount, bps), big.NewInt(10_000)), nil
+	return pricing.FundingPremium(amount, bps)
 }
 
 func (e *Engine) aavePremiumBPS(ctx context.Context) (*big.Int, error) {

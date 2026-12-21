@@ -80,6 +80,10 @@ func main() {
 		log.Event(logger.Warn, "health_check_failed", "risk", "runtime risk controls unavailable: "+riskErr.Error(), nil)
 		runtimeRisk, _ = runtimeconfig.Open("", runtimeconfig.Defaults(runtimeconfig.Balanced))
 	}
+	var economicPolicy func() runtimeconfig.Settings
+	if riskErr == nil {
+		economicPolicy = runtimeRisk.Snapshot
+	}
 	rpcClient := rpc.NewManagedWithBudgets(rpcProviderConfigs(cfg), cfg.RPCReadTargetRPS, cfg.RPCPremiumAggregateRPS, cfg.RPCMaxEthCallsPerMinute, cfg.RPCMaxHotCallsPerMinute, 15*time.Second, 2, m)
 	rpcClient.SetObserver(func(event rpc.Event) {
 		log.Event(logger.Warn, event.Name, "rpc", "RPC provider changed", map[string]any{"from": event.From, "to": event.To, "transport": event.Transport, "reason": event.Reason})
@@ -131,7 +135,7 @@ func main() {
 	systemMonitor := monitor2.New(operationsDir)
 	events := w.Start(ctx)
 	var marketBusy atomic.Bool
-	marketEngine, marketCfg, pairService, marketErr := buildMarketEngine(rpcClient, m, operationsDir, &marketBusy)
+	marketEngine, marketCfg, pairService, marketErr := buildMarketEngine(cfg, rpcClient, m, operationsDir, &marketBusy, economicPolicy)
 	if marketErr != nil && os.Getenv("TITANARB_MARKET_ENGINE") == "true" {
 		log.Event(logger.Warn, "health_check_failed", "market", "market engine disabled: "+marketErr.Error(), nil)
 	}
@@ -185,7 +189,7 @@ func main() {
 	var executionPipeline *execution.Pipeline
 	if os.Getenv("TITANARB_EXECUTION_RUNTIME") == "true" && marketErr == nil {
 		var executionErr error
-		executionPipeline, executionErr = buildExecutionPipeline(cfg, marketCfg, rpcClient, m)
+		executionPipeline, executionErr = buildExecutionPipeline(cfg, marketCfg, rpcClient, m, economicPolicy)
 		if executionErr != nil {
 			log.Event(logger.Error, "health_check_failed", "execution", "Go execution runtime disabled: "+executionErr.Error(), nil)
 		} else if executionErr = execution.VerifyDeployment(rpc.WithRequestMetadata(ctx, "execution", block), rpcClient, cfg, marketCfg, executionPipeline.WalletAddress().Hex()); executionErr != nil {
@@ -588,7 +592,7 @@ func main() {
 	}
 }
 
-func buildMarketEngine(client *rpc.Client, metrics *metrics.Metrics, operationsDir string, busy *atomic.Bool) (*market.Engine, config.MarketConfig, *pairintel.Service, error) {
+func buildMarketEngine(cfg config.Config, client *rpc.Client, metrics *metrics.Metrics, operationsDir string, busy *atomic.Bool, policy func() runtimeconfig.Settings) (*market.Engine, config.MarketConfig, *pairintel.Service, error) {
 	if os.Getenv("TITANARB_MARKET_ENGINE") != "true" {
 		return nil, config.MarketConfig{}, nil, nil
 	}
@@ -597,10 +601,6 @@ func buildMarketEngine(client *rpc.Client, metrics *metrics.Metrics, operationsD
 		return nil, config.MarketConfig{}, nil, err
 	}
 	amount, err := rawEnv("TITANARB_MARKET_AMOUNT_RAW")
-	if err != nil {
-		return nil, config.MarketConfig{}, nil, err
-	}
-	minimum, err := rawEnv("TITANARB_MARKET_MIN_PROFIT_RAW")
 	if err != nil {
 		return nil, config.MarketConfig{}, nil, err
 	}
@@ -620,8 +620,11 @@ func buildMarketEngine(client *rpc.Client, metrics *metrics.Metrics, operationsD
 	}
 	feeService := fees.New(client, marketConfig.ArbGasInfo, marketConfig.ETHUSDFeed, safetyBPS)
 	quoteWorkers := boundedWorkerCount("TITANARB_QUOTE_WORKERS", 8)
-	marketCost := opportunity.NewCachedCostModel(opportunity.ArbitrumCostModel{Service: feeService}, 10*time.Second)
-	evaluator := opportunity.New(client, marketConfig, uni, camelot, marketCost, minimum, quoteWorkers, metrics)
+	model, err := execution.NewRouteEconomics(cfg, client, feeService, policy)
+	if err != nil {
+		return nil, config.MarketConfig{}, nil, err
+	}
+	evaluator := opportunity.NewEconomic(client, marketConfig, uni, camelot, model, quoteWorkers, metrics)
 	liquidityProvider := func(ctx context.Context, asset string) (*big.Int, error) {
 		token, ok := marketConfig.Tokens[asset]
 		if !ok {
@@ -1401,14 +1404,7 @@ func loadMarketConfig() (config.MarketConfig, error) {
 	return config.LoadMarketConfig(configPath)
 }
 
-func buildExecutionPipeline(cfg config.Config, marketCfg config.MarketConfig, client *rpc.Client, m *metrics.Metrics) (*execution.Pipeline, error) {
-	minimum, err := rawEnv("TITANARB_EXECUTION_MIN_PROFIT_RAW")
-	if err != nil {
-		minimum, err = rawEnv("TITANARB_MARKET_MIN_PROFIT_RAW")
-	}
-	if err != nil {
-		return nil, fmt.Errorf("execution min profit: %w", err)
-	}
+func buildExecutionPipeline(cfg config.Config, marketCfg config.MarketConfig, client *rpc.Client, m *metrics.Metrics, policy func() runtimeconfig.Settings) (*execution.Pipeline, error) {
 	safetyBPS := uint64(1000)
 	if raw := os.Getenv("GAS_SAFETY_MARGIN_BPS"); raw != "" {
 		if parsed, parseErr := strconv.ParseUint(raw, 10, 64); parseErr == nil {
@@ -1417,7 +1413,7 @@ func buildExecutionPipeline(cfg config.Config, marketCfg config.MarketConfig, cl
 	}
 	feeService := fees.New(client, marketCfg.ArbGasInfo, marketCfg.ETHUSDFeed, safetyBPS)
 	gate := safety.New(client, marketCfg.ETHUSDFeed, marketCfg.SequencerUptimeFeed, time.Duration(cfg.PriceMaxStalenessSeconds)*time.Second, time.Duration(cfg.SequencerGraceSeconds)*time.Second)
-	return execution.NewPipeline(cfg, marketCfg, client, feeService, gate, minimum, profit.New(os.Getenv("TITANARB_TRADE_METRICS_JSON")), m)
+	return execution.NewPipeline(cfg, marketCfg, client, feeService, gate, policy, profit.New(os.Getenv("TITANARB_TRADE_METRICS_JSON")), m)
 }
 
 type forcedTradeConfig struct {

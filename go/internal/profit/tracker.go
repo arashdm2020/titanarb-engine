@@ -12,16 +12,18 @@ import (
 )
 
 type Record struct {
-	Timestamp      time.Time `json:"timestamp"`
-	Event          string    `json:"event"`
-	TxHash         string    `json:"tx_hash,omitempty"`
-	Route          string    `json:"route,omitempty"`
-	ExpectedProfit string    `json:"expected_profit,omitempty"`
-	ActualProfit   string    `json:"actual_profit,omitempty"`
-	AavePremium    string    `json:"aave_premium,omitempty"`
-	GasSpentWei    string    `json:"gas_spent_wei,omitempty"`
-	ReceiptStatus  string    `json:"receipt_status,omitempty"`
-	Reason         string    `json:"reason,omitempty"`
+	Timestamp                    time.Time `json:"timestamp"`
+	Event                        string    `json:"event"`
+	TxHash                       string    `json:"tx_hash,omitempty"`
+	Route                        string    `json:"route,omitempty"`
+	ExpectedProfit               string    `json:"expected_profit,omitempty"`
+	ActualProfit                 string    `json:"actual_profit,omitempty"`
+	ActualNetProfit              string    `json:"actual_net_profit,omitempty"`
+	ActualNetUSDMicrosAtDecision string    `json:"actual_net_usd_micros_at_decision,omitempty"`
+	AavePremium                  string    `json:"aave_premium,omitempty"`
+	GasSpentWei                  string    `json:"gas_spent_wei,omitempty"`
+	ReceiptStatus                string    `json:"receipt_status,omitempty"`
+	Reason                       string    `json:"reason,omitempty"`
 }
 type Tracker struct {
 	path string

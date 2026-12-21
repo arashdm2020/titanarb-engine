@@ -21,6 +21,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/quotes"
 	"github.com/titanarb/titanarb-go/internal/routes"
 	"github.com/titanarb/titanarb-go/internal/rpc"
+	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
 	"github.com/titanarb/titanarb-go/internal/safety"
 )
 
@@ -46,7 +47,9 @@ func main() {
 	}
 	feeService := fees.New(chain, market.ArbGasInfo, market.ETHUSDFeed, 1_000)
 	gate := safety.New(chain, market.ETHUSDFeed, market.SequencerUptimeFeed, time.Duration(cfg.PriceMaxStalenessSeconds)*time.Second, time.Duration(cfg.SequencerGraceSeconds)*time.Second)
-	pipeline, err := execution.NewPipeline(cfg, market, chain, feeService, gate, big.NewInt(5_000_000), profit.New(filepath.Join("runtime", "mainnet-simulation.jsonl")), metrics.New())
+	settings := runtimeconfig.Defaults(runtimeconfig.Balanced)
+	policy := func() runtimeconfig.Settings { return settings }
+	pipeline, err := execution.NewPipeline(cfg, market, chain, feeService, gate, policy, profit.New(filepath.Join("runtime", "mainnet-simulation.jsonl")), metrics.New())
 	if err != nil {
 		panic(err)
 	}

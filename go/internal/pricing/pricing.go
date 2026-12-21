@@ -31,7 +31,7 @@ func Evaluate(in Inputs) Result {
 	required.Add(required, l2)
 	required.Add(required, l1)
 	required.Add(required, minimum)
-	return Result{GrossProfit: gross, ExpectedProfit: net, RequiredOutput: required, Profitable: net.Cmp(minimum) > 0 && amountOut.Cmp(zero) > 0}
+	return Result{GrossProfit: gross, ExpectedProfit: net, RequiredOutput: required, Profitable: net.Sign() > 0 && net.Cmp(minimum) >= 0 && amountOut.Cmp(zero) > 0}
 }
 
 func value(v *big.Int) *big.Int {

@@ -75,8 +75,8 @@ func (p ChainlinkPrices) USD(ctx context.Context, asset config.Token) (*big.Rat,
 	return new(big.Rat).SetFrac(answer, new(big.Int).Exp(big.NewInt(10), dex.WordUint(decWords[0]), nil)), nil
 }
 
-// AssetFeeModel converts authoritative Arbitrum L1/L2 components into raw units
-// of whichever loan asset the graph chooses. No ETH/token comparison is allowed.
+// AssetFeeModel is a legacy analytical model for the alpha observer. Its
+// synthetic payload cannot establish a fee bound for an execution request.
 type AssetFeeModel struct {
 	Service  *fees.Service
 	Prices   PriceSource
@@ -89,7 +89,7 @@ func (m AssetFeeModel) Estimate(ctx context.Context, asset config.Token, route g
 	}
 	gas := m.GasLimit
 	if gas == 0 {
-		gas = 5_000_000
+		return nil, nil, fmt.Errorf("explicit analytical gas input is required")
 	}
 	payload := make([]byte, 4+160+256*len(route.Hops))
 	estimate, err := m.Service.Estimate(ctx, gas, payload)
