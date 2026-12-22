@@ -46,3 +46,9 @@ The probe accepts these HTTP endpoint variables:
 - General · `RPC_PRIMARY_HTTP`, `RPC_SECONDARY_HTTP`, `HTTP_RPC_URL`, `ARBITRUM_RPC_URL`, `TITANARB_REPLAY_RPC_URL`, `TITANARB_PROBE_RPC_URL`
 
 Provide the applicable endpoint through the process environment or a local dotenv file selected by `TITANARB_ENV_FILE`. Qualification also needs independent pinned pool and transaction pre-state witnesses. No provider recommendation or acquisition estimate was qualified in this follow-up. AC03 remains **BLOCKED** and P03-B2 remains on hold. This evidence-only update can be reverted independently of the probe implementation.
+
+## Ankr qualification attempt
+
+Validation base `761ddba2ac279c6b24786b609f6c9192cb62c91a`. The branch matched origin. `TITANARB_PROBE_RPC_URL` was unset in the process, user and machine environments. No repository dotenv, explicit `TITANARB_ENV_FILE` or chat attachment supplied the endpoint. The retained probe executable and plan were available. Validation stopped before dispatch. Zero requests were sent and no Ankr capabilities were measured.
+
+Resume with the authorized Ankr HTTPS endpoint set locally as `TITANARB_PROBE_RPC_URL`. Use a maximum of 40 requests at 2 RPS with retries disabled. Canonical archive state and transaction pre-state still require independent pinned witnesses.
