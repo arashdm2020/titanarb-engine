@@ -5,7 +5,7 @@
 
 ## Resume here
 
-Next task **P03-B1 only** on feature/v2-p03-replay. Last tested implementation f3ba4f11b546140039781a6f80dad0f895c56597. Fetch the branch including subsequent documentation commits. Confirm ancestry and inspect local changes before editing. [P03-A evidence](docs/v2/evidence/P03-A/REPORT.md). P03-B1 is a prerequisite check, not promotion to historical comparison.
+Resume **P03-B1 validation only** on feature/v2-p03-replay once authorized archive access and independent pinned witnesses are available. Fetch the feature branch and confirm ancestry and worktree before editing. P03-B1 implementation is complete. Public probes verified the historical block, receipts and logs, while canonical historical state and a feasible transaction pre-state route remain unverified. Keep P03-B2 blocked. [P03-B1 evidence](docs/v2/evidence/P03-B1/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|
@@ -13,7 +13,7 @@ Next task **P03-B1 only** on feature/v2-p03-replay. Last tested implementation f
 | P01 | 2453e6b | AC01 BLOCKED. Compare pinned fork calldata estimates to receipts and calibrate conservative caps. |
 | P02 | 69bae16 | AC02 BLOCKED. Reconcile controlled head-to-decision paths, separate head/state lag, quantify residual and verify durable intent boundary. |
 | P03-A | f3ba4f1 | AC03 BLOCKED. One Arbitrum block, 30 receipts, 82 logs, no complete UTC days. Mock portability only. |
-| P03-B1 onward | — | Pending. Python calldata parity and two Anvil tests remain skipped. |
+| P03-B1 | See evidence commit | AC03 BLOCKED. Qualify archive state and transaction pre-state on independently verified pinned inputs. Python calldata parity and two Anvil tests remain skipped. |
 
 ## 1. Execution policy
 Follow [Master](TITANARB_V2_MASTER_SPEC.md) and [Acceptance](TITANARB_V2_ACCEPTANCE_CRITERIA.md). P00–P12 are sequential promotion gates, not a calendar estimate. P01/P02 and replay harness scaffolding can be developed on isolated branches in parallel after P00 if interfaces are fixed; P03 decision uses corrected economics and traces. The initial replay can use independently pinned remote/fork oracle quotes before local math; repeat after P06–08. Do not waive a gate because a later phase might fix it. Owner decides capital/infrastructure or phase rescope. No software changes have been made by the documentation author.

@@ -224,6 +224,18 @@ func (m MarketConfig) USDFeeds() map[string]string {
 
 // Load reads .env without overriding explicit environment variables.
 func Load() (Config, error) {
+	loadEnv()
+	return FromLookup(os.Getenv)
+}
+
+// ReadRPCProviders loads the existing endpoint settings without requiring an
+// execution key or validating live configuration.
+func ReadRPCProviders() []RPCProviderConfig {
+	loadEnv()
+	return rpcProvidersFromLookup(os.Getenv)
+}
+
+func loadEnv() {
 	if path := os.Getenv("TITANARB_ENV_FILE"); path != "" {
 		_ = godotenv.Load(path)
 	} else {
@@ -234,7 +246,6 @@ func Load() (Config, error) {
 			}
 		}
 	}
-	return FromLookup(os.Getenv)
 }
 
 // FromLookup enables deterministic tests without changing process environment.
