@@ -5,7 +5,7 @@
 
 ## Resume here
 
-Resume **P03-B1 validation only** on feature/v2-p03-replay once authorized archive access and independent pinned witnesses are available. Fetch the feature branch and confirm ancestry and worktree before editing. P03-B1 implementation is complete. Public probes verified the historical block, receipts and logs, while canonical historical state and a feasible transaction pre-state route remain unverified. Keep P03-B2 blocked. [P03-B1 evidence](docs/v2/evidence/P03-B1/REPORT.md)
+Resume **P03-B1 archive qualification only** on feature/v2-p03-replay after configuring an authorized HTTP archive and tracer endpoint and obtaining independent pinned witnesses. The follow-up discovery found zero configured endpoints. Earlier public probes verified the historical block, receipts and logs. Canonical historical state and transaction pre-state remain unverified. Keep P03-B2 blocked. [P03-B1 evidence and configuration variables](docs/v2/evidence/P03-B1/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|

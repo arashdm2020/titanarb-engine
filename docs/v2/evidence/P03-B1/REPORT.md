@@ -33,3 +33,16 @@ From `go/`, run `go run ./cmd/rpcprobe -plan PATH -max-calls 30 -rps 2 -timeout 
 Go build, uncached unit tests, uncached race tests and vet exited 0 from `go/`. Both test modes recorded 309 passing test/subtest events and three skips. Regressions covered identity and hash mismatches, state inconsistency, archive unavailability, distinct HTTP/RPC errors, request exhaustion and mock chain ID 8453. The Python calldata parity and two Anvil integration fixtures remained unavailable.
 
 P03-B1 implementation is complete. **AC03 remains BLOCKED.** The next task is to rerun B1 with authorized archive state and tracer access and independent pinned witnesses. P03-B2 requires qualified canonical historical state and a feasible, independently verified transaction pre-state method. AC00, AC01 and AC02 remain blocked.
+
+## Archive qualification follow-up
+
+Validation base `30db45197ba2fbe819ea87d7fe2ed64d91db30d6`. Discovery found no configured HTTP endpoints in the process, user or machine environment or the workspace dotenv and configuration files. Windows Credential Manager had no matching provider entries. PowerShell SecretManagement was unavailable. The existing `rpcprobe` ran from `go/` with the retained plan, `-max-calls 40 -rps 2` and retries disabled by the command. It returned an empty provider list and exited 1 with `no configured HTTP RPC endpoints`. Zero RPC requests were sent. The public results above are prior evidence. This follow-up adds no new archive, EIP-1898, pool-state, transaction pre-state, retention, latency or quota measurements.
+
+The probe accepts these HTTP endpoint variables:
+
+- Alchemy · `RPC_ALCHEMY_HTTP_1`, `RPC_ALCHEMY_HTTP_2`, `RPC_ALCHEMY_HTTP_3`
+- QuickNode · `RPC_QUICKNODE_HTTP`
+- Ankr · `RPC_ANKR_HTTP_1`, `RPC_ANKR_HTTP_2`
+- General · `RPC_PRIMARY_HTTP`, `RPC_SECONDARY_HTTP`, `HTTP_RPC_URL`, `ARBITRUM_RPC_URL`, `TITANARB_REPLAY_RPC_URL`, `TITANARB_PROBE_RPC_URL`
+
+Provide the applicable endpoint through the process environment or a local dotenv file selected by `TITANARB_ENV_FILE`. Qualification also needs independent pinned pool and transaction pre-state witnesses. No provider recommendation or acquisition estimate was qualified in this follow-up. AC03 remains **BLOCKED** and P03-B2 remains on hold. This evidence-only update can be reverted independently of the probe implementation.
