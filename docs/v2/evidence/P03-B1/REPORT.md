@@ -52,3 +52,17 @@ Provide the applicable endpoint through the process environment or a local doten
 Validation base `761ddba2ac279c6b24786b609f6c9192cb62c91a`. The branch matched origin. `TITANARB_PROBE_RPC_URL` was unset in the process, user and machine environments. No repository dotenv, explicit `TITANARB_ENV_FILE` or chat attachment supplied the endpoint. The retained probe executable and plan were available. Validation stopped before dispatch. Zero requests were sent and no Ankr capabilities were measured.
 
 Resume with the authorized Ankr HTTPS endpoint set locally as `TITANARB_PROBE_RPC_URL`. Use a maximum of 40 requests at 2 RPS with retries disabled. Canonical archive state and transaction pre-state still require independent pinned witnesses.
+
+## Authenticated Ankr validation
+
+Validation base `5a5bdbc1d603dde6c1d7e3a4e46ef62a00b05e2f`. Recorded on 2026-12-22 UTC using the retained probe and plan, `-max-calls 40 -rps 2 -timeout 10s -deadline 105s`, with transport retries disabled. One provider received 24 requests.
+
+| Capability | Measured result |
+|---|---|
+| Chain and historical anchor | Chain ID 42161. Block 250,000,000 matched the P03-A canonical hash. Receipt commitment and hash-filtered logs were verified. Both the historical anchor and finalized block 535,674,159 passed the header stability checks. |
+| Historical and recent WETH | Number, EIP-1898 block hash and block hash with `requireCanonical` returned the expected ABI encoding of 18 decimals at both sampled heights. |
+| Historical and recent pool `slot0()` | All three selectors agreed within each height. Digests differed between the two heights. Historical digest `c60530b0fa290b318eff0ffcc6430a5ed110b2a97f86ac230fc72e72f058d28a`. Recent digest `2f3d9fd5b514d3b6357a6306532cca244deb5fb5b5d27b42c65beae6143d7f04`. The plan had no independent pool witness, so the probe withheld canonical state qualification. |
+| Transaction pre-state | `debug_traceTransaction` with `prestateTracer` returned JSON-RPC `-32053` over HTTP 200 after 492 ms. The scoped run did not establish the failure's cause or verify a pre-state reconstruction route. |
+| Latency and quota | 12 state requests took 367–711 ms with a median of 524 ms, including probe pacing. No rate limits were observed in the 24-request sample. Retention was demonstrated at the sampled heights. Continuous retention and sustained quota remain unmeasured. |
+
+The redacted local result is `.git/p03-b1-evidence/ankr-qualification.json`, SHA-256 `993b4d860bb61f43ff51e013bffd759b2806a919ad3db3b3b64afe249fd390fa`. AC03 remains **BLOCKED**. Resume B1 with independent pinned pool witnesses and a feasible, independently verified transaction pre-state method. P03-B2 remains blocked.

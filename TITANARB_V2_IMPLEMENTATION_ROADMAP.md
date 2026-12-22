@@ -5,7 +5,7 @@
 
 ## Resume here
 
-Resume **P03-B1 archive qualification only** on feature/v2-p03-replay. The requested Ankr endpoint was unavailable through `TITANARB_PROBE_RPC_URL`, so the probe sent zero requests. Configure the authorized Ankr endpoint locally and obtain independent pinned pool and pre-state witnesses. Earlier public probes verified the historical block, receipts and logs. Keep P03-B2 blocked. [P03-B1 evidence and configuration variables](docs/v2/evidence/P03-B1/REPORT.md)
+Resume **P03-B1 archive qualification only** on feature/v2-p03-replay. Authenticated Ankr returned historical WETH and pool reads through EIP-1898, including `requireCanonical`. The pool values still need independent pinned verification. The pre-state tracer returned JSON-RPC `-32053` and no independently verified reconstruction route is available. Keep P03-B2 blocked. [P03-B1 evidence and configuration variables](docs/v2/evidence/P03-B1/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|
