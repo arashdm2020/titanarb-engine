@@ -5,7 +5,7 @@
 
 ## Resume here
 
-Resume **P03-B1 archive qualification only** on feature/v2-p03-replay. Authenticated Ankr returned historical WETH and pool reads through EIP-1898, including `requireCanonical`. The pool values still need independent pinned verification. The pre-state tracer returned JSON-RPC `-32053` and no independently verified reconstruction route is available. Keep P03-B2 blocked. [P03-B1 evidence and configuration variables](docs/v2/evidence/P03-B1/REPORT.md)
+Resume **P03-B1 pre-state qualification only** on feature/v2-p03-replay. SolidRPC and Ankr agreed on both pinned WETH and pool reads. Ankr corroborated the SolidRPC trace's sender nonce at transaction index 29. Independent balance and storage pre-state evidence or verified replay of preceding transitions is still required. Backend independence remains unknown. Keep P03-B2 blocked. [P03-B1 evidence and configuration variables](docs/v2/evidence/P03-B1/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|

@@ -66,3 +66,27 @@ Validation base `5a5bdbc1d603dde6c1d7e3a4e46ef62a00b05e2f`. Recorded on 2026-12-
 | Latency and quota | 12 state requests took 367–711 ms with a median of 524 ms, including probe pacing. No rate limits were observed in the 24-request sample. Retention was demonstrated at the sampled heights. Continuous retention and sustained quota remain unmeasured. |
 
 The redacted local result is `.git/p03-b1-evidence/ankr-qualification.json`, SHA-256 `993b4d860bb61f43ff51e013bffd759b2806a919ad3db3b3b64afe249fd390fa`. AC03 remains **BLOCKED**. Resume B1 with independent pinned pool witnesses and a feasible, independently verified transaction pre-state method. P03-B2 remains blocked.
+
+## SolidRPC and Ankr qualification
+
+Validation base `1fc4c7925cd65e35596b79393016f21efc73bfa8`. Both authorized HTTPS endpoints were loaded from the owner-supplied untracked dotenv into separate probe processes. The existing probe ran with at most 34 calls per endpoint at 2 RPS, no retries, a 10 s transport timeout and a 115 s deadline. A separate bounded witness check made four read-only calls with 10 s timeouts and at least 500 ms between calls. Total use was 25 calls per provider.
+
+| Provider | Chain, history and state | Transaction pre-state | State latency, incl. probe pacing |
+|---|---|---|---|
+| SolidRPC · primary | Chain 42161, stable canonical headers and verified receipt commitment and logs at block 250,000,000. Both EIP-1898 selectors succeeded at both heights. | `prestateTracer` returned a response in 1.01 s. The supplemental trace covered 9 accounts and 11 storage keys. | 179–686 ms, median 499 ms across 12 calls. |
+| Ankr · secondary | Chain 42161 and matching stable headers. Both EIP-1898 selectors succeeded at both heights. This run's historical receipts request timed out and log verification did not run. The earlier authenticated Ankr run verified both. | `debug_traceTransaction` and `trace_replayTransaction` both returned JSON-RPC `-32053`. Ankr supplied the canonical transaction ordering and hash-pinned parent nonce. | 268–885 ms, median 543 ms across 12 calls. |
+
+Both providers matched the P03-A historical hash and used the same finalized block 535,965,613, hash `0xd7435ad83d1815eeca315aca00a59e890a3161251317035c004b5dc14bd20933`. Each returned the ABI encoding of 18 WETH decimals. For each block, number, hash and `requireCanonical` selectors returned identical pool bytes across both providers. Historical pool digest `c60530b0fa290b318eff0ffcc6430a5ed110b2a97f86ac230fc72e72f058d28a`. Recent digest `aa79514ac83393872f50d8b4f45aa72e1be8deb3d4166a026f3c0fb82bf30570`. Provider agreement is verified. Backend independence remains unknown.
+
+The canonical block response placed the sampled type-2 transaction at index 29 with no preceding transaction from the same sender. Ankr returned parent-block nonce 252504 using the parent hash and `requireCanonical`. It matched the included transaction nonce and the SolidRPC trace nonce. This corroborates the nonce at that transaction index. The sampled balance and storage pre-state still lack independent witnesses or a verified replay of preceding transitions. A complete transaction-index reconstruction method is unqualified.
+
+No rate limits were observed. Archive retention was sampled at two heights, with continuous retention, sustained quota and tariffs still unverified. No dataset was acquired. Coverage remains one retained 87,175-byte logs-only block and zero complete UTC days. The earlier acquisition scenario remains provisional. The redacted probe manifests and witness summary are under `.git/p03-b1-dual-evidence/`.
+
+| Retained file | SHA-256 |
+|---|---|
+| `ankr.json` | `dabdeedc653579e15d077dbd3f7cd5df431812e1e23f1a6a0e805f2cee28eb47` |
+| `solid.json` | `9db1ae6492d589f9375f3c5a87b70c5a05a22a5e44e1e1b38e1bf56a9c42134e` |
+| `witness-summary.json` | `687102f363a2f74e6ab81af61a2d3f14926413d7fd8475d23ba248511678e1d0` |
+| `shared-plan.json` | `9be6f857e9fe84c4f50d7933680f3a89ef740ff559a1f1d9c3b85e73dc51df13` |
+
+Go build, uncached unit tests, uncached race tests, and vet exited 0 from `go/`. Both test modes recorded 309 passing test/subtest events and three skips. The replay regressions covered capability validation, deterministic resume, future-state refusal, canonical mismatches, missing data and bounded RPC failures. No engine changes were needed. B1 and AC03 remain **BLOCKED**. Resume B1 with independently verified balance and storage pre-state. P03-B2 did not start.
