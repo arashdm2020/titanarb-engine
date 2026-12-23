@@ -47,10 +47,12 @@ type BlockRef struct {
 // StateCall is fixed by the capture plan. It has no signer, value, block override,
 // or arbitrary method. A named zero-length result can be explicitly supported.
 type StateCall struct {
-	ID     string         `json:"id"`
-	To     common.Address `json:"to"`
-	Data   hexutil.Bytes  `json:"data"`
-	Source string         `json:"source,omitempty"`
+	ID       string          `json:"id"`
+	To       common.Address  `json:"to"`
+	Data     hexutil.Bytes   `json:"data"`
+	Source   string          `json:"source,omitempty"`
+	Optional bool            `json:"optional,omitempty"`
+	From     *common.Address `json:"from,omitempty"`
 }
 
 type Plan struct {
@@ -66,6 +68,7 @@ type Plan struct {
 	StateCalls      []StateCall       `json:"state_calls,omitempty"`
 	FullBlocks      bool              `json:"full_blocks,omitempty"`
 	ReadSources     map[string]string `json:"read_sources,omitempty"`
+	Economics       *EconomicProfile  `json:"economics,omitempty"`
 }
 
 var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$`)
@@ -83,7 +86,8 @@ func (p Plan) validate() error {
 	seen := make(map[string]bool)
 	for _, query := range p.StateCalls {
 		if !identifier.MatchString(query.ID) || (query.Source != "" && !identifier.MatchString(query.Source)) ||
-			seen[query.ID] || query.To == (common.Address{}) || len(query.Data) < 4 || len(query.Data) > 65_536 {
+			seen[query.ID] || query.To == (common.Address{}) || (query.From != nil && *query.From == (common.Address{})) ||
+			len(query.Data) < 4 || len(query.Data) > 65_536 {
 			return fmt.Errorf("invalid or duplicate state call")
 		}
 		seen[query.ID] = true
@@ -92,6 +96,9 @@ func (p Plan) validate() error {
 		if (method != "eth_getBlockReceipts" && method != "eth_getLogs" && method != "eth_call") || !identifier.MatchString(source) {
 			return fmt.Errorf("invalid historical read provenance")
 		}
+	}
+	if p.Economics != nil {
+		return p.Economics.validate(p)
 	}
 	return nil
 }
@@ -119,8 +126,10 @@ type record struct {
 	Transactions []common.Hash            `json:"transactions"`
 	Receipts     types.Receipts           `json:"receipts"`
 	State        map[string]hexutil.Bytes `json:"state,omitempty"`
+	MissingState []string                 `json:"missing_optional_state,omitempty"`
 	Header       json.RawMessage          `json:"canonical_header,omitempty"`
 	Bodies       []json.RawMessage        `json:"transaction_bodies,omitempty"`
+	ReceiptL1Gas []*hexutil.Uint64        `json:"receipt_l1_gas,omitempty"`
 }
 
 type envelope struct {
@@ -252,13 +261,24 @@ func (s *Store) validateCoverage(n uint64, prior *BlockRef, r record) error {
 		(prior != nil && (n != prior.Number+1 || r.Ref.Parent != prior.Hash || r.Ref.Time.Before(prior.Time))) {
 		return fmt.Errorf("%w: block %d", ErrCanonical, n)
 	}
-	if len(r.State) != len(s.plan.StateCalls) {
+	if len(r.State)+len(r.MissingState) != len(s.plan.StateCalls) {
 		return fmt.Errorf("%w: state coverage at %d", ErrGap, n)
 	}
+	missing := 0
 	for _, query := range s.plan.StateCalls {
 		if _, ok := r.State[query.ID]; !ok {
+			if query.Optional && missing < len(r.MissingState) && r.MissingState[missing] == query.ID {
+				missing++
+				continue
+			}
 			return fmt.Errorf("%w: state call %s at %d", ErrGap, query.ID, n)
 		}
+	}
+	if missing != len(r.MissingState) {
+		return fmt.Errorf("%w: optional state coverage at %d", ErrInconsistent, n)
+	}
+	if s.plan.Economics != nil && s.plan.Economics.ReceiptL1GasField != "" && len(r.ReceiptL1Gas) != len(r.Receipts) {
+		return fmt.Errorf("%w: receipt fee field coverage at %d", ErrGap, n)
 	}
 	return nil
 }
@@ -279,6 +299,20 @@ func (r record) verifiedLogs(format string) ([]types.Log, error) {
 			return nil, fmt.Errorf("%w: duplicate transaction at %d/%d", ErrInconsistent, r.Ref.Number, i)
 		}
 		seen[receipt.TxHash] = struct{}{}
+		if len(r.ReceiptL1Gas) > 0 {
+			if len(r.ReceiptL1Gas) != len(r.Receipts) {
+				return nil, fmt.Errorf("%w: receipt fee coverage at %d", ErrInconsistent, r.Ref.Number)
+			}
+			var previous uint64
+			if i > 0 {
+				previous = r.Receipts[i-1].CumulativeGasUsed
+			}
+			if receipt.CumulativeGasUsed < previous || receipt.GasUsed != receipt.CumulativeGasUsed-previous ||
+				(r.ReceiptL1Gas[i] != nil && uint64(*r.ReceiptL1Gas[i]) > receipt.GasUsed) ||
+				(receipt.EffectiveGasPrice != nil && (receipt.EffectiveGasPrice.Sign() < 0 || receipt.EffectiveGasPrice.BitLen() > 256)) {
+				return nil, fmt.Errorf("%w: receipt fee evidence at %d/%d", ErrInconsistent, r.Ref.Number, i)
+			}
+		}
 		for _, log := range receipt.Logs {
 			if log == nil || log.BlockHash != r.Ref.Hash || log.BlockNumber != r.Ref.Number ||
 				log.TxHash != receipt.TxHash || log.TxIndex != uint(i) || log.Index != uint(len(logs)) || log.Removed {
@@ -302,9 +336,18 @@ func (r record) verifiedLogs(format string) ([]types.Log, error) {
 func (s *Store) Manifest() (Manifest, error) {
 	plan := s.plan
 	plan.ReadSources = maps.Clone(plan.ReadSources)
+	if plan.Economics != nil {
+		profile := *plan.Economics
+		profile.Assets = slices.Clone(profile.Assets)
+		plan.Economics = &profile
+	}
 	plan.StateCalls = slices.Clone(plan.StateCalls)
 	for i := range plan.StateCalls {
 		plan.StateCalls[i].Data = slices.Clone(plan.StateCalls[i].Data)
+		if from := plan.StateCalls[i].From; from != nil {
+			copy := *from
+			plan.StateCalls[i].From = &copy
+		}
 	}
 	manifest := Manifest{Plan: plan, PlanSHA256: s.digest, Gaps: []Gap{}}
 	hash := sha256.New()

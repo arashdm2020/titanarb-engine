@@ -1,0 +1,62 @@
+[
+  {
+    "utc": "2024-09-04T00:00:00Z",
+    "previous": {
+      "number": 249817810,
+      "hash": "0xc1b7b654a6e3e49243ee26b98b4a7fb937646105a3379e8b57b87541a239a51f",
+      "parent_hash": "0xe9c7952d50870eb83f8d95b22abd0a772b1330bffc130c0f1ede5c2b3072b135",
+      "timestamp_utc": "2024-09-03T23:59:59Z"
+    },
+    "first": {
+      "number": 249817811,
+      "hash": "0x481d00bb0b59111c3b3064b0bbc6424738c1d23e170afae99bf0284d0d4a38cc",
+      "parent_hash": "0xc1b7b654a6e3e49243ee26b98b4a7fb937646105a3379e8b57b87541a239a51f",
+      "timestamp_utc": "2024-09-04T00:00:00Z"
+    }
+  },
+  {
+    "utc": "2024-09-05T00:00:00Z",
+    "previous": {
+      "number": 250161128,
+      "hash": "0xd9bcca4cbbc8e3303992399ee8b7c0ca5cf23fa3b4608b9840becafa1a8d6a5c",
+      "parent_hash": "0x3d71a225a4afaf75a2f1abeb4f9d733ba89058c785daf71aa763d45f7df2c945",
+      "timestamp_utc": "2024-09-04T23:59:59Z"
+    },
+    "first": {
+      "number": 250161129,
+      "hash": "0x00ec18798382defaf7f86bd4c1a08441d7a9913da2fa813b4c62bbf5825e5a11",
+      "parent_hash": "0xd9bcca4cbbc8e3303992399ee8b7c0ca5cf23fa3b4608b9840becafa1a8d6a5c",
+      "timestamp_utc": "2024-09-05T00:00:00Z"
+    }
+  },
+  {
+    "utc": "2024-09-06T00:00:00Z",
+    "previous": {
+      "number": 250503734,
+      "hash": "0x4d219934c254b8676f3501f2aea0bd56332efe283088f5fa88aee2d87acc869e",
+      "parent_hash": "0x2b2e65c79170f1b0c406f7ba306aca2c36e27099b7cd41f6b5654fc7fcf48262",
+      "timestamp_utc": "2024-09-05T23:59:59Z"
+    },
+    "first": {
+      "number": 250503735,
+      "hash": "0xe565e1ecf039d2b295c556b95cf7b5a287c84fb47c1e9eeee17606af6876162e",
+      "parent_hash": "0x4d219934c254b8676f3501f2aea0bd56332efe283088f5fa88aee2d87acc869e",
+      "timestamp_utc": "2024-09-06T00:00:00Z"
+    }
+  },
+  {
+    "utc": "2024-09-07T00:00:00Z",
+    "previous": {
+      "number": 250846779,
+      "hash": "0x0e697d27b98bad4a8b9f4572fe69a892362d3bba1715f060734ba39d3f7ffea4",
+      "parent_hash": "0x23de0f704ed055578198b92b7b18f41ba2886e001b2329eec1c9cf6222e2a66c",
+      "timestamp_utc": "2024-09-06T23:59:59Z"
+    },
+    "first": {
+      "number": 250846780,
+      "hash": "0x4474699dfcf00a8fe83fef29e21cc3bd388d5895b500ad814f46f382a276c4f8",
+      "parent_hash": "0x0e697d27b98bad4a8b9f4572fe69a892362d3bba1715f060734ba39d3f7ffea4",
+      "timestamp_utc": "2024-09-07T00:00:00Z"
+    }
+  }
+]

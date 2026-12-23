@@ -17,9 +17,12 @@ import (
 // View is a capability for one block-end snapshot. It carries no Store or RPC
 // handle and never exposes later blocks. Data returned to an adapter is copied.
 type View struct {
-	block BlockRef
-	logs  []types.Log
-	row   record
+	block      BlockRef
+	logs       []types.Log
+	row        record
+	chainID    uint64
+	economics  *EconomicProfile
+	stateCalls []StateCall
 }
 
 func (v View) Block() BlockRef { return v.block }
@@ -85,7 +88,7 @@ func (s *Store) walk(ctx context.Context, manifest Manifest, visit func(View) er
 		if err != nil {
 			return err
 		}
-		if err := visit(View{block: row.Ref, logs: logs, row: row}); err != nil {
+		if err := visit(View{block: row.Ref, logs: logs, row: row, chainID: s.plan.ChainID, economics: s.plan.Economics, stateCalls: s.plan.StateCalls}); err != nil {
 			return err
 		}
 		prior = &row.Ref

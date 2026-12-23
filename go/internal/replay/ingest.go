@@ -105,7 +105,7 @@ func (c *Capture) callWith(ctx context.Context, caller Caller, read Read) error 
 	return classifyRead(read.Method, caller.Call(ctx, read.Method, read.Params, read.Result))
 }
 
-func (c *Capture) readBlockInputs(ctx context.Context, reads []Read) error {
+func (c *Capture) readBlockInputs(ctx context.Context, reads []Read, optional []bool) error {
 	if caller, ok := c.caller.(batchCaller); ok && len(reads) > 1 {
 		if err := c.reserve(ctx, uint64(len(reads))); err != nil {
 			return err
@@ -115,14 +115,14 @@ func (c *Capture) readBlockInputs(ctx context.Context, reads []Read) error {
 			return ErrInconsistent
 		}
 		for i, err := range results {
-			if err != nil {
-				return classifyRead(reads[i].Method, err)
+			if err = classifyRead(reads[i].Method, err); err != nil && !(optional[i] && errors.Is(err, ErrUnsupported)) {
+				return err
 			}
 		}
 		return nil
 	}
-	for _, read := range reads {
-		if err := c.callWith(ctx, c.caller, read); err != nil {
+	for i, read := range reads {
+		if err := c.callWith(ctx, c.caller, read); err != nil && !(optional[i] && errors.Is(err, ErrUnsupported)) {
 			return err
 		}
 	}
@@ -141,7 +141,7 @@ func classifyRead(method string, err error) error {
 			if strings.Contains(msg, "not canonical") {
 				return fmt.Errorf("%s: %w", method, ErrCanonical)
 			}
-			if remote.RPCCode == -32601 || remote.RPCCode == -32602 ||
+			if remote.RPCCode == -32601 || remote.RPCCode == -32602 || (method == "eth_call" && strings.Contains(msg, "execution reverted")) ||
 				strings.Contains(msg, "missing trie node") || strings.Contains(msg, "historical state") ||
 				strings.Contains(msg, "state is not available") || strings.Contains(msg, "pruned") {
 				return fmt.Errorf("%s: %w", method, ErrUnsupported)
@@ -208,35 +208,67 @@ func (c *Capture) block(ctx context.Context, s *Store, n uint64) (record, error)
 		return record{}, fmt.Errorf("%w: block %d", ErrCanonical, n)
 	}
 	r.Ref, r.ReceiptRoot, r.Transactions = ref, h.ReceiptRoot, h.Transactions
-	if s.plan.FullBlocks {
-		if err := r.verifyBodies(s.plan.ReceiptFormat); err != nil {
-			return record{}, err
-		}
-	}
 	var got []types.Log
+	var rawReceipts []json.RawMessage
+	var receiptResult any = &r.Receipts
+	if s.plan.Economics != nil && s.plan.Economics.ReceiptL1GasField != "" {
+		receiptResult = &rawReceipts
+	}
 	reads := []Read{
-		{"eth_getBlockReceipts", []any{h.Hash}, &r.Receipts},
+		{"eth_getBlockReceipts", []any{h.Hash}, receiptResult},
 		{"eth_getLogs", []any{map[string]any{"blockHash": h.Hash}}, &got},
 	}
 	// This cache is tied to one immutable hash and one acquisition attempt.
 	// A later canonical check always goes to the provider.
 	type stateKey struct {
+		from common.Address
 		to   common.Address
 		data string
 	}
-	state := make(map[stateKey]**hexutil.Bytes)
+	keyFor := func(query StateCall) stateKey {
+		key := stateKey{to: query.To, data: string(query.Data)}
+		if query.From != nil {
+			key.from = *query.From
+		}
+		return key
+	}
+	type stateRead struct {
+		index int
+		value **hexutil.Bytes
+	}
+	state := make(map[stateKey]stateRead)
+	optional := make([]bool, len(reads), len(reads)+len(s.plan.StateCalls))
 	for _, query := range s.plan.StateCalls {
-		key := stateKey{query.To, string(query.Data)}
-		if _, ok := state[key]; ok {
+		key := keyFor(query)
+		if entry, ok := state[key]; ok {
+			optional[entry.index] = optional[entry.index] && query.Optional
 			continue
 		}
 		value := new(*hexutil.Bytes)
-		state[key] = value
-		reads = append(reads, Read{"eth_call", []any{map[string]any{"to": query.To, "data": query.Data},
+		state[key] = stateRead{len(reads), value}
+		optional = append(optional, query.Optional)
+		call := map[string]any{"to": query.To, "data": query.Data}
+		if query.From != nil {
+			call["from"] = query.From
+		}
+		reads = append(reads, Read{"eth_call", []any{call,
 			map[string]any{"blockHash": h.Hash, "requireCanonical": true}}, value})
 	}
-	if err := c.readBlockInputs(ctx, reads); err != nil {
+	if err := c.readBlockInputs(ctx, reads, optional); err != nil {
 		return record{}, err
+	}
+	if rawReceipts != nil {
+		r.Receipts = make(types.Receipts, len(rawReceipts))
+		r.ReceiptL1Gas = make([]*hexutil.Uint64, len(rawReceipts))
+		for i, raw := range rawReceipts {
+			var fields map[string]json.RawMessage
+			if json.Unmarshal(raw, &r.Receipts[i]) != nil || json.Unmarshal(raw, &fields) != nil {
+				return record{}, ErrInconsistent
+			}
+			if value, ok := fields[s.plan.Economics.ReceiptL1GasField]; ok && json.Unmarshal(value, &r.ReceiptL1Gas[i]) != nil {
+				return record{}, ErrInconsistent
+			}
+		}
 	}
 	if r.Receipts == nil {
 		return record{}, fmt.Errorf("%w: null receipt response at %d", ErrGap, n)
@@ -244,6 +276,11 @@ func (c *Capture) block(ctx context.Context, s *Store, n uint64) (record, error)
 	want, err := r.verifiedLogs(s.plan.ReceiptFormat)
 	if err != nil {
 		return record{}, err
+	}
+	if s.plan.FullBlocks {
+		if err := r.verifyBodies(s.plan.ReceiptFormat); err != nil {
+			return record{}, err
+		}
 	}
 	if got == nil || len(want) != len(got) {
 		return record{}, fmt.Errorf("%w: log count at %d", ErrGap, n)
@@ -260,8 +297,12 @@ func (c *Capture) block(ctx context.Context, s *Store, n uint64) (record, error)
 		r.State = make(map[string]hexutil.Bytes, len(s.plan.StateCalls))
 	}
 	for _, query := range s.plan.StateCalls {
-		value := *state[stateKey{query.To, string(query.Data)}]
+		value := *state[keyFor(query)].value
 		if value == nil {
+			if query.Optional {
+				r.MissingState = append(r.MissingState, query.ID)
+				continue
+			}
 			return record{}, fmt.Errorf("%w: null state response for %s", ErrUnsupported, query.ID)
 		}
 		r.State[query.ID] = *value

@@ -65,12 +65,13 @@ func (c measuredCaller) Call(ctx context.Context, method string, params any, out
 }
 
 func run(ctx context.Context, args []string) error {
-	if len(args) == 0 || (args[0] != "capture" && args[0] != "verify") {
-		return fmt.Errorf("usage: replay {capture|verify} -dataset PATH")
+	if len(args) == 0 || !slices.Contains([]string{"capture", "verify", "window", "economics"}, args[0]) {
+		return fmt.Errorf("usage: replay {capture|verify|economics} -dataset PATH or replay window -boundaries PATH")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	dir := flags.String("dataset", "", "external directory for historical data")
 	planPath := flags.String("plan", "", "capture plan JSON")
+	boundaries := flags.String("boundaries", "", "external full-header UTC boundary witnesses")
 	maxCalls := flags.Uint64("max-calls", 20, "maximum RPC requests per capture invocation")
 	rps := flags.Int("rps", 2, "RPC requests per second")
 	timeout := flags.Duration("timeout", 10*time.Second, "per-request timeout")
@@ -89,15 +90,38 @@ func run(ctx context.Context, args []string) error {
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
+	encoder := json.NewEncoder(os.Stdout)
+	encoder.SetIndent("", "  ")
+	if args[0] == "window" {
+		if *boundaries == "" || flags.NArg() != 0 {
+			return fmt.Errorf("explicit UTC boundary witnesses required")
+		}
+		file, err := os.Open(*boundaries)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		var inputs []replay.BoundaryWitness
+		if err := json.NewDecoder(file).Decode(&inputs); err != nil {
+			return err
+		}
+		verified, err := replay.VerifyUTCWindow(inputs)
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(verified)
+	}
 	if *dir == "" || flags.NArg() != 0 {
 		return fmt.Errorf("explicit dataset directory required")
 	}
-	encoder := json.NewEncoder(os.Stdout)
-	encoder.SetIndent("", "  ")
-	if args[0] == "verify" {
+	if args[0] == "verify" || args[0] == "economics" {
 		store, err := replay.Open(*dir)
 		if err != nil {
 			return err
+		}
+		if args[0] == "economics" {
+			stream := json.NewEncoder(os.Stdout)
+			return store.WalkEconomicEvidence(ctx, func(row replay.EconomicEvidence) error { return stream.Encode(row) })
 		}
 		manifest, err := store.Manifest()
 		if err == nil && len(manifest.Gaps) > 0 {

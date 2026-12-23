@@ -1,0 +1,44 @@
+{
+  "state_calls": [
+    {"id":"weth-decimals","to":"0x82af49447d8a07e3bd95bd0d56f35241523fbab1","data":"0x313ce567","source":"erc20-weth","optional":true},
+    {"id":"usdc-decimals","to":"0xaf88d065e77c8cc2239327c5edb3a432268e5831","data":"0x313ce567","source":"erc20-usdc-native","optional":true},
+    {"id":"usdce-decimals","to":"0xff970a61a04b1ca14834a43f5de4533ebddb5cc8","data":"0x313ce567","source":"erc20-usdc-bridged","optional":true},
+    {"id":"usdt-decimals","to":"0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9","data":"0x313ce567","source":"erc20-usdt","optional":true},
+    {"id":"arb-decimals","to":"0x912ce59144191c1204e64559fe8253a0e49e6548","data":"0x313ce567","source":"erc20-arb","optional":true},
+    {"id":"eth-usd-round","to":"0x639fe6ab55c921f74e7fac1ee960c0b6293ba612","data":"0xfeaf968c","source":"chainlink-eth-usd","optional":true},
+    {"id":"eth-usd-scale","to":"0x639fe6ab55c921f74e7fac1ee960c0b6293ba612","data":"0x313ce567","source":"chainlink-eth-usd","optional":true},
+    {"id":"eth-usd-description","to":"0x639fe6ab55c921f74e7fac1ee960c0b6293ba612","data":"0x7284e416","source":"chainlink-eth-usd","optional":true},
+    {"id":"usdc-usd-round","to":"0x50834f3163758fcc1df9973b6e91f0f0f0434ad3","data":"0xfeaf968c","source":"chainlink-usdc-usd","optional":true},
+    {"id":"usdc-usd-scale","to":"0x50834f3163758fcc1df9973b6e91f0f0f0434ad3","data":"0x313ce567","source":"chainlink-usdc-usd","optional":true},
+    {"id":"usdc-usd-description","to":"0x50834f3163758fcc1df9973b6e91f0f0f0434ad3","data":"0x7284e416","source":"chainlink-usdc-usd","optional":true},
+    {"id":"usdt-usd-round","to":"0x3f3f5df88dc9f13eac63df89ec16ef6e7e25dde7","data":"0xfeaf968c","source":"chainlink-usdt-usd","optional":true},
+    {"id":"usdt-usd-scale","to":"0x3f3f5df88dc9f13eac63df89ec16ef6e7e25dde7","data":"0x313ce567","source":"chainlink-usdt-usd","optional":true},
+    {"id":"usdt-usd-description","to":"0x3f3f5df88dc9f13eac63df89ec16ef6e7e25dde7","data":"0x7284e416","source":"chainlink-usdt-usd","optional":true},
+    {"id":"arb-usd-round","to":"0xb2a824043730fe05f3da2efafa1cbbe83fa548d6","data":"0xfeaf968c","source":"chainlink-arb-usd","optional":true},
+    {"id":"arb-usd-scale","to":"0xb2a824043730fe05f3da2efafa1cbbe83fa548d6","data":"0x313ce567","source":"chainlink-arb-usd","optional":true},
+    {"id":"arb-usd-description","to":"0xb2a824043730fe05f3da2efafa1cbbe83fa548d6","data":"0x7284e416","source":"chainlink-arb-usd","optional":true},
+    {"id":"sequencer","to":"0xfdb631f5ee196f0ed6faa767959853a9f217697d","data":"0xfeaf968c","source":"chainlink-arbitrum-sequencer","optional":true},
+    {"id":"l1-base-fee","to":"0x000000000000000000000000000000000000006c","data":"0xf5d6ded7","source":"arb-gas-info-parent-basefee","optional":true},
+    {"id":"aave-premium","to":"0x794a61358d6845594f94dc1db02a252b5b4814ad","data":"0x074b2e43","source":"aave-v3-pool-total-premium","optional":true},
+    {"id":"pool-fee","to":"0xc31e54c7a869b9fcbecc14363cf510d1c41fa443","data":"0xddca3f43","source":"uniswap-v3-pool-fee-pips","optional":true},
+    {"id":"pool-token0","to":"0xc31e54c7a869b9fcbecc14363cf510d1c41fa443","data":"0x0dfe1681","source":"uniswap-v3-pool-token0","optional":true},
+    {"id":"pool-token1","to":"0xc31e54c7a869b9fcbecc14363cf510d1c41fa443","data":"0xd21220a7","source":"uniswap-v3-pool-token1","optional":true},
+    {"id":"pool-slot0","to":"0xc31e54c7a869b9fcbecc14363cf510d1c41fa443","data":"0x3850c7bd","source":"uniswap-v3-pool-slot0"}
+  ],
+  "economics": {
+    "max_price_age_sec":3600,
+    "sequencer":"sequencer",
+    "sequencer_grace_sec":3600,
+    "l1_base_fee":"l1-base-fee",
+    "flash_premium":"aave-premium",
+    "pool_fee":"pool-fee",
+    "receipt_l1_gas_field":"gasUsedForL1",
+    "assets":[
+      {"asset":"0x0000000000000000000000000000000000000000","round":"eth-usd-round","feed_decimals":"eth-usd-scale","description":"eth-usd-description","label":"ETH / USD"},
+      {"asset":"0x82af49447d8a07e3bd95bd0d56f35241523fbab1","decimals":"weth-decimals","round":"eth-usd-round","feed_decimals":"eth-usd-scale","description":"eth-usd-description","label":"ETH / USD"},
+      {"asset":"0xaf88d065e77c8cc2239327c5edb3a432268e5831","decimals":"usdc-decimals","round":"usdc-usd-round","feed_decimals":"usdc-usd-scale","description":"usdc-usd-description","label":"USDC / USD"},
+      {"asset":"0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9","decimals":"usdt-decimals","round":"usdt-usd-round","feed_decimals":"usdt-usd-scale","description":"usdt-usd-description","label":"USDT / USD"},
+      {"asset":"0x912ce59144191c1204e64559fe8253a0e49e6548","decimals":"arb-decimals","round":"arb-usd-round","feed_decimals":"arb-usd-scale","description":"arb-usd-description","label":"ARB / USD"}
+    ]
+  }
+}
