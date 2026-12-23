@@ -115,6 +115,49 @@ func capture(t *testing.T, c Caller, max uint64, s *Store) (Manifest, error) {
 	return job.Run(context.Background(), s)
 }
 
+func TestCancelledCaptureKeepsImmutableCheckpoint(t *testing.T) {
+	f := newFixture(8453)
+	s, err := Create(t.TempDir(), f.plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	first := f.plan.First.Number
+	f.before = func(method string, args []any, _ any) (bool, error) {
+		if method == "eth_getBlockByNumber" && args[0] == hexutil.EncodeUint64(first+1) {
+			cancel()
+		}
+		return false, nil
+	}
+	captureJob, err := NewCapture(f, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := captureJob.Run(ctx, s)
+	if !errors.Is(err, context.Canceled) || m.CapturedBlocks != 1 || captureJob.Calls() != 7 {
+		t.Fatalf("cancellation did not stop at the checkpoint: blocks=%d calls=%d err=%v", m.CapturedBlocks, captureJob.Calls(), err)
+	}
+	row, digest, err := s.read(first, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.put(row); err != nil {
+		t.Fatalf("idempotent duplicate rejected: %v", err)
+	}
+	row.State["fixture_quote"] = hexutil.Bytes{99}
+	if err := s.put(row); !errors.Is(err, ErrInconsistent) {
+		t.Fatalf("conflicting duplicate: %v", err)
+	}
+	if _, after, err := s.read(first, nil); after != digest || err != nil {
+		t.Fatalf("duplicate rewrote the checkpoint: %s %v", after, err)
+	}
+	f.before = nil
+	if m, err := capture(t, f, 20, s); err != nil || m.CapturedBlocks != 3 || len(m.Gaps) != 0 {
+		t.Fatalf("resume after cancellation: blocks=%d gaps=%v err=%v", m.CapturedBlocks, m.Gaps, err)
+	}
+}
+
 func TestPortableDeterministicCaptureResumeAndReplay(t *testing.T) {
 	for _, chain := range []uint64{42161, 8453} {
 		t.Run(fmt.Sprint(chain), func(t *testing.T) {

@@ -5,7 +5,7 @@
 
 ## Resume here
 
-Resume at **P03-B2 historical data acquisition** on `feature/v2-p03-replay` when assigned. Predeclare the UTC window, coverage, splits and request budget, then apply the canonical acquisition controls in §6. Label acquired data **PROVISIONAL** pending P03-B3 qualification. P03-B1 implementation is complete. Its transaction-index qualification remains **BLOCKED** and is carried into P03-B3. AC03 remains **BLOCKED**. This cursor supersedes the earlier sequencing instruction in the preserved report. [P03-B1 evidence](docs/v2/evidence/P03-B1/REPORT.md)
+**P03-B2.1 pilot complete** on `feature/v2-p03-replay`. Resume with **P03-B2.2 prerequisites** when assigned. Pin the predeclared UTC boundaries, verify the sustainable request and credit budget, and validate capture of full canonical headers, ordered transaction bodies and historical economic inputs before starting the three-day run. B2.2 readiness is **NO**. Pilot data is **PROVISIONAL** with 20 verified blocks and zero complete UTC days. P03-B1 implementation is complete, and P03-B3 inherits the blocked transaction-index qualification. AC03 remains **BLOCKED**. [Pilot evidence](docs/v2/evidence/P03-B2.1/REPORT.md) · [P03-B1 evidence](docs/v2/evidence/P03-B1/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|
@@ -14,6 +14,7 @@ Resume at **P03-B2 historical data acquisition** on `feature/v2-p03-replay` when
 | P02 | 69bae16 | AC02 BLOCKED. Reconcile controlled head-to-decision paths, separate head/state lag, quantify residual and verify durable intent boundary. |
 | P03-A | f3ba4f1 | AC03 BLOCKED. One Arbitrum block, 30 receipts, 82 logs, no complete UTC days. Mock portability only. |
 | P03-B1 | 904030e | Implementation complete, qualification BLOCKED. Pinned archive state corroborated. Backend independence is unknown. P03-B3 inherits independent verification of transaction-index balances and storage (0 of 9 balances and 0 of 11 slots verified in the B1 sample). Python calldata parity and two Anvil tests remain skipped. |
+| P03-B2.1 | See pilot evidence commit | Pilot complete. B2.2 readiness NO. Exact UTC bounds, durable full-input capture and sustained quota evidence remain outstanding. |
 
 ## 1. Execution policy
 Follow [Master](TITANARB_V2_MASTER_SPEC.md) and [Acceptance](TITANARB_V2_ACCEPTANCE_CRITERIA.md). P00–P12 are sequential promotion gates, not a calendar estimate. P01/P02 and replay harness scaffolding can be developed on isolated branches in parallel after P00 if interfaces are fixed; P03 decision uses corrected economics and traces. The initial replay can use independently pinned remote/fork oracle quotes before local math; repeat after P06–08. Do not waive a gate because a later phase might fix it. Owner decides capital/infrastructure or phase rescope. No software changes have been made by the documentation author.

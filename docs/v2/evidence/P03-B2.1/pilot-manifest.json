@@ -1,0 +1,592 @@
+{
+  "schema_version": 1,
+  "status": "PROVISIONAL",
+  "base": "2c7ed783fa86d3815e2e78ea072c9574d6fb754a",
+  "chain_id": 42161,
+  "raw_layout": "external directories named by dataset",
+  "complete_utc_days": 0,
+  "segments": [
+    {
+      "dataset": "solid-baseline",
+      "verification": "offline_complete",
+      "manifest": {
+        "plan": {
+          "schema_version": 1,
+          "chain_id": 42161,
+          "first": {
+            "number": 250000000,
+            "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5"
+          },
+          "last": {
+            "number": 250000007,
+            "hash": "0xacf8adb915185cc14eba0a022e14e2f46858588c4bf05ca1189492ec22ad867a"
+          },
+          "provider": "solid",
+          "provenance": "p03-b21-provisional",
+          "protocol_version": "nitro",
+          "adapter_version": "capture-v1",
+          "receipt_format": "arbitrum-nitro-receipts-v1",
+          "state_calls": [
+            {
+              "id": "weth-decimals",
+              "to": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+              "data": "0x313ce567"
+            },
+            {
+              "id": "pool-slot0",
+              "to": "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+              "data": "0x3850c7bd"
+            }
+          ]
+        },
+        "plan_sha256": "b2b0b6d049e0ba37e2a452e1517aa21af99df6b1f6fc5e769ddfabc30e56eecd",
+        "data_sha256": "6d6d89ec0d3245321187f2eb3ed01cf9a0d3177ef394e3422c61ed9518a640cc",
+        "captured_blocks": 8,
+        "first_captured": {
+          "number": 250000000,
+          "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+          "parent_hash": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+          "timestamp_utc": "2024-09-04T12:42:17Z"
+        },
+        "last_captured": {
+          "number": 250000007,
+          "hash": "0xacf8adb915185cc14eba0a022e14e2f46858588c4bf05ca1189492ec22ad867a",
+          "parent_hash": "0x291f669984681e94e195bb4e0c6d65058ced2d83215aa86c0862372ccb784d16",
+          "timestamp_utc": "2024-09-04T12:42:18Z"
+        },
+        "complete_utc_days": 0,
+        "gaps": []
+      },
+      "records": {
+        "blocks": 8,
+        "bytes": 337519.0,
+        "min_bytes": 16739.0,
+        "max_bytes": 87736.0,
+        "receipts": 98,
+        "logs": 314,
+        "pool_swaps": 0,
+        "unique_slot0": 1
+      }
+    },
+    {
+      "dataset": "ankr-baseline",
+      "verification": "offline_complete",
+      "manifest": {
+        "plan": {
+          "schema_version": 1,
+          "chain_id": 42161,
+          "first": {
+            "number": 250000000,
+            "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5"
+          },
+          "last": {
+            "number": 250000007,
+            "hash": "0xacf8adb915185cc14eba0a022e14e2f46858588c4bf05ca1189492ec22ad867a"
+          },
+          "provider": "ankr",
+          "provenance": "p03-b21-provisional",
+          "protocol_version": "nitro",
+          "adapter_version": "capture-v1",
+          "receipt_format": "arbitrum-nitro-receipts-v1",
+          "state_calls": [
+            {
+              "id": "weth-decimals",
+              "to": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+              "data": "0x313ce567"
+            },
+            {
+              "id": "pool-slot0",
+              "to": "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+              "data": "0x3850c7bd"
+            }
+          ]
+        },
+        "plan_sha256": "41c016637af4ae5f1e96c7b79f223218ecce9a8edcb1f257bc5be2e5b73b3951",
+        "data_sha256": "0d1afecd463b8551492e31034417bf4b844072bff7c515aa68c3ad9b482aec12",
+        "captured_blocks": 8,
+        "first_captured": {
+          "number": 250000000,
+          "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+          "parent_hash": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+          "timestamp_utc": "2024-09-04T12:42:17Z"
+        },
+        "last_captured": {
+          "number": 250000007,
+          "hash": "0xacf8adb915185cc14eba0a022e14e2f46858588c4bf05ca1189492ec22ad867a",
+          "parent_hash": "0x291f669984681e94e195bb4e0c6d65058ced2d83215aa86c0862372ccb784d16",
+          "timestamp_utc": "2024-09-04T12:42:18Z"
+        },
+        "complete_utc_days": 0,
+        "gaps": []
+      },
+      "records": {
+        "blocks": 8,
+        "bytes": 337519.0,
+        "min_bytes": 16739.0,
+        "max_bytes": 87736.0,
+        "receipts": 98,
+        "logs": 314,
+        "pool_swaps": 0,
+        "unique_slot0": 1
+      }
+    },
+    {
+      "dataset": "solid-activity",
+      "verification": "offline_complete",
+      "manifest": {
+        "plan": {
+          "schema_version": 1,
+          "chain_id": 42161,
+          "first": {
+            "number": 250000055,
+            "hash": "0xf3b1e95c72e9880d7ea9f7800fdcb1a8322d47c36bc727c273bb64504bef1cb9"
+          },
+          "last": {
+            "number": 250000066,
+            "hash": "0x398601cf31b710152e7ac855b09e4d8bd6e36e556d92e333f44a09006d83c75f"
+          },
+          "provider": "solid",
+          "provenance": "p03-b21-provisional",
+          "protocol_version": "nitro",
+          "adapter_version": "capture-v1",
+          "receipt_format": "arbitrum-nitro-receipts-v1",
+          "state_calls": [
+            {
+              "id": "weth-decimals",
+              "to": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+              "data": "0x313ce567"
+            },
+            {
+              "id": "pool-slot0",
+              "to": "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+              "data": "0x3850c7bd"
+            }
+          ]
+        },
+        "plan_sha256": "c96e61ca92254c1ff6c8c277b0255502ed07e67a0c27599d3b5cc89c4fd96068",
+        "data_sha256": "1af92896298091c191fbdc440ae904915fec43c42f42c85813780b3339b74930",
+        "captured_blocks": 12,
+        "first_captured": {
+          "number": 250000055,
+          "hash": "0xf3b1e95c72e9880d7ea9f7800fdcb1a8322d47c36bc727c273bb64504bef1cb9",
+          "parent_hash": "0xec45d6ce2320591e7ad2db9228d2564f700e62389e6d53ee3ce864c763264999",
+          "timestamp_utc": "2024-09-04T12:42:30Z"
+        },
+        "last_captured": {
+          "number": 250000066,
+          "hash": "0x398601cf31b710152e7ac855b09e4d8bd6e36e556d92e333f44a09006d83c75f",
+          "parent_hash": "0xe2d4ed54bd4e58b0738546b3edb1d866bff3f92ce3ebee724e4567fa31ae53a6",
+          "timestamp_utc": "2024-09-04T12:42:33Z"
+        },
+        "complete_utc_days": 0,
+        "gaps": []
+      },
+      "records": {
+        "blocks": 12,
+        "bytes": 605535.0,
+        "min_bytes": 7589.0,
+        "max_bytes": 286271.0,
+        "receipts": 121,
+        "logs": 522,
+        "pool_swaps": 4,
+        "unique_slot0": 5
+      }
+    },
+    {
+      "dataset": "ankr-activity",
+      "verification": "offline_complete",
+      "manifest": {
+        "plan": {
+          "schema_version": 1,
+          "chain_id": 42161,
+          "first": {
+            "number": 250000055,
+            "hash": "0xf3b1e95c72e9880d7ea9f7800fdcb1a8322d47c36bc727c273bb64504bef1cb9"
+          },
+          "last": {
+            "number": 250000066,
+            "hash": "0x398601cf31b710152e7ac855b09e4d8bd6e36e556d92e333f44a09006d83c75f"
+          },
+          "provider": "ankr",
+          "provenance": "p03-b21-provisional",
+          "protocol_version": "nitro",
+          "adapter_version": "capture-v1",
+          "receipt_format": "arbitrum-nitro-receipts-v1",
+          "state_calls": [
+            {
+              "id": "weth-decimals",
+              "to": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+              "data": "0x313ce567"
+            },
+            {
+              "id": "pool-slot0",
+              "to": "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+              "data": "0x3850c7bd"
+            }
+          ]
+        },
+        "plan_sha256": "d034b78201c6f99d03f639a70bb6e4296a81d4bc5086e24a3b4b137156aa503b",
+        "data_sha256": "ed3b1cf359997cc2a2fb7f06a1818864129bdb3a952f7e7d84a9cce981fe1f9a",
+        "captured_blocks": 12,
+        "first_captured": {
+          "number": 250000055,
+          "hash": "0xf3b1e95c72e9880d7ea9f7800fdcb1a8322d47c36bc727c273bb64504bef1cb9",
+          "parent_hash": "0xec45d6ce2320591e7ad2db9228d2564f700e62389e6d53ee3ce864c763264999",
+          "timestamp_utc": "2024-09-04T12:42:30Z"
+        },
+        "last_captured": {
+          "number": 250000066,
+          "hash": "0x398601cf31b710152e7ac855b09e4d8bd6e36e556d92e333f44a09006d83c75f",
+          "parent_hash": "0xe2d4ed54bd4e58b0738546b3edb1d866bff3f92ce3ebee724e4567fa31ae53a6",
+          "timestamp_utc": "2024-09-04T12:42:33Z"
+        },
+        "complete_utc_days": 0,
+        "gaps": []
+      },
+      "records": {
+        "blocks": 12,
+        "bytes": 605535.0,
+        "min_bytes": 7589.0,
+        "max_bytes": 286271.0,
+        "receipts": 121,
+        "logs": 522,
+        "pool_swaps": 4,
+        "unique_slot0": 5
+      }
+    }
+  ],
+  "provider_comparisons": [
+    {
+      "segment": "baseline",
+      "blocks": 8,
+      "checks": [
+        "height",
+        "block_hash",
+        "parent_hash",
+        "utc_timestamp",
+        "receipt_root",
+        "ordered_transaction_hashes",
+        "pool_slot0",
+        "weth_decimals"
+      ]
+    },
+    {
+      "segment": "activity",
+      "blocks": 12,
+      "checks": [
+        "height",
+        "block_hash",
+        "parent_hash",
+        "utc_timestamp",
+        "receipt_root",
+        "ordered_transaction_hashes",
+        "pool_slot0",
+        "weth_decimals"
+      ]
+    }
+  ],
+  "planning_window": {
+    "from_utc": "2024-09-04T00:00:00Z",
+    "until_utc_exclusive": "2024-09-07T00:00:00Z"
+  },
+  "filtered_log_diagnostics": {
+    "first": 250000008,
+    "last": 250002055,
+    "solid_count": 77,
+    "ankr_count": 77,
+    "activity_first_swap": 250000058.0
+  },
+  "batch_diagnostics": [
+    {
+      "provider": "solid",
+      "response_matches_anchors": true,
+      "elapsed_ms": 195,
+      "http": 200,
+      "codes": [],
+      "fault": null
+    },
+    {
+      "provider": "ankr",
+      "response_matches_anchors": true,
+      "elapsed_ms": 276,
+      "http": 200,
+      "codes": [],
+      "fault": null
+    }
+  ],
+  "counts": {
+    "capture_rpc_items": 246.0,
+    "diagnostic_rpc_items": 18.0,
+    "rpc_items_total": 264.0,
+    "max_items": 500,
+    "rps_per_provider": 2,
+    "automatic_retries": 0
+  },
+  "density_sample": {
+    "anchors": [
+      {
+        "utc": "2024-09-03 22:45:19Z",
+        "height": 249800000,
+        "hash": "0x8ad4cd2002d24d18c23cdf4402d7ceaf471f10d075040946ceac90b99fb0ec90"
+      },
+      {
+        "utc": "2024-09-07 03:42:29Z",
+        "height": 250900000,
+        "hash": "0x2eafdbbb4c084eafae6d1102561a7c3366c13b952a7873c1ae83556162648f6f"
+      }
+    ],
+    "height_delta": 1100000,
+    "seconds": 277030
+  },
+  "checkpoint": {
+    "initial_blocks": 4,
+    "reason": "REQUEST_BUDGET",
+    "resumed_blocks": 8
+  },
+  "captures": [
+    {
+      "provider": "solid",
+      "segment": "baseline",
+      "stage": "checkpoint",
+      "exit": 1,
+      "completed_blocks": 4,
+      "calls": 25,
+      "elapsed_ms": 12384,
+      "methods": {
+        "eth_call": {
+          "calls": 8,
+          "errors": 0,
+          "total_ms": 4005,
+          "min_ms": 493,
+          "max_ms": 510
+        },
+        "eth_chainId": {
+          "calls": 1,
+          "errors": 0,
+          "total_ms": 516,
+          "min_ms": 516,
+          "max_ms": 516
+        },
+        "eth_getBlockByNumber": {
+          "calls": 8,
+          "errors": 0,
+          "total_ms": 3647,
+          "min_ms": 152,
+          "max_ms": 788
+        },
+        "eth_getBlockReceipts": {
+          "calls": 4,
+          "errors": 0,
+          "total_ms": 2050,
+          "min_ms": 383,
+          "max_ms": 641
+        },
+        "eth_getLogs": {
+          "calls": 4,
+          "errors": 0,
+          "total_ms": 1815,
+          "min_ms": 324,
+          "max_ms": 510
+        }
+      }
+    },
+    {
+      "provider": "solid",
+      "segment": "baseline",
+      "stage": "resume",
+      "exit": 0,
+      "completed_blocks": 8,
+      "calls": 26,
+      "elapsed_ms": 13051,
+      "methods": {
+        "eth_call": {
+          "calls": 8,
+          "errors": 0,
+          "total_ms": 3779,
+          "min_ms": 378,
+          "max_ms": 518
+        },
+        "eth_chainId": {
+          "calls": 1,
+          "errors": 0,
+          "total_ms": 444,
+          "min_ms": 444,
+          "max_ms": 444
+        },
+        "eth_getBlockByNumber": {
+          "calls": 9,
+          "errors": 0,
+          "total_ms": 4359,
+          "min_ms": 185,
+          "max_ms": 635
+        },
+        "eth_getBlockReceipts": {
+          "calls": 4,
+          "errors": 0,
+          "total_ms": 2705,
+          "min_ms": 501,
+          "max_ms": 968
+        },
+        "eth_getLogs": {
+          "calls": 4,
+          "errors": 0,
+          "total_ms": 1661,
+          "min_ms": 253,
+          "max_ms": 611
+        }
+      }
+    },
+    {
+      "provider": "ankr",
+      "segment": "baseline",
+      "stage": "capture",
+      "exit": 0,
+      "completed_blocks": 8,
+      "calls": 49,
+      "elapsed_ms": 26127,
+      "methods": {
+        "eth_call": {
+          "calls": 16,
+          "errors": 0,
+          "total_ms": 7738,
+          "min_ms": 348,
+          "max_ms": 582
+        },
+        "eth_chainId": {
+          "calls": 1,
+          "errors": 0,
+          "total_ms": 1923,
+          "min_ms": 1923,
+          "max_ms": 1923
+        },
+        "eth_getBlockByNumber": {
+          "calls": 16,
+          "errors": 0,
+          "total_ms": 7404,
+          "min_ms": 307,
+          "max_ms": 705
+        },
+        "eth_getBlockReceipts": {
+          "calls": 8,
+          "errors": 0,
+          "total_ms": 4129,
+          "min_ms": 388,
+          "max_ms": 648
+        },
+        "eth_getLogs": {
+          "calls": 8,
+          "errors": 0,
+          "total_ms": 4595,
+          "min_ms": 497,
+          "max_ms": 652
+        }
+      }
+    },
+    {
+      "provider": "solid",
+      "segment": "activity",
+      "stage": "capture",
+      "exit": 0,
+      "completed_blocks": 12,
+      "calls": 73,
+      "elapsed_ms": 37565,
+      "methods": {
+        "eth_call": {
+          "calls": 24,
+          "errors": 0,
+          "total_ms": 11486,
+          "min_ms": 188,
+          "max_ms": 557
+        },
+        "eth_chainId": {
+          "calls": 1,
+          "errors": 0,
+          "total_ms": 663,
+          "min_ms": 663,
+          "max_ms": 663
+        },
+        "eth_getBlockByNumber": {
+          "calls": 24,
+          "errors": 0,
+          "total_ms": 11178,
+          "min_ms": 169,
+          "max_ms": 933
+        },
+        "eth_getBlockReceipts": {
+          "calls": 12,
+          "errors": 0,
+          "total_ms": 6641,
+          "min_ms": 415,
+          "max_ms": 831
+        },
+        "eth_getLogs": {
+          "calls": 12,
+          "errors": 0,
+          "total_ms": 5938,
+          "min_ms": 352,
+          "max_ms": 690
+        }
+      }
+    },
+    {
+      "provider": "ankr",
+      "segment": "activity",
+      "stage": "capture",
+      "exit": 0,
+      "completed_blocks": 12,
+      "calls": 73,
+      "elapsed_ms": 40285,
+      "methods": {
+        "eth_call": {
+          "calls": 24,
+          "errors": 0,
+          "total_ms": 11622,
+          "min_ms": 278,
+          "max_ms": 634
+        },
+        "eth_chainId": {
+          "calls": 1,
+          "errors": 0,
+          "total_ms": 1006,
+          "min_ms": 1006,
+          "max_ms": 1006
+        },
+        "eth_getBlockByNumber": {
+          "calls": 24,
+          "errors": 0,
+          "total_ms": 10753,
+          "min_ms": 146,
+          "max_ms": 1144
+        },
+        "eth_getBlockReceipts": {
+          "calls": 12,
+          "errors": 0,
+          "total_ms": 7445,
+          "min_ms": 315,
+          "max_ms": 1096
+        },
+        "eth_getLogs": {
+          "calls": 12,
+          "errors": 0,
+          "total_ms": 7235,
+          "min_ms": 339,
+          "max_ms": 1092
+        }
+      }
+    }
+  ],
+  "captured_at_utc": "2026-12-23T12:28:05Z",
+  "coverage_exclusions": [
+    {
+      "first": 250000008,
+      "reason": "PILOT_SAMPLE_BOUNDARY",
+      "last": 250000054
+    }
+  ],
+  "record_scope": [
+    "block reference and parent hash",
+    "ordered transaction hashes",
+    "receipts and receipt logs",
+    "two hash-pinned state reads"
+  ]
+}
