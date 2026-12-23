@@ -170,7 +170,7 @@ func ProbeCapabilities(ctx context.Context, caller Caller, label string, budget 
 	p.step = "historical_receipts_logs"
 	logPlan := plan.Manifest.Plan
 	logPlan.StateCalls = nil
-	_, err = capture.block(ctx, &Store{plan: logPlan}, uint64(old.Number), nil)
+	_, err = capture.block(ctx, &Store{plan: logPlan}, uint64(old.Number))
 	if err == nil {
 		p.note(p.step, "verified")
 	} else {

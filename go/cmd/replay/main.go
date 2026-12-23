@@ -8,9 +8,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/titanarb/titanarb-go/internal/replay"
@@ -72,6 +75,17 @@ func run(ctx context.Context, args []string) error {
 	rps := flags.Int("rps", 2, "RPC requests per second")
 	timeout := flags.Duration("timeout", 10*time.Second, "per-request timeout")
 	deadline := flags.Duration("deadline", 0, "optional capture deadline")
+	archive := flags.Bool("archive", false, "use bounded archive acquisition transport")
+	workers := flags.Int("workers", 1, "block workers")
+	window := flags.Int("window", 1, "maximum uncommitted block heights")
+	connections := flags.Int("connections", 2, "maximum concurrent HTTP requests per provider")
+	inFlight := flags.Int("in-flight", 4, "maximum admitted JSON-RPC items per provider")
+	batch := flags.Int("batch", 1, "maximum JSON-RPC items per batch")
+	batchMethods := flags.String("batch-methods", "", "comma-separated supported primary batch methods")
+	responseLimit := flags.Int64("response-bytes", 16<<20, "maximum response bytes per HTTP request")
+	retries := flags.Int("rate-retries", 0, "maximum rate-limit retries per item within the RPC budget")
+	verifyEvery := flags.Uint64("verify-every", 0, "secondary header check interval including endpoints")
+	secondaryRoutes := flags.String("secondary-methods", "", "comma-separated pinned read methods routed to secondary")
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -118,31 +132,91 @@ func run(ctx context.Context, args []string) error {
 	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
 		return fmt.Errorf("capture plan must contain exactly one JSON object")
 	}
+	var client replay.Caller
+	var acquisition *replay.ArchiveRPC
+	stats := make(map[string]methodStats)
+	options := replay.CaptureOptions{Workers: *workers, Window: *window, VerifyEvery: *verifyEvery}
+	routes := make(map[string]string)
+	if *archive {
+		methods := []string{"eth_chainId", "eth_getBlockByNumber", "eth_getBlockReceipts", "eth_getLogs", "eth_call"}
+		primary := replay.ArchiveProfile{Name: plan.Provider, Endpoint: endpoint, ItemsPerSecond: *rps,
+			Batch: *batch, BatchMethods: methodsList(*batchMethods), Connections: *connections,
+			InFlight: *inFlight, MaxResponseBytes: *responseLimit, Timeout: *timeout, RateLimitRetries: *retries}
+		profiles := []replay.ArchiveProfile{primary}
+		if *verifyEvery > 0 {
+			secondary := primary
+			secondary.Name = "secondary"
+			secondary.Endpoint = os.Getenv("TITANARB_REPLAY_SECONDARY_URL")
+			secondary.Batch = 1
+			secondary.BatchMethods = nil
+			secondary.Methods = slices.Clone(methods[:2])
+			primary.Methods = slices.Clone(methods)
+			for _, method := range methodsList(*secondaryRoutes) {
+				if !slices.Contains(methods[2:], method) {
+					return fmt.Errorf("only hash-pinned reads may be routed to the secondary")
+				}
+				primary.Methods = slices.DeleteFunc(primary.Methods, func(candidate string) bool { return candidate == method })
+				secondary.Methods = append(secondary.Methods, method)
+				routes[method] = secondary.Name
+			}
+			profiles = []replay.ArchiveProfile{primary, secondary}
+		} else if *secondaryRoutes != "" {
+			return fmt.Errorf("secondary routing requires independent header checks")
+		}
+		acquisition, err = replay.NewArchiveRPC(replay.NewArchiveBudget(*maxCalls), profiles...)
+		if err != nil {
+			return err
+		}
+		client = acquisition
+		if *verifyEvery > 0 {
+			options.Secondary = acquisition.ForProvider("secondary")
+		}
+	} else {
+		if *workers != 1 || *window != 1 || *batch != 1 || *verifyEvery != 0 || *secondaryRoutes != "" || *retries != 0 {
+			return fmt.Errorf("worker, batch, retry and secondary settings require -archive")
+		}
+		legacy := rpc.NewManagedWithReadBudget([]rpc.ProviderConfig{{Name: plan.Provider, HTTP: endpoint, TargetRPS: *rps}}, *rps, *timeout, 0, nil)
+		client = measuredCaller{client: legacy, stats: stats}
+	}
+	if !maps.Equal(plan.ReadSources, routes) {
+		return fmt.Errorf("plan read_sources must match the configured secondary routing")
+	}
 	store, err := replay.Create(*dir, plan)
 	if err != nil {
 		return err
 	}
-	client := rpc.NewManagedWithReadBudget([]rpc.ProviderConfig{{Name: plan.Provider, HTTP: endpoint, TargetRPS: *rps}}, *rps, *timeout, 0, nil)
-	caller := measuredCaller{client: client, stats: make(map[string]methodStats)}
-	capture, err := replay.NewCapture(caller, *maxCalls)
+	capture, err := replay.NewParallelCapture(client, *maxCalls, options)
 	if err != nil {
 		return err
 	}
 	start := time.Now()
 	manifest, err := capture.Run(ctx, store)
 	elapsed := time.Since(start)
+	var providerStats []replay.ArchiveStats
+	if acquisition != nil {
+		providerStats = acquisition.Stats()
+	}
 	status := "COMPLETE"
 	if err != nil {
 		status = "BLOCKED"
 	}
 	return errors.Join(encoder.Encode(struct {
 		replay.Manifest
-		CaptureStatus     string                 `json:"capture_status"`
-		RPCCalls          uint64                 `json:"rpc_calls"`
-		RequestsPerSecond int                    `json:"requests_per_second"`
-		MaxCalls          uint64                 `json:"request_budget"`
-		Timeout           string                 `json:"timeout"`
-		ElapsedMS         int64                  `json:"elapsed_ms"`
-		Methods           map[string]methodStats `json:"methods"`
-	}{manifest, status, capture.Calls(), *rps, *maxCalls, timeout.String(), elapsed.Milliseconds(), caller.stats}), err)
+		CaptureStatus     string                  `json:"capture_status"`
+		RPCCalls          uint64                  `json:"rpc_calls"`
+		RequestsPerSecond int                     `json:"requests_per_second"`
+		MaxCalls          uint64                  `json:"request_budget"`
+		Timeout           string                  `json:"timeout"`
+		ElapsedMS         int64                   `json:"elapsed_ms"`
+		Methods           map[string]methodStats  `json:"methods,omitempty"`
+		Providers         []replay.ArchiveStats   `json:"providers,omitempty"`
+		Acquisition       replay.AcquisitionStats `json:"acquisition"`
+	}{manifest, status, capture.Calls(), *rps, *maxCalls, timeout.String(), elapsed.Milliseconds(), stats, providerStats, capture.Stats()}), err)
+}
+
+func methodsList(value string) []string {
+	if value == "" {
+		return nil
+	}
+	return strings.Split(value, ",")
 }

@@ -3,10 +3,12 @@ package replay
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -25,19 +27,48 @@ type Caller interface {
 type Capture struct {
 	caller   Caller
 	maxCalls uint64
-	calls    uint64
+	calls    atomic.Uint64
+	options  CaptureOptions
+	stats    AcquisitionStats
+}
+
+// CaptureOptions bounds the ordered commit window. A secondary, when set,
+// independently checks the endpoints and every VerifyEvery-th height.
+type CaptureOptions struct {
+	Workers     int
+	Window      int
+	Secondary   Caller
+	VerifyEvery uint64
+}
+
+type Read struct {
+	Method string
+	Params any
+	Result any
+}
+
+type batchCaller interface {
+	Batch(context.Context, []Read) []error
 }
 
 // NewCapture sets a hard per-invocation budget on logical RPC requests.
 // The command uses the existing RPC pacing with transport retries disabled.
 func NewCapture(c Caller, maxCalls uint64) (*Capture, error) {
+	return NewParallelCapture(c, maxCalls, CaptureOptions{Workers: 1, Window: 1})
+}
+
+func NewParallelCapture(c Caller, maxCalls uint64, options CaptureOptions) (*Capture, error) {
 	if c == nil || maxCalls == 0 {
 		return nil, fmt.Errorf("RPC transport and positive request budget required")
 	}
-	return &Capture{caller: c, maxCalls: maxCalls}, nil
+	if options.Workers < 1 || options.Window < options.Workers || options.Window > 256 ||
+		(options.Secondary == nil) != (options.VerifyEvery == 0) {
+		return nil, fmt.Errorf("invalid acquisition worker, window or verification settings")
+	}
+	return &Capture{caller: c, maxCalls: maxCalls, options: options}, nil
 }
 
-func (c *Capture) Calls() uint64 { return c.calls }
+func (c *Capture) Calls() uint64 { return c.calls.Load() }
 
 type RPCError struct {
 	Method string
@@ -49,14 +80,60 @@ func (e *RPCError) Error() string { return fmt.Sprintf("%s: %s", e.Method, e.Rea
 func (e *RPCError) Unwrap() error { return e.cause }
 
 func (c *Capture) call(ctx context.Context, method string, params any, result any) error {
+	return c.callWith(ctx, c.caller, Read{method, params, result})
+}
+
+func (c *Capture) reserve(ctx context.Context, count uint64) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if c.calls >= c.maxCalls {
-		return ErrBudget
+	for {
+		used := c.calls.Load()
+		if count > c.maxCalls-used {
+			return ErrBudget
+		}
+		if c.calls.CompareAndSwap(used, used+count) {
+			return nil
+		}
 	}
-	c.calls++
-	if err := c.caller.Call(ctx, method, params, result); err != nil {
+}
+
+func (c *Capture) callWith(ctx context.Context, caller Caller, read Read) error {
+	if err := c.reserve(ctx, 1); err != nil {
+		return err
+	}
+	return classifyRead(read.Method, caller.Call(ctx, read.Method, read.Params, read.Result))
+}
+
+func (c *Capture) readBlockInputs(ctx context.Context, reads []Read) error {
+	if caller, ok := c.caller.(batchCaller); ok && len(reads) > 1 {
+		if err := c.reserve(ctx, uint64(len(reads))); err != nil {
+			return err
+		}
+		results := caller.Batch(ctx, reads)
+		if len(results) != len(reads) {
+			return ErrInconsistent
+		}
+		for i, err := range results {
+			if err != nil {
+				return classifyRead(reads[i].Method, err)
+			}
+		}
+		return nil
+	}
+	for _, read := range reads {
+		if err := c.callWith(ctx, c.caller, read); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func classifyRead(method string, err error) error {
+	if errors.Is(err, ErrBudget) || errors.Is(err, ErrInconsistent) || errors.Is(err, ErrUnsupported) || errors.Is(err, context.Canceled) {
+		return err
+	}
+	if err != nil {
 		reason := rpc.DecisionReason(err, decisiontrace.RPCFailure)
 		var remote *rpc.Error
 		if reason == decisiontrace.RPCFailure && errors.As(err, &remote) {
@@ -89,10 +166,18 @@ func (h *rpcHeader) ref() BlockRef {
 }
 
 func (c *Capture) header(ctx context.Context, n uint64) (*rpcHeader, error) {
+	return c.readHeader(ctx, c.caller, n)
+}
+
+func (c *Capture) readHeader(ctx context.Context, caller Caller, n uint64) (*rpcHeader, error) {
 	var h *rpcHeader
-	if err := c.call(ctx, "eth_getBlockByNumber", []any{hexutil.EncodeUint64(n), false}, &h); err != nil {
+	if err := c.callWith(ctx, caller, Read{"eth_getBlockByNumber", []any{hexutil.EncodeUint64(n), false}, &h}); err != nil {
 		return nil, err
 	}
+	return validateHeader(n, h)
+}
+
+func validateHeader(n uint64, h *rpcHeader) (*rpcHeader, error) {
 	if h == nil {
 		return nil, fmt.Errorf("%w: block %d unavailable", ErrGap, n)
 	}
@@ -103,18 +188,54 @@ func (c *Capture) header(ctx context.Context, n uint64) (*rpcHeader, error) {
 	return h, nil
 }
 
-func (c *Capture) block(ctx context.Context, s *Store, n uint64, prior *BlockRef) (record, error) {
-	h, err := c.header(ctx, n)
+func (c *Capture) block(ctx context.Context, s *Store, n uint64) (record, error) {
+	var r record
+	var h *rpcHeader
+	var err error
+	if s.plan.FullBlocks {
+		var raw json.RawMessage
+		if err = c.call(ctx, "eth_getBlockByNumber", []any{hexutil.EncodeUint64(n), true}, &raw); err == nil {
+			h, r.Header, r.Bodies, err = parseFullBlock(n, raw)
+		}
+	} else {
+		h, err = c.header(ctx, n)
+	}
 	if err != nil {
 		return record{}, err
 	}
 	ref := h.ref()
-	if (n == s.plan.First.Number && ref.Anchor != s.plan.First) || (n == s.plan.Last.Number && ref.Anchor != s.plan.Last) ||
-		(prior != nil && (ref.Parent != prior.Hash || ref.Time.Before(prior.Time))) {
+	if (n == s.plan.First.Number && ref.Anchor != s.plan.First) || (n == s.plan.Last.Number && ref.Anchor != s.plan.Last) {
 		return record{}, fmt.Errorf("%w: block %d", ErrCanonical, n)
 	}
-	r := record{Ref: ref, ReceiptRoot: h.ReceiptRoot, Transactions: h.Transactions}
-	if err := c.call(ctx, "eth_getBlockReceipts", []any{h.Hash}, &r.Receipts); err != nil {
+	r.Ref, r.ReceiptRoot, r.Transactions = ref, h.ReceiptRoot, h.Transactions
+	if s.plan.FullBlocks {
+		if err := r.verifyBodies(s.plan.ReceiptFormat); err != nil {
+			return record{}, err
+		}
+	}
+	var got []types.Log
+	reads := []Read{
+		{"eth_getBlockReceipts", []any{h.Hash}, &r.Receipts},
+		{"eth_getLogs", []any{map[string]any{"blockHash": h.Hash}}, &got},
+	}
+	// This cache is tied to one immutable hash and one acquisition attempt.
+	// A later canonical check always goes to the provider.
+	type stateKey struct {
+		to   common.Address
+		data string
+	}
+	state := make(map[stateKey]**hexutil.Bytes)
+	for _, query := range s.plan.StateCalls {
+		key := stateKey{query.To, string(query.Data)}
+		if _, ok := state[key]; ok {
+			continue
+		}
+		value := new(*hexutil.Bytes)
+		state[key] = value
+		reads = append(reads, Read{"eth_call", []any{map[string]any{"to": query.To, "data": query.Data},
+			map[string]any{"blockHash": h.Hash, "requireCanonical": true}}, value})
+	}
+	if err := c.readBlockInputs(ctx, reads); err != nil {
 		return record{}, err
 	}
 	if r.Receipts == nil {
@@ -122,10 +243,6 @@ func (c *Capture) block(ctx context.Context, s *Store, n uint64, prior *BlockRef
 	}
 	want, err := r.verifiedLogs(s.plan.ReceiptFormat)
 	if err != nil {
-		return record{}, err
-	}
-	var got []types.Log
-	if err := c.call(ctx, "eth_getLogs", []any{map[string]any{"blockHash": h.Hash}}, &got); err != nil {
 		return record{}, err
 	}
 	if got == nil || len(want) != len(got) {
@@ -143,11 +260,7 @@ func (c *Capture) block(ctx context.Context, s *Store, n uint64, prior *BlockRef
 		r.State = make(map[string]hexutil.Bytes, len(s.plan.StateCalls))
 	}
 	for _, query := range s.plan.StateCalls {
-		var value *hexutil.Bytes
-		if err := c.call(ctx, "eth_call", []any{map[string]any{"to": query.To, "data": query.Data},
-			map[string]any{"blockHash": h.Hash, "requireCanonical": true}}, &value); err != nil {
-			return record{}, err
-		}
+		value := *state[stateKey{query.To, string(query.Data)}]
 		if value == nil {
 			return record{}, fmt.Errorf("%w: null state response for %s", ErrUnsupported, query.ID)
 		}
@@ -157,10 +270,23 @@ func (c *Capture) block(ctx context.Context, s *Store, n uint64, prior *BlockRef
 	if err != nil {
 		return record{}, err
 	}
-	if h.ref() != after.ref() || h.ReceiptRoot != after.ReceiptRoot || !slices.Equal(h.Transactions, after.Transactions) {
+	if !sameHeader(h, after) {
 		return record{}, fmt.Errorf("%w: changed during capture at %d", ErrCanonical, n)
 	}
+	if c.options.Secondary != nil && (n == s.plan.Last.Number || (n-s.plan.First.Number)%c.options.VerifyEvery == 0) {
+		other, err := c.readHeader(ctx, c.options.Secondary, n)
+		if err != nil {
+			return record{}, err
+		}
+		if !sameHeader(h, other) {
+			return record{}, fmt.Errorf("%w: secondary header at %d", ErrCanonical, n)
+		}
+	}
 	return r, nil
+}
+
+func sameHeader(a, b *rpcHeader) bool {
+	return a.ref() == b.ref() && a.ReceiptRoot == b.ReceiptRoot && slices.Equal(a.Transactions, b.Transactions)
 }
 
 // Run resumes from the longest verified contiguous prefix, including after a
@@ -179,6 +305,15 @@ func (c *Capture) Run(ctx context.Context, s *Store) (Manifest, error) {
 	if uint64(chain) != s.plan.ChainID {
 		return manifest, fmt.Errorf("%w: chain ID", ErrCanonical)
 	}
+	if c.options.Secondary != nil {
+		var secondaryChain hexutil.Uint64
+		if err := c.callWith(ctx, c.options.Secondary, Read{"eth_chainId", []any{}, &secondaryChain}); err != nil {
+			return manifest, err
+		}
+		if uint64(secondaryChain) != s.plan.ChainID {
+			return manifest, fmt.Errorf("%w: secondary chain ID", ErrCanonical)
+		}
+	}
 	next := s.plan.First.Number
 	prior := manifest.Last
 	if prior != nil {
@@ -191,19 +326,12 @@ func (c *Capture) Run(ctx context.Context, s *Store) (Manifest, error) {
 		}
 		next = prior.Number + 1
 	}
-	for n := next; n <= s.plan.Last.Number; n++ {
-		r, err := c.block(ctx, s, n, prior)
-		if err == nil {
-			err = s.put(r)
+	if err := c.acquire(ctx, s, next, prior); err != nil {
+		partial, verifyErr := s.Manifest()
+		if len(partial.Gaps) > 0 {
+			partial.Gaps[0].Reason = failureCode(err)
 		}
-		if err != nil {
-			partial, verifyErr := s.Manifest()
-			if len(partial.Gaps) > 0 {
-				partial.Gaps[0].Reason = failureCode(err)
-			}
-			return partial, errors.Join(err, verifyErr)
-		}
-		prior = &r.Ref
+		return partial, errors.Join(err, verifyErr)
 	}
 	return s.Manifest()
 }

@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -45,22 +47,25 @@ type BlockRef struct {
 // StateCall is fixed by the capture plan. It has no signer, value, block override,
 // or arbitrary method. A named zero-length result can be explicitly supported.
 type StateCall struct {
-	ID   string         `json:"id"`
-	To   common.Address `json:"to"`
-	Data hexutil.Bytes  `json:"data"`
+	ID     string         `json:"id"`
+	To     common.Address `json:"to"`
+	Data   hexutil.Bytes  `json:"data"`
+	Source string         `json:"source,omitempty"`
 }
 
 type Plan struct {
-	Schema          int         `json:"schema_version"`
-	ChainID         uint64      `json:"chain_id"`
-	First           Anchor      `json:"first"`
-	Last            Anchor      `json:"last"`
-	Provider        string      `json:"provider"`
-	Provenance      string      `json:"provenance"`
-	ProtocolVersion string      `json:"protocol_version"`
-	AdapterVersion  string      `json:"adapter_version"`
-	ReceiptFormat   string      `json:"receipt_format"`
-	StateCalls      []StateCall `json:"state_calls,omitempty"`
+	Schema          int               `json:"schema_version"`
+	ChainID         uint64            `json:"chain_id"`
+	First           Anchor            `json:"first"`
+	Last            Anchor            `json:"last"`
+	Provider        string            `json:"provider"`
+	Provenance      string            `json:"provenance"`
+	ProtocolVersion string            `json:"protocol_version"`
+	AdapterVersion  string            `json:"adapter_version"`
+	ReceiptFormat   string            `json:"receipt_format"`
+	StateCalls      []StateCall       `json:"state_calls,omitempty"`
+	FullBlocks      bool              `json:"full_blocks,omitempty"`
+	ReadSources     map[string]string `json:"read_sources,omitempty"`
 }
 
 var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$`)
@@ -77,10 +82,16 @@ func (p Plan) validate() error {
 	}
 	seen := make(map[string]bool)
 	for _, query := range p.StateCalls {
-		if !identifier.MatchString(query.ID) || seen[query.ID] || query.To == (common.Address{}) || len(query.Data) < 4 || len(query.Data) > 65_536 {
+		if !identifier.MatchString(query.ID) || (query.Source != "" && !identifier.MatchString(query.Source)) ||
+			seen[query.ID] || query.To == (common.Address{}) || len(query.Data) < 4 || len(query.Data) > 65_536 {
 			return fmt.Errorf("invalid or duplicate state call")
 		}
 		seen[query.ID] = true
+	}
+	for method, source := range p.ReadSources {
+		if (method != "eth_getBlockReceipts" && method != "eth_getLogs" && method != "eth_call") || !identifier.MatchString(source) {
+			return fmt.Errorf("invalid historical read provenance")
+		}
 	}
 	return nil
 }
@@ -108,6 +119,8 @@ type record struct {
 	Transactions []common.Hash            `json:"transactions"`
 	Receipts     types.Receipts           `json:"receipts"`
 	State        map[string]hexutil.Bytes `json:"state,omitempty"`
+	Header       json.RawMessage          `json:"canonical_header,omitempty"`
+	Bodies       []json.RawMessage        `json:"transaction_bodies,omitempty"`
 }
 
 type envelope struct {
@@ -218,6 +231,19 @@ func (s *Store) read(n uint64, prior *BlockRef) (record, string, error) {
 }
 
 func (s *Store) validateRecord(n uint64, prior *BlockRef, r record) error {
+	if err := s.validateCoverage(n, prior, r); err != nil {
+		return err
+	}
+	if s.plan.FullBlocks {
+		if err := r.verifyBodies(s.plan.ReceiptFormat); err != nil {
+			return err
+		}
+	}
+	_, err := r.verifiedLogs(s.plan.ReceiptFormat)
+	return err
+}
+
+func (s *Store) validateCoverage(n uint64, prior *BlockRef, r record) error {
 	if r.Ref.Number != n || r.Ref.Hash == (common.Hash{}) || r.Ref.Parent == (common.Hash{}) ||
 		r.Ref.Time.Unix() <= 0 || r.Ref.Time.Location() != time.UTC {
 		return fmt.Errorf("%w: invalid block header %d", ErrInconsistent, n)
@@ -234,8 +260,7 @@ func (s *Store) validateRecord(n uint64, prior *BlockRef, r record) error {
 			return fmt.Errorf("%w: state call %s at %d", ErrGap, query.ID, n)
 		}
 	}
-	_, err := r.verifiedLogs(s.plan.ReceiptFormat)
-	return err
+	return nil
 }
 
 func (r record) verifiedLogs(format string) ([]types.Log, error) {
@@ -243,12 +268,17 @@ func (r record) verifiedLogs(format string) ([]types.Log, error) {
 		return nil, fmt.Errorf("%w: receipt count at %d", ErrGap, r.Ref.Number)
 	}
 	var logs []types.Log
+	seen := make(map[common.Hash]struct{}, len(r.Transactions))
 	for i, receipt := range r.Receipts {
 		if receipt == nil || receipt.BlockNumber == nil || !receipt.BlockNumber.IsUint64() ||
 			receipt.BlockNumber.Uint64() != r.Ref.Number || receipt.BlockHash != r.Ref.Hash ||
 			receipt.TransactionIndex != uint(i) || receipt.TxHash != r.Transactions[i] || receipt.TxHash == (common.Hash{}) {
 			return nil, fmt.Errorf("%w: receipt identity at %d/%d", ErrInconsistent, r.Ref.Number, i)
 		}
+		if _, ok := seen[receipt.TxHash]; ok {
+			return nil, fmt.Errorf("%w: duplicate transaction at %d/%d", ErrInconsistent, r.Ref.Number, i)
+		}
+		seen[receipt.TxHash] = struct{}{}
 		for _, log := range receipt.Logs {
 			if log == nil || log.BlockHash != r.Ref.Hash || log.BlockNumber != r.Ref.Number ||
 				log.TxHash != receipt.TxHash || log.TxIndex != uint(i) || log.Index != uint(len(logs)) || log.Removed {
@@ -271,6 +301,7 @@ func (r record) verifiedLogs(format string) ([]types.Log, error) {
 // even if later checkpoint files exist.
 func (s *Store) Manifest() (Manifest, error) {
 	plan := s.plan
+	plan.ReadSources = maps.Clone(plan.ReadSources)
 	plan.StateCalls = slices.Clone(plan.StateCalls)
 	for i := range plan.StateCalls {
 		plan.StateCalls[i].Data = slices.Clone(plan.StateCalls[i].Data)
@@ -278,18 +309,12 @@ func (s *Store) Manifest() (Manifest, error) {
 	manifest := Manifest{Plan: plan, PlanSHA256: s.digest, Gaps: []Gap{}}
 	hash := sha256.New()
 	_, _ = hash.Write([]byte(s.digest))
-	// The range is streamed. A separate directory inventory distinguishes a
-	// clean interrupted suffix from a missing block inside an existing prefix.
-	files, err := filepath.Glob(filepath.Join(s.dir, "block-*.json"))
-	if err != nil {
-		return manifest, err
-	}
 	for n := s.plan.First.Number; n <= s.plan.Last.Number; n++ {
 		r, digest, err := s.read(n, manifest.Last)
 		if errors.Is(err, fs.ErrNotExist) {
 			manifest.Gaps = append(manifest.Gaps, Gap{n, s.plan.Last.Number, "NOT_CAPTURED"})
-			if len(files) > int(manifest.CapturedBlocks) {
-				return manifest, fmt.Errorf("%w: missing middle block %d", ErrGap, n)
+			if err := s.checkPrefixInventory(manifest.CapturedBlocks); err != nil {
+				return manifest, err
 			}
 			break
 		}
@@ -308,6 +333,34 @@ func (s *Store) Manifest() (Manifest, error) {
 		manifest.CompleteUTCDays = completeDays(manifest.First.Time, manifest.Last.Time)
 	}
 	return manifest, nil
+}
+
+func (s *Store) checkPrefixInventory(prefix uint64) error {
+	// Inventory in bounded pages so a multi-day dataset does not materialize
+	// a second filename index in memory during recovery.
+	dir, err := os.Open(s.dir)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	var files uint64
+	for {
+		names, err := dir.Readdirnames(512)
+		for _, name := range names {
+			if match, _ := filepath.Match("block-*.json", name); match {
+				files++
+			}
+			if files > prefix {
+				return fmt.Errorf("%w: missing middle block %d", ErrGap, s.plan.First.Number+prefix)
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 func completeDays(first, last time.Time) uint64 {
