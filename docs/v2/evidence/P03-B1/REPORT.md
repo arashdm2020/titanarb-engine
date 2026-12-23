@@ -90,3 +90,22 @@ No rate limits were observed. Archive retention was sampled at two heights, with
 | `shared-plan.json` | `9be6f857e9fe84c4f50d7933680f3a89ef740ff559a1f1d9c3b85e73dc51df13` |
 
 Go build, uncached unit tests, uncached race tests, and vet exited 0 from `go/`. Both test modes recorded 309 passing test/subtest events and three skips. The replay regressions covered capability validation, deterministic resume, future-state refusal, canonical mismatches, missing data and bounded RPC failures. No engine changes were needed. B1 and AC03 remain **BLOCKED**. Resume B1 with independently verified balance and storage pre-state. P03-B2 did not start.
+
+## Independent balance and storage pre-state follow-up
+
+On 2026-12-23 UTC, from baseline `791995756d14839a9272af41ed74eb9539dac5b8`, Ankr confirmed chain 42161 and returned the P03-A anchored block 250,000,000 and its parent by hash. The offline test recomputed both header hashes and checked the sampled transaction `0x3d4aeff2a3a0adba8f2d1551a6fd4faf182439dffa7b1db70fa9b0febda35cab` at index 29 of the 30 hashes returned by Ankr. The earlier SolidRPC and Ankr pinned WETH and pool agreement and nonce corroboration remain in effect. Backend independence is still unknown.
+
+| SolidRPC trace fields | Equal to Ankr parent read, prior writes unknown | Differ from Ankr parent read, dependent on preceding state changes or trace discrepancy | Independently verified at index 29 |
+|---|---:|---:|---:|
+| Balance | 8 | 1 | 0 / 9 |
+| Storage | 7 | 4 | 0 / 11 |
+
+The differing balance is at `0xa4B00000000000000000000000000000000000F6`. Three differing slots belong to `0xA4b05FffffFffFFFFfFFfffFfffFFfffFfFfFFFf` and one to `0xB1026b8e7276e7AC75410F1fcbbe21796e8f7526`. The local comparison log classifies every address and slot. The denominators include every balance and storage field used in this sample. All 20 remain unsupported for transaction-index verification. Ankr returned JSON-RPC `-32000` for all nine parent `eth_getProof` requests using `blockHash` and `requireCanonical`. The 20 fallback balance and storage reads used the same hash selector and provided parent observations. An account or storage proof against the parent header root would authenticate the parent value only. [EIP-1186](https://eips.ethereum.org/EIPS/eip-1186)
+
+The attempted reconstruction requires ordered, independently verified state transitions for indices 0–28, including applicable Arbitrum system effects, applied to canonical parent state. Ankr returned `-32053` for both `trace_replayBlockTransactions` with `stateDiff` and `debug_traceBlockByHash` with `prestateTracer` in diff mode. SolidRPC supplied the trace under test. An independently verifiable index-29 witness or an independently reproduced replay of the preceding transitions is still missing. B1 and AC03 remain **BLOCKED**. P03-B2 did not start. [Geth debug RPC](https://geth.ethereum.org/docs/interacting-with-geth/rpc/ns-debug)
+
+The probe issued 34 requests to Ankr (chain ID, two headers, two block trace methods, nine proofs, nine balances and eleven slots) and one transaction trace to SolidRPC. The per-provider cap was 40 requests, with at least 550 ms between request starts, a 10 s request timeout, a 160 s session deadline and no application retries. No HTTP 429 was observed. Tariffs and sustained quotas remain unverified. No paid capacity was purchased or dataset acquired.
+
+The redacted `witness.json` (SHA-256 `8e551e91dbdf74eade85ec1b5e87644279ada3751bf17a7f93711c8df33d99c`) and `comparison.log` (SHA-256 `5e59389307f999183faf33cf44166257d5da7069e1838a56d2f66e0301cb0ae9`) are retained under `.git/p03-b1-final-prestate/`. To reproduce the classification offline, set `TITANARB_PRESTATE_EVIDENCE_FILE` to the capture path and run `go test -count=1 -v -run '^TestCapturedParentWitness$' ./internal/replay` from `go/`. The scoped evidence and test changes can be rolled back by reverting their commit.
+
+`go build ./...`, `go test -count=1 -json ./...`, `go test -race -count=1 -json ./...` and `go vet ./...` exited 0 from `go/`. Unit and race suites each recorded 312 passing test/subtest events, including the captured witness, and three existing skips for Python calldata parity and Anvil integration. No engine source changed.

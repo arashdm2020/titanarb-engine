@@ -5,7 +5,7 @@
 
 ## Resume here
 
-Resume **P03-B1 pre-state qualification only** on feature/v2-p03-replay. SolidRPC and Ankr agreed on both pinned WETH and pool reads. Ankr corroborated the SolidRPC trace's sender nonce at transaction index 29. Independent balance and storage pre-state evidence or verified replay of preceding transitions is still required. Backend independence remains unknown. Keep P03-B2 blocked. [P03-B1 evidence and configuration variables](docs/v2/evidence/P03-B1/REPORT.md)
+Resume **P03-B1 pre-state qualification only** on `feature/v2-p03-replay`. SolidRPC and Ankr agreed on pinned WETH and pool reads, and Ankr corroborated the sender nonce at transaction index 29. Parent-state comparisons verified zero of nine balances and zero of eleven storage slots at that index. Resume when independent evidence for the ordered writes at indices 0–28 or a reproducible replay from canonical parent state is available. Backend independence remains unknown. Keep P03-B2 blocked. [P03-B1 evidence](docs/v2/evidence/P03-B1/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|
@@ -13,7 +13,7 @@ Resume **P03-B1 pre-state qualification only** on feature/v2-p03-replay. SolidRP
 | P01 | 2453e6b | AC01 BLOCKED. Compare pinned fork calldata estimates to receipts and calibrate conservative caps. |
 | P02 | 69bae16 | AC02 BLOCKED. Reconcile controlled head-to-decision paths, separate head/state lag, quantify residual and verify durable intent boundary. |
 | P03-A | f3ba4f1 | AC03 BLOCKED. One Arbitrum block, 30 receipts, 82 logs, no complete UTC days. Mock portability only. |
-| P03-B1 | See evidence commit | AC03 BLOCKED. Qualify archive state and transaction pre-state on independently verified pinned inputs. Python calldata parity and two Anvil tests remain skipped. |
+| P03-B1 | See evidence commit | AC03 BLOCKED. Pinned archive state corroborated. Independently verify transaction-index balances and storage. Python calldata parity and two Anvil tests remain skipped. |
 
 ## 1. Execution policy
 Follow [Master](TITANARB_V2_MASTER_SPEC.md) and [Acceptance](TITANARB_V2_ACCEPTANCE_CRITERIA.md). P00–P12 are sequential promotion gates, not a calendar estimate. P01/P02 and replay harness scaffolding can be developed on isolated branches in parallel after P00 if interfaces are fixed; P03 decision uses corrected economics and traces. The initial replay can use independently pinned remote/fork oracle quotes before local math; repeat after P06–08. Do not waive a gate because a later phase might fix it. Owner decides capital/infrastructure or phase rescope. No software changes have been made by the documentation author.
