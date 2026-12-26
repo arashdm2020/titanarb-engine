@@ -50,9 +50,14 @@ func TestControlledRPCWaitTransportAndFailureAttribution(t *testing.T) {
 			queue, wire := s.WallNS["rpc_queue"], s.WallNS["rpc_transport"]
 			residual := max(0, elapsed-decisiontrace.Covered(s.Spans))
 			t.Logf("case=%s queue=%s request=%s total=%s residual=%s", trial.name, queue, wire, elapsed, residual)
-			if reason != trial.reason || s.RPCRequests["fixture"] != 1 || s.Total.Terminal != 1 ||
-				len(s.Spans) != 2 || s.Spans[1].Decision != attempt.ID() || wire < trial.delay {
+			if reason != trial.reason || s.RPCRequests["fixture"] != 1 || s.RPCExchanges != 1 || s.Total.Terminal != 1 ||
+				len(s.Spans) != 5 || wire < trial.delay {
 				t.Fatalf("attribution reason=%s block=%d trace=%+v", reason, got, s.Total)
+			}
+			for _, span := range s.Spans {
+				if span.Decision != attempt.ID() {
+					t.Fatalf("uncorrelated span: %+v", span)
+				}
 			}
 			if trial.queue > 0 && queue <= wire || trial.delay >= 80*time.Millisecond && wire <= queue {
 				t.Fatalf("intervention did not rank the injected source: queue=%s transport=%s", queue, wire)

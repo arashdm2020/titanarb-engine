@@ -3,11 +3,11 @@ package websocket
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
-	"strconv"
 
 	"github.com/gorilla/websocket"
 	"github.com/titanarb/titanarb-go/internal/logger"
@@ -15,11 +15,11 @@ import (
 )
 
 type NewBlockEvent struct {
-	Number    string
-	Hash      string
-	Timestamp string
+	Number     string
+	Hash       string
+	Timestamp  string
 	ObservedAt time.Time
-	Provider string
+	Provider   string
 }
 type Client struct {
 	url        string
@@ -33,9 +33,14 @@ type Client struct {
 	mu         sync.Mutex
 	states     []endpointState
 	lastBlock  uint64
+	lastHash   string
 }
 
-type endpointState struct { failures int; cooldownUntil time.Time; attempts, successes, heads uint64 }
+type endpointState struct {
+	failures                   int
+	cooldownUntil              time.Time
+	attempts, successes, heads uint64
+}
 
 type Endpoint struct {
 	Name string
@@ -104,9 +109,15 @@ func (c *Client) Start(ctx context.Context) <-chan NewBlockEvent {
 				c.log.Event(logger.Info, "wss_reconnecting", "websocket", "reconnecting", map[string]any{"provider": c.ActiveProvider()})
 				c.emit("wss_reconnecting", map[string]any{"provider": c.ActiveProvider()})
 			}
-			endpoint := c.currentEndpoint()
+			endpoint, wait := c.nextEndpoint()
 			if endpoint.URL == "" {
 				return
+			}
+			if wait > 0 {
+				if !sleep(ctx, wait) {
+					return
+				}
+				continue
 			}
 			conn, _, err := websocket.DefaultDialer.DialContext(ctx, endpoint.URL, nil)
 			if err != nil {
@@ -118,7 +129,8 @@ func (c *Client) Start(ctx context.Context) <-chan NewBlockEvent {
 				reconnecting = true
 				continue
 			}
-			if err := subscribe(conn); err != nil {
+			subscription, err := subscribe(ctx, conn)
+			if err != nil {
 				_ = conn.Close()
 				c.markFailed("subscribe")
 				if !sleep(ctx, delay) {
@@ -140,7 +152,7 @@ func (c *Client) Start(ctx context.Context) <-chan NewBlockEvent {
 			c.markSuccess()
 			reconnecting = false
 			delay = time.Second
-			err = c.read(ctx, conn, events)
+			err = c.read(ctx, conn, subscription, events)
 			c.connected.Store(false)
 			_ = conn.Close()
 			if ctx.Err() != nil {
@@ -156,31 +168,60 @@ func (c *Client) Start(ctx context.Context) <-chan NewBlockEvent {
 	return events
 }
 
-func (c *Client) currentEndpoint() Endpoint {
+func (c *Client) nextEndpoint() (Endpoint, time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.endpoints) == 0 {
-		return Endpoint{}
+		return Endpoint{}, 0
 	}
 	now := time.Now()
+	var earliest time.Time
 	for i := range c.endpoints {
-		idx := (c.active+i)%len(c.endpoints)
-		if now.After(c.states[idx].cooldownUntil) { c.active=idx; c.url=c.endpoints[idx].URL; return c.endpoints[idx] }
+		idx := (c.active + i) % len(c.endpoints)
+		at := c.states[idx].cooldownUntil
+		if !now.Before(at) {
+			c.active = idx
+			c.url = c.endpoints[idx].URL
+			c.states[idx].attempts++
+			return c.endpoints[idx], 0
+		}
+		if earliest.IsZero() || at.Before(earliest) {
+			earliest = at
+		}
 	}
-	return c.endpoints[c.active]
+	return c.endpoints[c.active], earliest.Sub(now)
 }
 
 func (c *Client) markFailed(reason string) {
 	c.mu.Lock()
-	if len(c.endpoints)>0 { s:=&c.states[c.active]; s.failures++; d:=time.Second << min(s.failures-1,4); if d>30*time.Second {d=30*time.Second}; s.cooldownUntil=time.Now().Add(d) }
+	if len(c.endpoints) > 0 {
+		s := &c.states[c.active]
+		s.failures++
+		d := time.Second << min(s.failures-1, 4)
+		if d > 30*time.Second {
+			d = 30 * time.Second
+		}
+		s.cooldownUntil = time.Now().Add(d)
+	}
 	if len(c.endpoints) < 2 {
 		c.mu.Unlock()
 		return
 	}
 	from := c.endpoints[c.active]
-	fromIndex:=c.active; now:=time.Now(); nextIndex:=fromIndex
-	for i:=1;i<=len(c.endpoints);i++ { idx:=(fromIndex+i)%len(c.endpoints); if now.After(c.states[idx].cooldownUntil) { nextIndex=idx; break } }
-	if nextIndex==fromIndex { c.mu.Unlock(); return }
+	fromIndex := c.active
+	now := time.Now()
+	nextIndex := fromIndex
+	for i := 1; i <= len(c.endpoints); i++ {
+		idx := (fromIndex + i) % len(c.endpoints)
+		if now.After(c.states[idx].cooldownUntil) {
+			nextIndex = idx
+			break
+		}
+	}
+	if nextIndex == fromIndex {
+		c.mu.Unlock()
+		return
+	}
 	c.active = nextIndex
 	to := c.endpoints[c.active]
 	c.url = to.URL
@@ -188,21 +229,61 @@ func (c *Client) markFailed(reason string) {
 	c.log.Event(logger.Warn, "wss_failover", "websocket", "switching websocket provider", map[string]any{"from": from.Name, "to": to.Name, "reason": reason})
 	c.emit("wss_failover", map[string]any{"from": from.Name, "to": to.Name, "reason": reason})
 }
-func (c *Client) markSuccess() { c.mu.Lock(); if len(c.states)>0 { s:=&c.states[c.active]; s.successes++; s.failures=0; s.cooldownUntil=time.Time{} }; c.mu.Unlock() }
-func min(a,b int) int { if a<b{return a}; return b }
-func subscribe(conn *websocket.Conn) error {
-	return conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": []any{"newHeads"}})
+func (c *Client) markSuccess() {
+	c.mu.Lock()
+	if len(c.states) > 0 {
+		s := &c.states[c.active]
+		s.successes++
+		s.failures = 0
+		s.cooldownUntil = time.Time{}
+	}
+	c.mu.Unlock()
 }
-func (c *Client) read(ctx context.Context, conn *websocket.Conn, out chan<- NewBlockEvent) error {
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+func subscribe(ctx context.Context, conn *websocket.Conn) (string, error) {
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	deadline := time.Now().Add(5 * time.Second)
+	conn.SetReadLimit(1 << 20)
+	_ = conn.SetWriteDeadline(deadline)
+	_ = conn.SetReadDeadline(deadline)
+	if err := conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": []any{"newHeads"}}); err != nil {
+		return "", err
+	}
+	var response struct {
+		ID     int       `json:"id"`
+		Result string    `json:"result"`
+		Error  *struct{} `json:"error"`
+	}
+	if err := conn.ReadJSON(&response); err != nil {
+		return "", err
+	}
+	if response.ID != 1 || response.Result == "" || response.Error != nil {
+		return "", errors.New("invalid newHeads subscription acknowledgement")
+	}
+	_ = conn.SetReadDeadline(time.Time{})
+	return response.Result, nil
+}
+func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscription string, out chan<- NewBlockEvent) error {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	defer func() { cancel(); _ = conn.Close(); <-done }()
 	ping := time.NewTicker(20 * time.Second)
 	defer ping.Stop()
 	received := make(chan error, 1)
 	go func() {
+		defer close(done)
 		for {
 			var msg struct {
 				Method string `json:"method"`
 				Params struct {
-					Result struct {
+					Subscription string `json:"subscription"`
+					Result       struct {
 						Number    string `json:"number"`
 						Hash      string `json:"hash"`
 						Timestamp string `json:"timestamp"`
@@ -213,9 +294,25 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, out chan<- NewB
 				received <- err
 				return
 			}
-			if msg.Method == "eth_subscription" {
-				n, err := strconv.ParseUint(msg.Params.Result.Number, 0, 64); if err != nil { continue }
-				c.mu.Lock(); if n<=c.lastBlock { c.mu.Unlock(); continue }; c.lastBlock=n; if len(c.states)>0 { c.states[c.active].heads++ }; c.mu.Unlock()
+			if msg.Method == "eth_subscription" && msg.Params.Subscription == subscription {
+				n, err := strconv.ParseUint(msg.Params.Result.Number, 0, 64)
+				if err != nil {
+					continue
+				}
+				if msg.Params.Result.Hash == "" {
+					continue
+				}
+				c.mu.Lock()
+				if n < c.lastBlock || (n == c.lastBlock && msg.Params.Result.Hash == c.lastHash) {
+					c.mu.Unlock()
+					continue
+				}
+				c.lastBlock = n
+				c.lastHash = msg.Params.Result.Hash
+				if len(c.states) > 0 {
+					c.states[c.active].heads++
+				}
+				c.mu.Unlock()
 				select {
 				case out <- NewBlockEvent{Number: msg.Params.Result.Number, Hash: msg.Params.Result.Hash,
 					Timestamp: msg.Params.Result.Timestamp, ObservedAt: time.Now(), Provider: c.ActiveProvider()}:
@@ -254,5 +351,3 @@ func next(d time.Duration) time.Duration {
 	}
 	return d * 2
 }
-
-var _ = json.RawMessage{}

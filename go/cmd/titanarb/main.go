@@ -95,7 +95,7 @@ func main() {
 			"provider": event.Provider, "endpoint": event.Endpoint, "tier": event.Tier,
 			"method": event.Method, "http_status": event.HTTPStatus, "json_rpc_code": event.RPCCode,
 			"json_rpc_message": safeRPCMessage(event.RPCMessage), "retryable": event.Retryable,
-			"rate_limited": event.RateLimited, "timeout": event.Timeout,
+			"rate_limited": event.RateLimited, "timeout": event.Timeout, "reason": event.Reason,
 			"cooldown_ms": event.Cooldown.Milliseconds(), "stage": event.Stage,
 			"request_latency_ms": event.Latency.Milliseconds(), "block": event.Block,
 		}
@@ -1263,7 +1263,8 @@ func rpcProviderConfigs(cfg config.Config) []rpc.ProviderConfig {
 		if strings.EqualFold(provider.Name, "chainstack") && !envEnabled("RPC_CHAINSTACK_HTTP_ENABLED", true) {
 			continue
 		}
-		out = append(out, rpc.ProviderConfig{Name: provider.Name, HTTP: provider.HTTP, MaxRPS: provider.MaxRPS, TargetRPS: provider.TargetRPS, Burst: provider.Burst, MaxBlockLag: provider.MaxBlockLag, Tier: provider.Tier})
+		out = append(out, rpc.ProviderConfig{Name: provider.Name, HTTP: provider.HTTP, MaxRPS: provider.MaxRPS, TargetRPS: provider.TargetRPS, Burst: provider.Burst, MaxBlockLag: provider.MaxBlockLag, Tier: provider.Tier,
+			QuotaGroup: provider.QuotaGroup, GroupItemsPerMinute: provider.GroupItemsPerMinute, GroupCriticalReserve: provider.GroupCriticalReserve})
 	}
 	if len(out) == 0 {
 		out = append(out, rpc.ProviderConfig{Name: "primary", HTTP: cfg.HTTPRPCURL})

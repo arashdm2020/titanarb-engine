@@ -136,7 +136,7 @@ func classifyRead(method string, err error) error {
 	if err != nil {
 		reason := rpc.DecisionReason(err, decisiontrace.RPCFailure)
 		var remote *rpc.Error
-		if reason == decisiontrace.RPCFailure && errors.As(err, &remote) {
+		if reason != decisiontrace.Quota && reason != decisiontrace.Timeout && errors.As(err, &remote) {
 			msg := strings.ToLower(remote.RPCMessage)
 			if strings.Contains(msg, "not canonical") {
 				return fmt.Errorf("%s: %w", method, ErrCanonical)

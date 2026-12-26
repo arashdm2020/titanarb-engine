@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**P03-R1 diagnosis complete** on `feature/v2-p03-replay`. Resume with **P04 · RPC infrastructure** when assigned. Start with deterministic RPC fixtures for separating estimation reverts, quotas, timeouts and transport failures using P02 attribution and the R1 estimate path. Follow §7 and AC04 while keeping final simulation and gas calibration in force. R1's attribution correction remains with R-03/R-04. **AC00–AC03 remain BLOCKED. P03-B2.2 is deferred.** [R1 evidence](docs/v2/evidence/P03-R1/REPORT.md)
+**P04 offline implementation complete** on `feature/v2-p03-replay`. Resume with **P05 · Local market state** when assigned. Start with deterministic generation-aware dirty acknowledgement and last-verified versus last-changed fixtures using the P04 pinned-read and observed-head interfaces. Follow §7 and AC05. **AC00–AC04 remain BLOCKED.** AC04 still requires provider load and quota evidence. P03-B2.2 is deferred. P03-R1 economic labeling remains with R-03/R-04. [P04 evidence](docs/v2/evidence/P04/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|

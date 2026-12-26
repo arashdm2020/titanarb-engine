@@ -31,8 +31,10 @@ func TestConnectDisconnectReconnect(t *testing.T) {
 		n := connections.Add(1)
 		_ = conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "id": 1, "result": "sub"})
 		number, hash := "0x1", "0xabc"
-		if n > 1 { number, hash = "0x2", "0xdef" }
-		_ = conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "method": "eth_subscription", "params": map[string]any{"result": map[string]string{"number": number, "hash": hash, "timestamp": number}}})
+		if n > 1 {
+			hash = "0xdef"
+		}
+		_ = conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "method": "eth_subscription", "params": map[string]any{"subscription": "sub", "result": map[string]string{"number": number, "hash": hash, "timestamp": number}}})
 		if n == 1 {
 			return
 		}
@@ -45,13 +47,14 @@ func TestConnectDisconnectReconnect(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	events := client.Start(ctx)
-	received := 0
-	for received < 2 {
+	for _, hash := range []string{"0xabc", "0xdef"} {
 		select {
-		case <-events:
-			received++
+		case head := <-events:
+			if head.Number != "0x1" || head.Hash != hash || head.ObservedAt.IsZero() {
+				t.Fatalf("same-height head observation: %+v", head)
+			}
 		case <-ctx.Done():
-			t.Fatalf("events=%d metrics=%+v", received, m.Snapshot())
+			t.Fatalf("waiting for %s: %+v", hash, m.Snapshot())
 		}
 	}
 	if m.Snapshot().WSSDisconnects < 1 || m.Snapshot().WSSReconnects < 1 {
@@ -69,7 +72,9 @@ func TestOrderedWSSFailoverSequence(t *testing.T) {
 		{Name: "arbitrum_official_wss", URL: "ws://official"},
 	}, logger.New(false, io.Discard), metrics.New())
 	for _, want := range []string{"alchemy_1_wss", "alchemy_2_wss", "alchemy_3_wss", "quicknode_wss", "chainstack_wss", "arbitrum_official_wss"} {
-		if got := client.ActiveProvider(); got != want { t.Fatalf("active=%s want=%s", got, want) }
+		if got := client.ActiveProvider(); got != want {
+			t.Fatalf("active=%s want=%s", got, want)
+		}
 		client.markFailed("test")
 	}
 }
@@ -77,11 +82,17 @@ func TestOrderedWSSFailoverSequence(t *testing.T) {
 func TestCooldownProviderSkippedAndActiveIsSticky(t *testing.T) {
 	client := NewManaged([]Endpoint{{Name: "alchemy_1_wss", URL: "ws://a1"}, {Name: "alchemy_2_wss", URL: "ws://a2"}, {Name: "quicknode_wss", URL: "ws://q"}}, logger.New(false, io.Discard), metrics.New())
 	client.states[1].cooldownUntil = time.Now().Add(time.Minute)
-	if client.ActiveProvider() != "alchemy_1_wss" { t.Fatal("active provider not sticky") }
+	if client.ActiveProvider() != "alchemy_1_wss" {
+		t.Fatal("active provider not sticky")
+	}
 	client.markFailed("test")
-	if client.ActiveProvider() != "quicknode_wss" { t.Fatalf("cooldown provider selected: %s", client.ActiveProvider()) }
+	if client.ActiveProvider() != "quicknode_wss" {
+		t.Fatalf("cooldown provider selected: %s", client.ActiveProvider())
+	}
 	client.markSuccess()
-	if client.ActiveProvider() != "quicknode_wss" { t.Fatal("recovered higher priority provider preempted active") }
+	if client.ActiveProvider() != "quicknode_wss" {
+		t.Fatal("recovered higher priority provider preempted active")
+	}
 }
 
 func TestWSSFailoverUsesSecondaryWithoutDuplicateSubscriptions(t *testing.T) {
@@ -103,7 +114,7 @@ func TestWSSFailoverUsesSecondaryWithoutDuplicateSubscriptions(t *testing.T) {
 		}
 		subscriptions.Add(1)
 		_ = conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "id": 1, "result": "sub"})
-		_ = conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "method": "eth_subscription", "params": map[string]any{"result": map[string]string{"number": "0x2", "hash": "0xdef", "timestamp": "0x2"}}})
+		_ = conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "method": "eth_subscription", "params": map[string]any{"subscription": "sub", "result": map[string]string{"number": "0x2", "hash": "0xdef", "timestamp": "0x2"}}})
 		time.Sleep(150 * time.Millisecond)
 	}))
 	defer secondary.Close()

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -24,18 +25,30 @@ import (
 type ErrorKind string
 
 const (
-	Network ErrorKind = "network"
-	Timeout ErrorKind = "timeout"
-	RPC     ErrorKind = "rpc"
-	HTTP    ErrorKind = "http"
+	Network      ErrorKind = "network"
+	Timeout      ErrorKind = "timeout"
+	RPC          ErrorKind = "rpc"
+	HTTP         ErrorKind = "http"
+	Revert       ErrorKind = "revert"
+	Unsupported  ErrorKind = "unsupported"
+	Inconsistent ErrorKind = "inconsistent"
 )
 
 type Error struct {
-	Kind       ErrorKind
-	Err        error
-	HTTPStatus int
-	RPCCode    int
-	RPCMessage string
+	Kind           ErrorKind
+	Err            error
+	HTTPStatus     int
+	RPCCode        int
+	RPCMessage     string
+	RPCData        json.RawMessage
+	RetryAfter     time.Duration
+	QuotaExhausted bool
+}
+
+type wireError struct {
+	Code    int             `json:"code"`
+	Message string          `json:"message"`
+	Data    json.RawMessage `json:"data"`
 }
 
 var (
@@ -58,6 +71,14 @@ func DecisionReason(err error, fallback decisiontrace.Reason) decisiontrace.Reas
 			return decisiontrace.Timeout
 		case rpcErr.HTTPStatus == http.StatusTooManyRequests || rpcRateLimited(rpcErr.RPCCode, rpcErr.RPCMessage):
 			return decisiontrace.Quota
+		case rpcErr.Kind == Revert:
+			return decisiontrace.SimulationRevert
+		case rpcErr.Kind == Unsupported:
+			return decisiontrace.RPCUnsupported
+		case rpcErr.Kind == Inconsistent:
+			return decisiontrace.RPCInconsistent
+		case rpcErr.Kind == RPC:
+			return decisiontrace.RPCApplication
 		default:
 			return decisiontrace.RPCFailure
 		}
@@ -83,6 +104,8 @@ type Client struct {
 	lastSwitch      time.Time
 	observer        func(Event)
 	failureObserver func(FailureEvent)
+	readSlots       chan struct{}
+	flights         map[string]*pinnedFlight
 }
 
 type RequestClass string
@@ -116,6 +139,7 @@ type FailureEvent struct {
 	Retryable, RateLimited, Timeout         bool
 	Cooldown, Latency                       time.Duration
 	Block                                   uint64
+	Reason                                  decisiontrace.Reason
 }
 
 func WithRequestClass(ctx context.Context, class RequestClass) context.Context {
@@ -199,13 +223,16 @@ func NewManagedWithBudgets(configs []ProviderConfig, readTargetRPS, premiumRPS, 
 }
 
 type ProviderConfig struct {
-	Name        string
-	HTTP        string
-	MaxRPS      int
-	TargetRPS   int
-	Burst       int
-	MaxBlockLag int
-	Tier        string
+	Name                 string
+	HTTP                 string
+	MaxRPS               int
+	TargetRPS            int
+	Burst                int
+	MaxBlockLag          int
+	Tier                 string
+	QuotaGroup           string
+	GroupItemsPerMinute  int
+	GroupCriticalReserve int
 }
 
 type ProviderSnapshot struct {
@@ -236,6 +263,9 @@ type ProviderSnapshot struct {
 	CooldownEvents     uint64
 	LatencyP95         time.Duration
 	RequestsByStage    map[string]uint64
+	LatestBlockAt      time.Time
+	HeadSkew           uint64
+	Capabilities       map[string]ErrorKind
 }
 
 type Event struct {
@@ -271,6 +301,8 @@ type providerState struct {
 	cooldownEvents     uint64
 	latencySamples     []time.Duration
 	stageRequests      map[string]uint64
+	capabilities       map[string]ErrorKind
+	quota              *sharedQuota
 }
 
 func NewManaged(configs []ProviderConfig, timeout time.Duration, retries int, m *metrics.Metrics) *Client {
@@ -278,7 +310,8 @@ func NewManaged(configs []ProviderConfig, timeout time.Duration, retries int, m 
 }
 
 func newManaged(configs []ProviderConfig, timeout time.Duration, retries int, m *metrics.Metrics) *Client {
-	client := &Client{http: &http.Client{Timeout: timeout}, retries: retries, metrics: m}
+	client := &Client{http: &http.Client{Timeout: timeout}, retries: min(max(retries, 0), 5), metrics: m, readSlots: make(chan struct{}, 256)}
+	groups := make(map[string]*sharedQuota)
 	for _, cfg := range configs {
 		cfg.Name = strings.TrimSpace(cfg.Name)
 		cfg.HTTP = strings.TrimSpace(cfg.HTTP)
@@ -289,7 +322,19 @@ func newManaged(configs []ProviderConfig, timeout time.Duration, retries int, m 
 			cfg.Name = "provider"
 		}
 		cfg.Tier = normalizeTier(cfg.Tier)
-		client.providers = append(client.providers, &providerState{cfg: cfg, limiter: newRateLimiterWithBurst(effectiveRPS(cfg), effectiveBurst(cfg)), stageRequests: make(map[string]uint64)})
+		var quota *sharedQuota
+		if cfg.QuotaGroup != "" {
+			quota = groups[cfg.QuotaGroup]
+			if quota == nil {
+				quota = &sharedQuota{}
+				groups[cfg.QuotaGroup] = quota
+			}
+			if cfg.GroupItemsPerMinute > 0 && (quota.limit == 0 || cfg.GroupItemsPerMinute < quota.limit) {
+				quota.limit = cfg.GroupItemsPerMinute
+			}
+			quota.reserve = max(quota.reserve, cfg.GroupCriticalReserve)
+		}
+		client.providers = append(client.providers, &providerState{cfg: cfg, limiter: newRateLimiterWithBurst(effectiveRPS(cfg), effectiveBurst(cfg)), stageRequests: make(map[string]uint64), capabilities: make(map[string]ErrorKind), quota: quota})
 	}
 	if len(client.providers) > 0 {
 		client.endpoint = client.providers[0].cfg.HTTP
@@ -343,12 +388,37 @@ type Log struct {
 }
 
 func (c *Client) Call(ctx context.Context, method string, params any, out any) error {
-	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+	if err != nil {
+		return err
+	}
 	if method == "eth_sendRawTransaction" {
 		return c.callOnceNoFailover(ctx, method, body, out)
 	}
+	if err := ctx.Err(); err != nil {
+		decisiontrace.Start(ctx, "rpc_queue", "")()
+		return err
+	}
+	select {
+	case c.readSlots <- struct{}{}:
+		defer func() { <-c.readSlots }()
+	default:
+		return decisiontrace.WithReason(decisiontrace.Quota, errors.New("RPC read queue full"))
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 30*time.Second+time.Duration(c.retries+1)*c.http.Timeout)
+		defer cancel()
+	}
 	var last error
 	class := requestClass(ctx)
+	chainID, pinned := ctx.Value(pinnedChainKey{}).(int64)
+	capability := method
+	requiredCapability := ""
+	if pinned {
+		capability += ":hash_canonical"
+		requiredCapability = capability
+	}
 	for attempt := 0; attempt <= c.retries; attempt++ {
 		if method == "eth_call" && class == HotPath && c.hotBudget != nil && !c.hotBudget.Allow() {
 			return &Error{Kind: Network, Err: errHotQuota}
@@ -367,9 +437,20 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 				observer.ObserveRPCWait(time.Since(waitStarted))
 			}
 		}
-		provider, providerIndex, providerDelay := c.chooseReadProvider(class)
+		provider, providerIndex, providerDelay := c.chooseReadProviderFor(class, requiredCapability)
 		if provider == nil {
 			endQueue()
+			if last != nil {
+				return last
+			}
+			for _, candidate := range c.providers {
+				if !candidate.quota.check(class, false) {
+					return decisiontrace.WithReason(decisiontrace.Quota, errors.New("shared RPC account quota exhausted"))
+				}
+			}
+			if pinned && c.allUnsupported(capability) {
+				return &Error{Kind: Unsupported, Err: errors.New("RPC capability unavailable on configured providers")}
+			}
 			return &Error{Kind: Network, Err: errors.New("no eligible RPC provider configured")}
 		}
 		if provider.cfg.Tier == "premium" && class != Critical && c.premiumLimiter != nil {
@@ -383,7 +464,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 			}
 		}
 		providerWaitStarted := time.Now()
-		if err := waitDelay(ctx, providerDelay); err != nil {
+		if err := c.waitProvider(ctx, provider, providerDelay); err != nil {
 			endQueue()
 			return err
 		}
@@ -392,12 +473,31 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 		}
 		metadata := requestMetadata(ctx, class)
 		endQueue()
+		if pinned {
+			if err := c.verifyProviderChain(ctx, provider, metadata, chainID); err != nil {
+				if !providerFailure(err) || ctx.Err() != nil {
+					return err
+				}
+				last = err
+				c.failover(providerIndex, failureReason(err))
+				continue
+			}
+			if err := c.waitProvider(ctx, provider, provider.limiter.ReserveDelay()); err != nil {
+				return err
+			}
+		}
+		if !provider.quota.allow(class) {
+			return decisiontrace.WithReason(decisiontrace.Quota, errors.New("shared RPC account quota exhausted"))
+		}
+		endDispatch := decisiontrace.Start(ctx, "rpc_dispatch", decisiontrace.Source(provider.cfg.Name))
 		decisiontrace.From(ctx).RPC(decisiontrace.RPCStage(ctx, metadata.Stage))
 		endTransport := decisiontrace.Start(ctx, "rpc_transport", decisiontrace.Source(provider.cfg.Name))
 		c.recordRequest(provider, method, class, metadata.Stage)
+		endDispatch()
 		started := time.Now()
 		err := c.callProvider(ctx, provider, body, out)
 		endTransport()
+		c.recordCapability(provider, capability, err)
 		if observer := timingObserver(ctx); observer != nil {
 			observer.ObserveRPCTransport(time.Since(started), err == nil)
 		}
@@ -412,6 +512,11 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 		}
 		if !providerFailure(err) {
 			c.emitFailure(provider, method, metadata, err, latency, 0)
+			var typed *Error
+			if pinned && errors.As(err, &typed) && typed.Kind == Unsupported && !c.allUnsupported(capability) {
+				last = err
+				continue
+			}
 			return err
 		}
 		last = err
@@ -478,51 +583,67 @@ func (c *Client) callProvider(ctx context.Context, provider *providerState, body
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	endHTTP := decisiontrace.Start(ctx, "rpc_http", decisiontrace.Source(provider.cfg.Name))
 	resp, err := c.http.Do(req)
 	if err != nil {
+		endHTTP()
 		return classify(err)
 	}
 	defer resp.Body.Close()
-	data, readErr := io.ReadAll(resp.Body)
+	data, readErr := io.ReadAll(io.LimitReader(resp.Body, (32<<20)+1))
+	endHTTP()
 	if readErr != nil {
 		return classify(readErr)
 	}
+	if len(data) > 32<<20 {
+		return &Error{Kind: Inconsistent, Err: errors.New("RPC response exceeds byte limit")}
+	}
+	endProcessing := decisiontrace.Start(ctx, "rpc_response_processing", decisiontrace.Source(provider.cfg.Name))
+	defer endProcessing()
 	var envelope struct {
+		ID     json.RawMessage `json:"id"`
 		Result json.RawMessage `json:"result"`
-		Error  *struct {
-			Code    int    `json:"code"`
-			Message string `json:"message"`
-		} `json:"error"`
+		Error  *wireError      `json:"error"`
 	}
 	decodedEnvelope := json.Unmarshal(data, &envelope) == nil
+	var rpcData json.RawMessage
+	if envelope.Error != nil {
+		rpcData = envelope.Error.Data
+	}
+	retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 	if resp.StatusCode == http.StatusTooManyRequests {
 		if quotaLimitMessage(string(data)) {
-			return &Error{Kind: HTTP, Err: errors.New("rpc HTTP status 429: quota exhausted"), HTTPStatus: resp.StatusCode, RPCCode: envelopeCode(decodedEnvelope, envelope.Error), RPCMessage: envelopeMessage(decodedEnvelope, envelope.Error, string(data))}
+			return &Error{Kind: HTTP, Err: errors.New("rpc HTTP status 429: quota exhausted"), HTTPStatus: resp.StatusCode, RPCCode: envelopeCode(decodedEnvelope, envelope.Error), RPCMessage: envelopeMessage(decodedEnvelope, envelope.Error, string(data)), RPCData: rpcData, RetryAfter: retryAfter, QuotaExhausted: true}
 		}
-		return &Error{Kind: HTTP, Err: fmt.Errorf("rpc HTTP status %d", resp.StatusCode), HTTPStatus: resp.StatusCode, RPCCode: envelopeCode(decodedEnvelope, envelope.Error), RPCMessage: envelopeMessage(decodedEnvelope, envelope.Error, string(data))}
+		return &Error{Kind: HTTP, Err: fmt.Errorf("rpc HTTP status %d", resp.StatusCode), HTTPStatus: resp.StatusCode, RPCCode: envelopeCode(decodedEnvelope, envelope.Error), RPCMessage: envelopeMessage(decodedEnvelope, envelope.Error, string(data)), RPCData: rpcData, RetryAfter: retryAfter}
 	}
 	if resp.StatusCode >= 500 {
-		return &Error{Kind: HTTP, Err: fmt.Errorf("rpc HTTP status %d", resp.StatusCode), HTTPStatus: resp.StatusCode, RPCCode: envelopeCode(decodedEnvelope, envelope.Error), RPCMessage: envelopeMessage(decodedEnvelope, envelope.Error, string(data))}
+		return &Error{Kind: HTTP, Err: fmt.Errorf("rpc HTTP status %d", resp.StatusCode), HTTPStatus: resp.StatusCode, RPCCode: envelopeCode(decodedEnvelope, envelope.Error), RPCMessage: envelopeMessage(decodedEnvelope, envelope.Error, string(data)), RPCData: rpcData, RetryAfter: retryAfter}
 	}
 	if resp.StatusCode/100 != 2 {
-		return &Error{Kind: HTTP, Err: fmt.Errorf("rpc HTTP status %d", resp.StatusCode), HTTPStatus: resp.StatusCode, RPCCode: envelopeCode(decodedEnvelope, envelope.Error), RPCMessage: envelopeMessage(decodedEnvelope, envelope.Error, string(data))}
-	}
-	if !decodedEnvelope {
-		if err = json.Unmarshal(data, &envelope); err != nil {
-			return err
+		kind := HTTP
+		if decodedEnvelope && envelope.Error != nil && rpcApplicationKind(envelope.Error) == Revert {
+			kind = Revert
 		}
+		return &Error{Kind: kind, Err: fmt.Errorf("rpc HTTP status %d", resp.StatusCode), HTTPStatus: resp.StatusCode, RPCCode: envelopeCode(decodedEnvelope, envelope.Error), RPCMessage: envelopeMessage(decodedEnvelope, envelope.Error, string(data)), RPCData: rpcData, RetryAfter: retryAfter}
+	}
+	if !decodedEnvelope || (len(envelope.ID) != 0 && string(envelope.ID) != "1") || (envelope.Result == nil) == (envelope.Error == nil) {
+		return &Error{Kind: Inconsistent, Err: errors.New("invalid RPC response envelope")}
 	}
 	if envelope.Error != nil {
 		if rpcRateLimited(envelope.Error.Code, envelope.Error.Message) {
 			if quotaLimitMessage(envelope.Error.Message) {
-				return &Error{Kind: HTTP, Err: errors.New("rpc HTTP status 429: quota exhausted"), HTTPStatus: resp.StatusCode, RPCCode: envelope.Error.Code, RPCMessage: envelope.Error.Message}
+				return &Error{Kind: HTTP, Err: errors.New("rpc HTTP status 429: quota exhausted"), HTTPStatus: resp.StatusCode, RPCCode: envelope.Error.Code, RPCMessage: envelope.Error.Message, RPCData: rpcData, RetryAfter: retryAfter, QuotaExhausted: true}
 			}
-			return &Error{Kind: HTTP, Err: errors.New("rpc HTTP status 429"), HTTPStatus: resp.StatusCode, RPCCode: envelope.Error.Code, RPCMessage: envelope.Error.Message}
+			return &Error{Kind: HTTP, Err: errors.New("rpc HTTP status 429"), HTTPStatus: resp.StatusCode, RPCCode: envelope.Error.Code, RPCMessage: envelope.Error.Message, RPCData: rpcData, RetryAfter: retryAfter}
 		}
-		return &Error{Kind: RPC, Err: errors.New(envelope.Error.Message), HTTPStatus: resp.StatusCode, RPCCode: envelope.Error.Code, RPCMessage: envelope.Error.Message}
+		return &Error{Kind: rpcApplicationKind(envelope.Error), Err: errors.New(envelope.Error.Message), HTTPStatus: resp.StatusCode, RPCCode: envelope.Error.Code, RPCMessage: envelope.Error.Message, RPCData: rpcData}
+	}
+	if _, scalar := out.(*string); scalar && bytes.Equal(envelope.Result, []byte("null")) {
+		return &Error{Kind: Inconsistent, Err: errors.New("null RPC scalar result")}
 	}
 	if err = json.Unmarshal(envelope.Result, out); err != nil {
-		return err
+		return &Error{Kind: Inconsistent, Err: fmt.Errorf("invalid RPC result: %w", err)}
 	}
 	c.updateLatency(provider, time.Since(started))
 	return nil
@@ -535,8 +656,7 @@ func rpcRateLimited(code int, message string) bool {
 	}
 	return strings.Contains(m, "rate limit") ||
 		strings.Contains(m, "too many requests") ||
-		strings.Contains(m, "daily request limit") ||
-		strings.Contains(m, "usage limit")
+		quotaLimitMessage(m)
 }
 
 func quotaLimitMessage(message string) bool {
@@ -546,20 +666,14 @@ func quotaLimitMessage(message string) bool {
 		strings.Contains(m, "quota exhausted")
 }
 
-func envelopeCode(decoded bool, err *struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-}) int {
+func envelopeCode(decoded bool, err *wireError) int {
 	if !decoded || err == nil {
 		return 0
 	}
 	return err.Code
 }
 
-func envelopeMessage(decoded bool, err *struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-}, fallback string) string {
+func envelopeMessage(decoded bool, err *wireError, fallback string) string {
 	if decoded && err != nil && strings.TrimSpace(err.Message) != "" {
 		return err.Message
 	}
@@ -592,6 +706,35 @@ func (c *Client) chooseReadProvider(classes ...RequestClass) (*providerState, in
 	if len(classes) > 0 {
 		class = classes[0]
 	}
+	return c.chooseReadProviderFor(class, "")
+}
+
+func (c *Client) allUnsupported(capability string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, provider := range c.providers {
+		if provider.capabilities[capability] != Unsupported {
+			return false
+		}
+	}
+	return len(c.providers) > 0
+}
+
+func (c *Client) waitProvider(ctx context.Context, provider *providerState, delay time.Duration) error {
+	for {
+		if err := waitDelay(ctx, delay); err != nil {
+			return err
+		}
+		c.mu.Lock()
+		delay = time.Until(provider.cooldownUntil)
+		c.mu.Unlock()
+		if delay <= 0 {
+			return nil
+		}
+	}
+}
+
+func (c *Client) chooseReadProviderFor(class RequestClass, capability string) (*providerState, int, time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.providers) == 0 {
@@ -606,10 +749,10 @@ func (c *Client) chooseReadProvider(classes ...RequestClass) (*providerState, in
 	for pass := 0; pass < 2 && bestIndex == -1; pass++ {
 		preferredTier := 99
 		if flexibleRead {
-			preferredTier = c.preferredReadTierLocked(class, now, bestBlock, pass)
+			preferredTier = c.preferredReadTierLocked(class, now, bestBlock, pass, capability)
 		}
 		for index, provider := range c.providers {
-			if now.Before(provider.cooldownUntil) {
+			if now.Before(provider.cooldownUntil) || !provider.quota.check(class, false) || provider.capabilities[capability] == Unsupported {
 				continue
 			}
 			rank := tierRank(class, provider.cfg.Tier)
@@ -664,6 +807,9 @@ func (c *Client) chooseReadProvider(classes ...RequestClass) (*providerState, in
 	if bestIndex == -1 {
 		bestTier = 99
 		for index, provider := range c.providers {
+			if !provider.quota.check(class, false) || providerLagged(provider, bestBlock, now) || provider.capabilities[capability] == Unsupported {
+				continue
+			}
 			rank := tierRank(class, provider.cfg.Tier)
 			if rank >= 99 {
 				continue
@@ -692,7 +838,7 @@ func (c *Client) chooseReadProvider(classes ...RequestClass) (*providerState, in
 		}
 	}
 	if bestIndex == -1 {
-		if len(c.providers) == 1 {
+		if len(c.providers) == 1 && c.providers[0].quota.check(class, false) && c.providers[0].capabilities[capability] != Unsupported {
 			bestIndex = 0
 		} else {
 			return nil, -1, 0
@@ -709,14 +855,14 @@ func (c *Client) chooseReadProvider(classes ...RequestClass) (*providerState, in
 
 const readTierSpillDelay = 150 * time.Millisecond
 
-func (c *Client) preferredReadTierLocked(class RequestClass, now time.Time, bestBlock uint64, pass int) int {
+func (c *Client) preferredReadTierLocked(class RequestClass, now time.Time, bestBlock uint64, pass int, capability string) int {
 	type tierCandidate struct {
 		rank  int
 		delay time.Duration
 	}
 	var candidates []tierCandidate
 	for _, provider := range c.providers {
-		if now.Before(provider.cooldownUntil) {
+		if now.Before(provider.cooldownUntil) || !provider.quota.check(class, false) || provider.capabilities[capability] == Unsupported {
 			continue
 		}
 		if pass == 0 && now.Before(provider.probationUntil) {
@@ -832,9 +978,24 @@ func (c *Client) recordFailure(provider *providerState, err error) time.Duration
 		if quotaLimitMessage(err.Error()) {
 			cooldown = 6 * time.Hour
 		}
+		var typed *Error
+		if errors.As(err, &typed) {
+			cooldown = max(cooldown, typed.RetryAfter)
+		}
+		if provider.quota != nil {
+			for _, sibling := range c.providers {
+				if sibling.quota == provider.quota {
+					sibling.cooldownUntil = maxTime(sibling.cooldownUntil, time.Now().Add(cooldown))
+				}
+			}
+		}
 		provider.recent429Until = time.Now().Add(cooldown + 2*time.Minute)
 	}
 	provider.cooldownUntil = time.Now().Add(cooldown)
+	var typed *Error
+	if errors.As(err, &typed) {
+		provider.cooldownUntil = maxTime(provider.cooldownUntil, time.Now().Add(typed.RetryAfter))
+	}
 	provider.probationUntil = provider.cooldownUntil.Add(time.Minute)
 	if provider.consecutiveFailure >= 3 {
 		minimumCooldown := time.Now().Add(60 * time.Second)
@@ -850,7 +1011,7 @@ func (c *Client) emitFailure(provider *providerState, method string, metadata Re
 		return
 	}
 	var rpcErr *Error
-	event := FailureEvent{Provider: provider.cfg.Name, Endpoint: provider.cfg.Name, Tier: provider.cfg.Tier, Method: method, Stage: metadata.Stage, Fields: cloneMetadataFields(metadata.Fields), Retryable: providerFailure(err), RateLimited: failureReason(err) == "rate_limit", Timeout: errors.Is(err, context.DeadlineExceeded), Cooldown: cooldown, Latency: latency, Block: metadata.Block}
+	event := FailureEvent{Provider: provider.cfg.Name, Endpoint: provider.cfg.Name, Tier: provider.cfg.Tier, Method: method, Stage: metadata.Stage, Fields: cloneMetadataFields(metadata.Fields), Retryable: providerFailure(err), RateLimited: failureReason(err) == "rate_limit", Timeout: errors.Is(err, context.DeadlineExceeded), Cooldown: cooldown, Latency: latency, Block: metadata.Block, Reason: DecisionReason(err, decisiontrace.RPCFailure)}
 	if errors.As(err, &rpcErr) {
 		event.HTTPStatus, event.RPCCode, event.RPCMessage = rpcErr.HTTPStatus, rpcErr.RPCCode, rpcErr.RPCMessage
 		event.Timeout = event.Timeout || rpcErr.Kind == Timeout
@@ -919,7 +1080,7 @@ func providerFailure(err error) bool {
 	if !errors.As(err, &rpcErr) {
 		return false
 	}
-	if rpcErr.Kind == RPC {
+	if rpcErr.Kind == RPC || rpcErr.Kind == Revert || rpcErr.Kind == Unsupported || rpcErr.Kind == Inconsistent {
 		return false
 	}
 	if rpcErr.Kind == HTTP && rpcErr.HTTPStatus == http.StatusBadRequest && planLimitMessage(rpcErr.RPCMessage) {
@@ -984,6 +1145,7 @@ func (c *Client) Snapshots() []ProviderSnapshot {
 		total += provider.requests
 	}
 	out := make([]ProviderSnapshot, 0, len(c.providers))
+	best := c.bestKnownBlockLocked()
 	for i, provider := range c.providers {
 		provider.requestTimes = pruneRequestTimes(provider.requestTimes, now.Add(-time.Second))
 		unavailableUntil := provider.cooldownUntil
@@ -997,6 +1159,10 @@ func (c *Client) Snapshots() []ProviderSnapshot {
 		}
 		if provider.successes+provider.failures > 0 {
 			successRate = float64(provider.successes) * 100 / float64(provider.successes+provider.failures)
+		}
+		var skew uint64
+		if !provider.latestBlockAt.IsZero() && best > provider.latestBlock {
+			skew = best - provider.latestBlock
 		}
 		out = append(out, ProviderSnapshot{
 			Name:              provider.cfg.Name,
@@ -1021,6 +1187,9 @@ func (c *Client) Snapshots() []ProviderSnapshot {
 			Successes: provider.successes, SuccessRatePct: successRate, Forbidden: provider.forbidden,
 			CooldownEvents: provider.cooldownEvents, LatencyP95: durationP95(provider.latencySamples),
 			RequestsByStage: cloneStageRequests(provider.stageRequests),
+			Capabilities:    maps.Clone(provider.capabilities),
+			LatestBlockAt:   provider.latestBlockAt,
+			HeadSkew:        skew,
 		})
 	}
 	return out
@@ -1222,6 +1391,9 @@ func (l *rateLimiter) ReserveDelay() time.Duration {
 }
 
 func waitDelay(ctx context.Context, wait time.Duration) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if wait <= 0 {
 		return nil
 	}

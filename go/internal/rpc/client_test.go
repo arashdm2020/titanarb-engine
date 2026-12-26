@@ -293,7 +293,7 @@ func TestManagedClientRPCRevertDoesNotMarkProviderUnhealthy(t *testing.T) {
 	var raw string
 	err := client.Call(context.Background(), "eth_call", []any{}, &raw)
 	var rpcErr *Error
-	if !errors.As(err, &rpcErr) || rpcErr.Kind != RPC {
+	if !errors.As(err, &rpcErr) || rpcErr.Kind != Revert {
 		t.Fatalf("expected RPC error, got %T %v", err, err)
 	}
 	if client.ActiveProvider() != "quicknode" {

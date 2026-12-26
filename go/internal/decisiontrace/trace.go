@@ -20,6 +20,10 @@ const (
 	Stale              Reason = "STALE_STATE"
 	Incomplete         Reason = "INCOMPLETE_STATE"
 	RPCFailure         Reason = "RPC_FAILURE"
+	RPCApplication     Reason = "RPC_APPLICATION"
+	RPCUnsupported     Reason = "RPC_UNSUPPORTED"
+	RPCInconsistent    Reason = "RPC_INCONSISTENT"
+	SimulationRevert   Reason = "SIM_REVERT"
 	Timeout            Reason = "TIMEOUT"
 	Quota              Reason = "RPC_QUOTA"
 	QuoteBudget        Reason = "QUOTE_BUDGET"
@@ -127,6 +131,8 @@ type Snapshot struct {
 	Spans        []Span                   `json:"spans,omitempty"`
 	WallNS       map[string]time.Duration `json:"stage_wall_ns"`
 	RPCRequests  map[string]uint64        `json:"rpc_requests"`
+	RPCExchanges uint64                   `json:"rpc_http_exchanges"`
+	RPCCoalesced uint64                   `json:"rpc_coalesced"`
 }
 
 type Trace struct {
@@ -332,6 +338,12 @@ func (t *Trace) Interval(id uint64, stage, source string, start, end time.Time) 
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	switch stage {
+	case "rpc_http":
+		t.data.RPCExchanges++
+	case "rpc_coalesced":
+		t.data.RPCCoalesced++
+	}
 	if len(t.data.Spans) >= t.capacity*8 {
 		t.data.Total.SpanOverflow++
 		return

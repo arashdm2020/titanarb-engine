@@ -46,14 +46,17 @@ type Config struct {
 }
 
 type RPCProviderConfig struct {
-	Name        string
-	HTTP        string
-	WSS         string
-	MaxRPS      int
-	TargetRPS   int
-	Burst       int
-	MaxBlockLag int
-	Tier        string
+	QuotaGroup           string
+	GroupItemsPerMinute  int
+	GroupCriticalReserve int
+	Name                 string
+	HTTP                 string
+	WSS                  string
+	MaxRPS               int
+	TargetRPS            int
+	Burst                int
+	MaxBlockLag          int
+	Tier                 string
 }
 
 // Token is a configured Arbitrum asset. Addresses are deliberately sourced
@@ -343,6 +346,13 @@ func rpcProvidersFromLookup(get func(string) string) []RPCProviderConfig {
 	if url := strings.TrimSpace(get("RPC_QUICKNODE_HTTP")); url != "" {
 		quicknodeRPS := int(parseUintDefault(get("RPC_QUICKNODE_TARGET_RPS"), 1))
 		providers = append(providers, RPCProviderConfig{Name: "quicknode", HTTP: url, MaxRPS: quicknodeRPS, TargetRPS: quicknodeRPS, Burst: int(parseUintDefault(get("RPC_QUICKNODE_BURST"), 1)), MaxBlockLag: primary.MaxBlockLag, Tier: "limited"})
+	}
+	for i := range providers {
+		provider := &providers[i]
+		prefix := "RPC_PROVIDER_" + strings.ToUpper(provider.Name)
+		provider.QuotaGroup = strings.TrimSpace(get(prefix + "_QUOTA_GROUP"))
+		provider.GroupItemsPerMinute, _ = strconv.Atoi(get(prefix + "_GROUP_ITEMS_PER_MINUTE"))
+		provider.GroupCriticalReserve, _ = strconv.Atoi(get(prefix + "_GROUP_CRITICAL_RESERVE"))
 	}
 	return providers
 }
