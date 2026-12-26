@@ -3,6 +3,7 @@ package market
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/big"
 	"reflect"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/cache"
 	"github.com/titanarb/titanarb-go/internal/config"
 	"github.com/titanarb/titanarb-go/internal/decision"
@@ -68,10 +70,31 @@ type Engine struct {
 	syncOnce           sync.Once
 	syncMu             sync.Mutex
 	dirtyScanBlock     uint64
-	pendingDirty       map[string]struct{}
+	pendingDirty       map[string]uint64
+	dirtyGeneration    uint64
+	dirtySuperseded    uint64
 	syncRunning        bool
 	syncLast           marketSyncSnapshot
 	shadow             *decision.Service
+	canonical          *CanonicalState
+}
+
+func (e *Engine) SetCanonicalState(state *CanonicalState) { e.canonical = state }
+
+func (e *Engine) ObserveCanonicalHead(head HeadObservation) { e.canonical.Observe(head) }
+
+func (e *Engine) LatestObservedBlock() uint64 { return e.canonical.Status().Observed.Number }
+
+func (e *Engine) CanonicalStatus() StateStatus { return e.canonical.Status() }
+
+func (e *Engine) RunCanonicalState(ctx context.Context, published func(HeadObservation, error)) {
+	e.canonical.Run(ctx, func() []pools.Pool {
+		current := e.cache.Snapshot()
+		if len(current) == 0 {
+			current = e.canonical.Snapshot().Pools
+		}
+		return current
+	}, published)
 }
 
 // SetShadowObserver is startup-only. The observer has no execution authority;
@@ -374,7 +397,7 @@ func NewWithAmounts(market config.MarketConfig, discoverer *pools.Discoverer, ca
 	if evaluator != nil {
 		events = evaluator.Events
 	}
-	return &Engine{market: market, discoverer: discoverer, cache: cache, evaluator: evaluator, Events: events, amounts: validAmounts, discoveryWorkers: workers, metrics: metrics, volatility: volatility.NewTracker(), optimizer: optimizer.Optimizer{Workers: workers}, liquidity: liquidity, universeAssets: market.MarketAssets(), routeFailures: make(map[string]uint64), routeMemory: nearmiss.NewRouteMemory(8192), executionAssets: append([]string(nil), market.ExecutionAssetNames...), pendingDirty: make(map[string]struct{})}
+	return &Engine{market: market, discoverer: discoverer, cache: cache, evaluator: evaluator, Events: events, amounts: validAmounts, discoveryWorkers: workers, metrics: metrics, volatility: volatility.NewTracker(), optimizer: optimizer.Optimizer{Workers: workers}, liquidity: liquidity, universeAssets: market.MarketAssets(), routeFailures: make(map[string]uint64), routeMemory: nearmiss.NewRouteMemory(8192), executionAssets: append([]string(nil), market.ExecutionAssetNames...), pendingDirty: make(map[string]uint64)}
 }
 
 // StartMarketStateSynchronizer starts the single background dirty-log scanner.
@@ -389,7 +412,7 @@ func (e *Engine) StartMarketStateSynchronizer(ctx context.Context, latestBlock f
 		e.syncMu.Lock()
 		e.syncRunning = true
 		if e.pendingDirty == nil {
-			e.pendingDirty = make(map[string]struct{})
+			e.pendingDirty = make(map[string]uint64)
 		}
 		e.syncMu.Unlock()
 		go e.marketStateSyncLoop(ctx, latestBlock, options)
@@ -438,7 +461,7 @@ func (e *Engine) advanceMarketStateSync(ctx context.Context, latest uint64, opti
 	snapshot.StateWatermark = lastStateBlock
 	e.syncMu.Lock()
 	if e.pendingDirty == nil {
-		e.pendingDirty = make(map[string]struct{})
+		e.pendingDirty = make(map[string]uint64)
 	}
 	if e.dirtyScanBlock == 0 {
 		if lastStateBlock > 0 {
@@ -484,11 +507,10 @@ func (e *Engine) advanceMarketStateSync(ctx context.Context, latest uint64, opti
 		checkpoint = from + successBlocks - 1
 	}
 	e.syncMu.Lock()
-	if e.pendingDirty == nil {
-		e.pendingDirty = make(map[string]struct{})
-	}
-	for address := range dirty {
-		e.pendingDirty[strings.ToLower(address)] = struct{}{}
+	if !e.mergeDirtyLocked(dirty) {
+		checkpoint = 0
+		successBlocks = 0
+		err = fmt.Errorf("dirty generation capacity exceeded")
 	}
 	if checkpoint > e.dirtyScanBlock {
 		e.dirtyScanBlock = checkpoint
@@ -556,12 +578,18 @@ func (e *Engine) marketSyncSnapshot(latest uint64) marketSyncSnapshot {
 }
 
 func (e *Engine) getLastStateBlock() uint64 {
+	if e.canonical != nil {
+		return e.canonical.Status().Applied.Number
+	}
 	e.syncMu.Lock()
 	defer e.syncMu.Unlock()
 	return e.lastStateBlock
 }
 
 func (e *Engine) setLastStateBlock(block uint64) {
+	if e.canonical != nil {
+		return
+	}
 	e.syncMu.Lock()
 	defer e.syncMu.Unlock()
 	if block > e.lastStateBlock {
@@ -569,25 +597,56 @@ func (e *Engine) setLastStateBlock(block uint64) {
 	}
 }
 
-func (e *Engine) pendingDirtySnapshot() map[string]struct{} {
+const maxDirtyPools = 4096
+
+func (e *Engine) mergeDirtyLocked(addresses map[string]struct{}) bool {
+	if len(addresses) == 0 {
+		return true
+	}
+	additions := 0
+	for address := range addresses {
+		if _, ok := e.pendingDirty[strings.ToLower(address)]; !ok {
+			additions++
+		}
+	}
+	if additions > maxDirtyPools-len(e.pendingDirty) || e.dirtyGeneration == ^uint64(0) {
+		return false
+	}
+	if e.pendingDirty == nil {
+		e.pendingDirty = make(map[string]uint64)
+	}
+	e.dirtyGeneration++
+	for address := range addresses {
+		key := strings.ToLower(address)
+		if _, ok := e.pendingDirty[key]; ok {
+			e.dirtySuperseded++
+		}
+		e.pendingDirty[key] = e.dirtyGeneration
+	}
+	return true
+}
+
+func (e *Engine) pendingDirtySnapshot() map[string]uint64 {
 	e.syncMu.Lock()
 	defer e.syncMu.Unlock()
-	out := make(map[string]struct{}, len(e.pendingDirty))
-	for address := range e.pendingDirty {
-		out[address] = struct{}{}
+	out := make(map[string]uint64, len(e.pendingDirty))
+	for address, generation := range e.pendingDirty {
+		out[address] = generation
 	}
 	return out
 }
 
-func (e *Engine) ackPendingDirty(attempted, unresolved map[string]struct{}) {
+func (e *Engine) ackPendingDirty(attempted map[string]uint64, unresolved map[string]struct{}) {
 	e.syncMu.Lock()
 	defer e.syncMu.Unlock()
-	for address := range attempted {
+	for address, generation := range attempted {
 		key := strings.ToLower(address)
 		if _, keep := unresolved[key]; keep {
 			continue
 		}
-		delete(e.pendingDirty, key)
+		if current, ok := e.pendingDirty[key]; ok && current == generation {
+			delete(e.pendingDirty, key)
+		}
 	}
 }
 
@@ -689,6 +748,16 @@ func (e *Engine) CycleWithLimits(ctx context.Context, maxHops, maxRoutes int) ([
 // calculation, min-profit economics, and the downstream execution pipeline
 // remain unchanged.
 func (e *Engine) ForcedOpportunity(ctx context.Context, stateBlock uint64, symbols []string, amount *big.Int) (*opportunity.Opportunity, error) {
+	var verifiedPools []pools.Pool
+	var forcedAnchor StateAnchor
+	if e.canonical != nil {
+		view := e.canonical.Snapshot()
+		if !view.Status.ExecutableReady() || view.Status.Applied.Number != stateBlock {
+			return nil, errors.New("canonical market state is not execution-ready")
+		}
+		verifiedPools = view.Pools
+		forcedAnchor = view.Status.Applied
+	}
 	if len(symbols) < 3 || len(symbols) > 5 {
 		return nil, fmt.Errorf("forced route must contain a 2-4 hop cycle")
 	}
@@ -708,7 +777,13 @@ func (e *Engine) ForcedOpportunity(ctx context.Context, stateBlock uint64, symbo
 		in, out := e.market.Tokens[symbols[i]], e.market.Tokens[symbols[i+1]]
 		var found []pools.Pool
 		var err error
-		if stateBlock > 0 {
+		if verifiedPools != nil {
+			for _, pool := range verifiedPools {
+				if pool.Supports(in.Address, out.Address) {
+					found = append(found, pool)
+				}
+			}
+		} else if stateBlock > 0 {
 			found, err = e.discoverer.DiscoverPairAt(ctx, in.Address, out.Address, stateBlock)
 		} else {
 			found, err = e.discoverer.DiscoverPair(ctx, in.Address, out.Address)
@@ -739,6 +814,12 @@ func (e *Engine) ForcedOpportunity(ctx context.Context, stateBlock uint64, symbo
 	if best == nil {
 		return nil, fmt.Errorf("forced route produced no quotable pool combination")
 	}
+	if e.canonical != nil {
+		status := e.canonical.Status()
+		if !status.ExecutableReady() || status.Applied != forcedAnchor {
+			return nil, errors.New("canonical market state superseded")
+		}
+	}
 	return best, nil
 }
 
@@ -767,6 +848,8 @@ func (e *Engine) RequiresFullReconcile(maxHops, maxRoutes int, options SearchOpt
 // CycleAtWithSearchOptions lets runtime risk profiles widen or narrow the
 // read-only market search envelope without touching execution safety gates.
 func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64, maxHops, maxRoutes int, volatilityWeight float64, options SearchOptions) (report CycleReport, err error) {
+	var canonicalView *MarketSnapshot
+	var canonicalApplied uint64
 	trace := decisiontrace.From(ctx)
 	if trace == nil {
 		trace = decisiontrace.NewAt(time.Now(), stateBlock, "market", 256)
@@ -790,7 +873,11 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 		case report.NoQuoteReason == "incremental_refresh_deferred":
 			reason = decisiontrace.Stale
 		}
-		trace.State(e.getLastStateBlock(), report.MarketStateComplete && report.RouteCacheReady, reason)
+		applied := e.getLastStateBlock()
+		if e.canonical != nil {
+			applied = canonicalApplied
+		}
+		trace.State(applied, report.MarketStateComplete && report.RouteCacheReady, reason)
 		report.Decisions = trace.Snapshot(report.DecisionLatestHead)
 		report.RejectionReasons = make(map[string]int)
 		for reason, count := range report.Decisions.Total.Reasons {
@@ -817,6 +904,26 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 	report.RouteCacheReady = len(e.routeCache) > 0
 	report.RouteCacheSize = len(e.routeCache)
 	e.applySyncTelemetry(&report, e.marketSyncSnapshot(stateBlock), stateBlock)
+	if e.canonical != nil {
+		view := e.canonical.Snapshot()
+		canonicalView = &view
+		status := view.Status
+		canonicalApplied = status.Applied.Number
+		expected, _ := ctx.Value(stateAnchorKey{}).(common.Hash)
+		ready := status.ExecutableReady() && status.Applied.Number == stateBlock && status.Applied.Hash == expected
+		report.DecisionLatestHead = status.Observed.Number
+		report.DecisionStateBlock = status.Applied.Number
+		report.DecisionStateLagBlocks = status.LagBlocks
+		report.SyncLatestHead = status.Observed.Number
+		report.SyncScanWatermark = status.Applied.Number
+		report.SyncStateWatermark = status.Applied.Number
+		report.SyncLagBlocks = status.LagBlocks
+		report.SyncPendingDirtyPools = uint64(status.DirtyBacklog)
+		report.SyncIterationDuration = status.IngestionDuration
+		report.MarketStateSyncLagging = status.LagBlocks > 0
+		report.MarketStateComplete = ready
+		report.MarketStateIncomplete = !ready
+	}
 	e.statsMu.RLock()
 	report.UniverseAssets = append([]string(nil), e.universeAssets...)
 	report.DynamicAssets = append([]string(nil), e.dynamicAssets...)
@@ -855,10 +962,18 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 		}
 		return report, nil
 	}
+	if canonicalView != nil && !report.MarketStateComplete {
+		report.NoQuoteReason = "canonical_state_not_ready"
+		report.Duration = time.Since(started)
+		if e.reconciliation != nil {
+			e.advanceReconciliationBatch(ctx, stateBlock, options.ReconcileBatchPairs, &report)
+		}
+		return report, nil
+	}
 	tracker.Stage(stageIncrementalRefreshGate)
 	lastStateBlock := e.getLastStateBlock()
 	pendingSyncedDirty := e.marketSyncEnabled() && len(e.pendingDirtySnapshot()) > 0
-	if !pendingSyncedDirty && shouldDeferIncrementalRefresh(lastStateBlock, stateBlock, incrementalRefreshBatchBlocks) {
+	if canonicalView == nil && !pendingSyncedDirty && shouldDeferIncrementalRefresh(lastStateBlock, stateBlock, incrementalRefreshBatchBlocks) {
 		routesFound := refreshRoutes(e.routeCache, liquidPools(e.cache.Snapshot()))
 		report.RoutesReused = uint64(len(routesFound))
 		e.describeReconciliation(&report)
@@ -880,16 +995,28 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 	forceAllEvaluation := e.forceEvaluateNext
 	e.forceEvaluateNext = false
 	refreshCtx := rpc.WithRequestMetadata(rpc.WithRequestClass(ctx, rpc.HotPath), "pool_refresh", stateBlock)
-	var syncedDirty map[string]struct{}
-	if e.marketSyncEnabled() {
-		syncedDirty = e.pendingDirtySnapshot()
-		dirty = copyStringSet(syncedDirty)
+	if canonicalView != nil {
+		dirty = make(map[string]struct{}, len(canonicalView.Dirty))
+		for address := range canonicalView.Dirty {
+			dirty[address] = struct{}{}
+		}
+	} else if e.marketSyncEnabled() {
+		syncedDirty := e.pendingDirtySnapshot()
+		dirty = make(map[string]struct{}, len(syncedDirty))
+		for address := range syncedDirty {
+			dirty[address] = struct{}{}
+		}
 		refresh = e.refreshKnownDirty(refreshCtx, dirty, stateBlock, tracker)
 		e.applySyncTelemetry(&report, e.marketSyncSnapshot(stateBlock), stateBlock)
 		if ctx.Err() != nil {
 			return report, ctx.Err()
 		}
-		e.ackPendingDirty(refresh.ResolvedDirty, refresh.UnresolvedDirty)
+		for address := range syncedDirty {
+			if _, resolved := refresh.ResolvedDirty[address]; !resolved {
+				delete(syncedDirty, address)
+			}
+		}
+		e.ackPendingDirty(syncedDirty, refresh.UnresolvedDirty)
 	} else {
 		fromBlock := stateBlock
 		if lastStateBlock > 0 && lastStateBlock < stateBlock {
@@ -919,7 +1046,11 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 	}
 	rpcAfterRefresh := e.rpcCalls()
 	report.DirtyPools = uint64(len(dirty))
-	active := liquidPools(e.cache.Snapshot())
+	currentPools := e.cache.Snapshot()
+	if canonicalView != nil {
+		currentPools = canonicalView.Pools
+	}
+	active := liquidPools(currentPools)
 	signals := map[string]volatility.Signal{}
 	if e.volatility != nil {
 		signals = e.volatility.Observe(active)
@@ -962,6 +1093,13 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 	evaluation := e.evaluate(ctx, affected, options, signals, volatilityWeight, stateBlock, tracker)
 	if err := ctx.Err(); err != nil {
 		return report, err
+	}
+	if canonicalView != nil {
+		now := e.canonical.Status()
+		if !now.ExecutableReady() || now.Applied != canonicalView.Status.Applied {
+			return report, decisiontrace.WithReason(decisiontrace.Superseded, context.Canceled)
+		}
+		e.canonical.Ack(canonicalView.Dirty)
 	}
 	rpcAfterEvaluation := e.rpcCalls()
 	report.QuoteDuration = time.Since(quoteStarted)
@@ -2994,11 +3132,15 @@ func routeKey(route routes.Route) string {
 func forcedRouteSourceBlock(route routes.Route) uint64 {
 	var source uint64
 	for _, pool := range route.Hops {
-		if pool.LastUpdatedBlock == 0 {
+		block := pool.FreshnessBlock()
+		if block == 0 {
+			if pool.ChainID != 0 {
+				return 0
+			}
 			continue
 		}
-		if source == 0 || pool.LastUpdatedBlock < source {
-			source = pool.LastUpdatedBlock
+		if source == 0 || block < source {
+			source = block
 		}
 	}
 	return source

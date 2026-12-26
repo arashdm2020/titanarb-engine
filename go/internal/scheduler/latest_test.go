@@ -50,6 +50,30 @@ func TestLatestStateWinsWithoutBlockQueue(t *testing.T) {
 	}
 }
 
+func TestP05SameHeightReplacementSurvivesCoalescing(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	next := make(chan Trigger, 1)
+	s := New(func(_ context.Context, trigger Trigger) {
+		if trigger.Block == 9 {
+			close(started)
+			<-release
+			return
+		}
+		next <- trigger
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go s.Run(ctx)
+	s.Submit(Trigger{Block: 9, Hash: "parent"})
+	<-started
+	s.Submit(Trigger{Block: 10, Hash: "original"})
+	s.Submit(Trigger{Block: 10, Hash: "replacement"})
+	close(release)
+	if got := <-next; got.Hash != "replacement" {
+		t.Fatalf("processed %s instead of the replacement", got.Hash)
+	}
+}
+
 func TestEverySubmittedHeadIsDispatchedOrExplicitlyDiscarded(t *testing.T) {
 	var mu sync.Mutex
 	discarded := make(map[string]int)

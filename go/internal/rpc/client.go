@@ -355,9 +355,12 @@ func (c *Client) SetFailureObserver(observer func(FailureEvent)) {
 }
 
 type Block struct {
-	Number    string `json:"number"`
-	Hash      string `json:"hash"`
-	Timestamp string `json:"timestamp"`
+	Number       string   `json:"number"`
+	Hash         string   `json:"hash"`
+	Timestamp    string   `json:"timestamp"`
+	ParentHash   string   `json:"parentHash"`
+	ReceiptsRoot string   `json:"receiptsRoot"`
+	Transactions []string `json:"transactions"`
 }
 
 // CallMessage is the JSON-RPC transaction shape used by eth_call and

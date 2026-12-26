@@ -1,7 +1,6 @@
 package replay
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -282,16 +281,8 @@ func (c *Capture) block(ctx context.Context, s *Store, n uint64) (record, error)
 			return record{}, err
 		}
 	}
-	if got == nil || len(want) != len(got) {
-		return record{}, fmt.Errorf("%w: log count at %d", ErrGap, n)
-	}
-	for i, log := range got {
-		expected := want[i]
-		if log.BlockHash != expected.BlockHash || log.BlockNumber != expected.BlockNumber || log.Index != expected.Index ||
-			log.TxHash != expected.TxHash || log.TxIndex != expected.TxIndex || log.Address != expected.Address ||
-			log.Removed || !bytes.Equal(log.Data, expected.Data) || !slices.Equal(log.Topics, expected.Topics) {
-			return record{}, fmt.Errorf("%w: block log %d/%d", ErrInconsistent, n, i)
-		}
+	if err := reconcileBlockLogs(want, got); err != nil {
+		return record{}, fmt.Errorf("block %d: %w", n, err)
 	}
 	if len(s.plan.StateCalls) > 0 {
 		r.State = make(map[string]hexutil.Bytes, len(s.plan.StateCalls))

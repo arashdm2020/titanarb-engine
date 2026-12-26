@@ -367,7 +367,7 @@ func TestMarketStateSyncCheckpointsContiguousChunks(t *testing.T) {
 	c := cache.NewPoolCache(nil)
 	c.Put(p)
 	caller := &syncFakeCaller{failOnCall: 2, dirtyAddress: strings.ToLower(p.Address)}
-	engine := &Engine{discoverer: pools.NewDiscoverer(caller, "", "", nil), cache: c, discoveryWorkers: 1, pendingDirty: make(map[string]struct{})}
+	engine := &Engine{discoverer: pools.NewDiscoverer(caller, "", "", nil), cache: c, discoveryWorkers: 1, pendingDirty: make(map[string]uint64)}
 	engine.setLastStateBlock(100)
 	options := DefaultSearchOptions()
 	options.SyncMaxChunksPerIteration = 2
@@ -388,7 +388,7 @@ func TestMarketStateSyncResumesAtCheckpointPlusOne(t *testing.T) {
 	c := cache.NewPoolCache(nil)
 	c.Put(p)
 	caller := &syncFakeCaller{failOnCall: 2, dirtyAddress: strings.ToLower(p.Address)}
-	engine := &Engine{discoverer: pools.NewDiscoverer(caller, "", "", nil), cache: c, discoveryWorkers: 1, pendingDirty: make(map[string]struct{})}
+	engine := &Engine{discoverer: pools.NewDiscoverer(caller, "", "", nil), cache: c, discoveryWorkers: 1, pendingDirty: make(map[string]uint64)}
 	engine.setLastStateBlock(100)
 	options := DefaultSearchOptions()
 	options.SyncMaxChunksPerIteration = 2
@@ -404,8 +404,8 @@ func TestMarketStateSyncResumesAtCheckpointPlusOne(t *testing.T) {
 }
 
 func TestAckPendingDirtyKeepsUnresolvedAndDedupes(t *testing.T) {
-	engine := &Engine{pendingDirty: map[string]struct{}{"0x1": {}, "0x2": {}}}
-	engine.ackPendingDirty(map[string]struct{}{"0x1": {}, "0x2": {}}, map[string]struct{}{"0x2": {}})
+	engine := &Engine{pendingDirty: map[string]uint64{"0x1": 1, "0x2": 1}}
+	engine.ackPendingDirty(engine.pendingDirtySnapshot(), map[string]struct{}{"0x2": {}})
 	pending := engine.pendingDirtySnapshot()
 	if _, ok := pending["0x1"]; ok {
 		t.Fatalf("resolved dirty remained pending: %+v", pending)
@@ -424,7 +424,7 @@ func TestDecisionCycleWithSyncDoesNotTriggerHistoricalGetLogs(t *testing.T) {
 		discoverer:       pools.NewDiscoverer(caller, "", "", nil),
 		cache:            c,
 		discoveryWorkers: 1,
-		pendingDirty:     map[string]struct{}{},
+		pendingDirty:     map[string]uint64{},
 		routeCache:       []routes.Route{{Symbols: []string{"A", "B", "A"}, Hops: []pools.Pool{p}}},
 		lastMaxHops:      4,
 		lastMaxRoutes:    256,

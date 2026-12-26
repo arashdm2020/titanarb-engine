@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,6 +41,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/profit"
 	"github.com/titanarb/titanarb-go/internal/quotes"
+	"github.com/titanarb/titanarb-go/internal/replay"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
 	"github.com/titanarb/titanarb-go/internal/safety"
@@ -230,16 +232,18 @@ func main() {
 			cycleCtx := timeoutCtx
 			stopStale := context.CancelFunc(func() {})
 			if !fullReconcile {
-				cycleCtx, stopStale = cancelWhenSuperseded(timeoutCtx, marketScheduler.LatestBlock, trigger.Block, maxWorkLag)
+				cycleCtx, stopStale = cancelWhenSuperseded(timeoutCtx, marketEngine.LatestObservedBlock, trigger.Block, maxWorkLag)
 			}
 			defer stopStale()
 			trace.Interval(0, "cycle_setup", "", trigger.StartedAt, time.Now())
 			endMarket := decisiontrace.Start(decisiontrace.WithTrace(cycleCtx, trace), "market_cycle", "")
+			hash, _ := market.ParseStateHash(trigger.Hash)
+			cycleCtx = market.WithStateAnchor(cycleCtx, hash)
 			report, cycleErr := marketEngine.CycleAtWithSearchOptions(decisiontrace.WithTrace(cycleCtx, trace), trigger.Block, settings.RouteSearchDepth, routeBudget(settings), settings.VolatilityWeight, searchOptions)
 			endMarket()
 			defer func() {
 				trace.End()
-				report.Decisions = trace.Snapshot(marketScheduler.LatestBlock())
+				report.Decisions = trace.Snapshot(marketEngine.LatestObservedBlock())
 				latestMarketReport.Store(&report)
 				if operationSink != nil {
 					operationSink.PublishDecision(report.Decisions)
@@ -255,7 +259,7 @@ func main() {
 			}()
 			if cycleErr != nil {
 				if errors.Is(cycleErr, context.Canceled) || cycleCtx.Err() == context.Canceled {
-					latestBlock := marketScheduler.LatestBlock()
+					latestBlock := marketEngine.LatestObservedBlock()
 					fields := map[string]any{"source_block": trigger.Block, "latest_block": latestBlock, "max_work_lag_blocks": maxWorkLag}
 					addDetectorStageFields(fields, report.DetectorStage, latestBlock)
 					addMarketSyncFields(fields, report)
@@ -287,7 +291,7 @@ func main() {
 						log.Event(logger.Info, string(outcome.Type), "market", "profitable candidate detected", fields)
 						alert(operationSink, observability.Opportunities, string(outcome.Type), telegram.Info, "profitable candidate detected", fields)
 						if outcome.Opportunity != nil && !routeStartsAndEndsWithExecutionAsset(outcome.Opportunity.Route.Symbols, executionAssets) {
-							recordPolicyDecision(trace, outcome.Opportunity)
+							recordExecutionRejection(trace, outcome.Opportunity, decisiontrace.Policy)
 							fields["execution_eligible"] = false
 							fields["decision"] = "market_only_dynamic_universe"
 							log.Event(logger.Info, "dynamic_candidate_found", "market", "profitable dynamic-universe candidate is not in execution allow-list", fields)
@@ -295,6 +299,11 @@ func main() {
 							continue
 						}
 						if executionPipeline != nil {
+							state := marketEngine.CanonicalStatus()
+							if !state.ExecutableReady() || state.Applied.Number != trigger.Block || state.Applied.Hash != hash {
+								recordExecutionRejection(trace, outcome.Opportunity, decisiontrace.Incomplete)
+								continue
+							}
 							criticalCtx := rpc.WithRequestMetadata(rpc.WithRequestClass(decisiontrace.WithTrace(ctx, trace), rpc.Critical), "execution", trigger.Block)
 							executionCtx, cancelExecution := context.WithTimeout(criticalCtx, 45*time.Second)
 							result := executionPipeline.Process(executionCtx, outcome.Opportunity)
@@ -317,7 +326,7 @@ func main() {
 							}
 							alert(operationSink, category, "execution_"+result.Decision, severity, result.Reason, tradeFields)
 						} else if outcome.Opportunity != nil {
-							recordPolicyDecision(trace, outcome.Opportunity)
+							recordExecutionRejection(trace, outcome.Opportunity, decisiontrace.Policy)
 						}
 					}
 				default:
@@ -335,7 +344,7 @@ func main() {
 				}
 			}
 
-			latest := marketScheduler.LatestBlock()
+			latest := marketEngine.LatestObservedBlock()
 			lag := uint64(0)
 			if latest > report.StateBlock {
 				lag = latest - report.StateBlock
@@ -510,18 +519,25 @@ func main() {
 			trace.Interval(0, "scheduler_queue", "", trigger.EnqueuedAt, time.Now())
 			// A discarded head never acquired an applied-state snapshot.
 			trace.State(0, false, reason)
-			operationSink.PublishDecision(trace.Snapshot(marketScheduler.LatestBlock()))
+			operationSink.PublishDecision(trace.Snapshot(marketEngine.LatestObservedBlock()))
 		})
 		if executionPipeline != nil {
-			executionPipeline.SetLatestBlockSource(marketScheduler.LatestBlock)
+			executionPipeline.SetLatestBlockSource(marketEngine.LatestObservedBlock)
 		}
 		go marketScheduler.Run(ctx)
-		marketEngine.StartMarketStateSynchronizer(ctx, marketScheduler.LatestBlock, func() market.SearchOptions {
-			settings := runtimeconfig.Defaults(runtimeconfig.Balanced)
-			if runtimeRisk != nil {
-				settings = runtimeRisk.Snapshot()
+		go marketEngine.RunCanonicalState(ctx, func(head market.HeadObservation, err error) {
+			state := marketEngine.CanonicalStatus()
+			log.Event(logger.Debug, "canonical_market_state", "market", "canonical market ingestion completed",
+				map[string]any{"observed_block": state.Observed.Number, "applied_block": state.Applied.Number,
+					"lag_blocks": state.LagBlocks, "observed_to_applied_ms": state.ObservedToApplied.Milliseconds(),
+					"ingestion_ms": state.IngestionDuration.Milliseconds(), "publish_ms": state.PublishDuration.Milliseconds(),
+					"recovery_ms": state.RecoveryDuration.Milliseconds(), "queue_depth": state.QueueDepth,
+					"dirty_backlog": state.DirtyBacklog, "duplicates": state.Duplicates, "superseded": state.Superseded,
+					"dirty_superseded": state.DirtySuperseded,
+					"verified":         state.Verified, "quarantined": state.Quarantined, "failed": err != nil})
+			if state.Observed.Hash == head.Hash {
+				marketScheduler.Submit(scheduler.Trigger{Block: head.Number, Hash: head.Hash.Hex(), ObservedAt: head.At, Provider: head.Provider})
 			}
-			return marketSearchOptions(settings)
 		})
 	}
 	if marketEngine != nil && executionPipeline != nil {
@@ -564,7 +580,11 @@ func main() {
 					log.Event(logger.Warn, "health_check_failed", "market", "invalid newHeads block number", nil)
 					continue
 				}
-				marketScheduler.Submit(scheduler.Trigger{Block: blockNumber, Hash: event.Hash, ObservedAt: event.ObservedAt, Provider: event.Provider})
+				hash, err := market.ParseStateHash(event.Hash)
+				if err != nil {
+					continue
+				}
+				marketEngine.ObserveCanonicalHead(market.HeadObservation{Number: blockNumber, Hash: hash, At: event.ObservedAt, Provider: event.Provider})
 			}
 		case <-pollTicker.C:
 			if marketScheduler == nil || w.Connected() {
@@ -575,13 +595,18 @@ func main() {
 				log.Event(logger.Warn, "http_fallback_active", "market", "WSS unavailable; HTTP polling fallback active", nil)
 				alert(operationSink, observability.Server, "http_fallback_active", telegram.Warning, "WSS unavailable; HTTP polling fallback active", nil)
 			}
-			latestBlock, pollErr := rpcClient.BlockNumber(ctx)
+			head, pollErr := rpcClient.GetBlockByNumber(ctx, "latest")
 			if pollErr != nil {
 				log.Event(logger.Warn, "rpc_degraded", "rpc", "HTTP fallback block poll failed", map[string]any{"error_type": fmt.Sprintf("%T", pollErr)})
 				publish(operationSink, observability.Errors, "rpc_degraded", telegram.Warning, "HTTP fallback block poll failed", map[string]any{"error_type": fmt.Sprintf("%T", pollErr)})
 				continue
 			}
-			marketScheduler.Submit(scheduler.Trigger{Block: latestBlock, ObservedAt: time.Now(), Provider: "http_poll"})
+			number, numberErr := parseHexBlock(head.Number)
+			hash, hashErr := market.ParseStateHash(head.Hash)
+			if numberErr != nil || hashErr != nil {
+				continue
+			}
+			marketEngine.ObserveCanonicalHead(market.HeadObservation{Number: number, Hash: hash, At: time.Now(), Provider: "http_poll"})
 		case <-healthTicker.C:
 			report := monitor.Check(ctx)
 			if report.Status != health.Healthy {
@@ -702,6 +727,21 @@ func buildMarketEngine(cfg config.Config, client *rpc.Client, metrics *metrics.M
 	}
 
 	engine := market.NewWithAmounts(marketConfig, discoverer, cache.NewPoolCache(metrics), evaluator, coreAmounts, 4, metrics, liquidityProvider)
+	// Scope the journal to the deployment and discovery contract identities.
+	scope, scopeErr := json.Marshal(struct {
+		Market                               config.MarketConfig
+		Executor, UniAdapter, CamelotAdapter string
+	}{coreMarketConfig, cfg.FlashExecutorAddress, cfg.UniswapV3Adapter, cfg.CamelotV3Adapter})
+	if scopeErr != nil {
+		return nil, config.MarketConfig{}, nil, scopeErr
+	}
+	deployment := fmt.Sprintf("%x", sha256.Sum256(scope))
+	state, stateErr := market.OpenCanonicalState(filepath.Join(operationsDir, "canonical-market-"+deployment+".json"), cfg.ChainID, deployment,
+		market.RPCStateSource{Client: client, ChainID: cfg.ChainID, ReceiptFormat: replay.NitroReceipts})
+	if stateErr != nil {
+		return nil, config.MarketConfig{}, nil, stateErr
+	}
+	engine.SetCanonicalState(state)
 	engine.SetUniverseTelemetry(assetSymbols(marketConfig, marketConfig.ExecutionAssets()), assetSymbols(marketConfig, dynamicAssets), universeDecisions)
 	engine.SetUniverseFeedback(func(asset string, evaluations, useful uint64) {
 		universeManager.ApplyFeedback(universe.Feedback{Asset: asset, Evaluations: evaluations, Useful: useful})
@@ -1194,11 +1234,14 @@ func addMarketSyncFields(fields map[string]any, report market.CycleReport) {
 	fields["market_state_sync_lagging"] = report.MarketStateSyncLagging
 }
 
-func recordPolicyDecision(trace *decisiontrace.Trace, opp *opportunity.Opportunity) {
+func recordExecutionRejection(trace *decisiontrace.Trace, opp *opportunity.Opportunity, reason decisiontrace.Reason) {
+	if opp == nil {
+		return
+	}
 	ctx := decisiontrace.WithTrace(context.Background(), trace)
 	_, entry := decisiontrace.Begin(ctx, "execution_policy", opportunity.TraceRoute(opp.Route), opp.AmountIn.String(), 0, false)
 	entry.Link(opp.TraceID, opp.DecisionID)
-	entry.Finish(decisiontrace.Rejected, decisiontrace.Policy, false)
+	entry.Finish(decisiontrace.Rejected, reason, false)
 }
 
 func cancelWhenSuperseded(parent context.Context, latest func() uint64, source, tolerance uint64) (context.Context, context.CancelFunc) {

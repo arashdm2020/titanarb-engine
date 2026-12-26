@@ -3,6 +3,7 @@ package replay
 import (
 	"bytes"
 	"fmt"
+	"slices"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -13,6 +14,38 @@ const (
 	EVMReceipts   = "evm-receipts-v1"
 	NitroReceipts = "arbitrum-nitro-receipts-v1"
 )
+
+// VerifyBlockLogs reconciles a complete ordered log response against the
+// receipts committed by the given canonical header.
+func VerifyBlockLogs(format string, number uint64, hash, root common.Hash, txs []common.Hash, receipts types.Receipts, supplied []types.Log) error {
+	if format != EVMReceipts && format != NitroReceipts {
+		return ErrUnsupported
+	}
+	if receipts == nil {
+		return ErrGap
+	}
+	r := record{Ref: BlockRef{Anchor: Anchor{number, hash}}, ReceiptRoot: root, Transactions: txs, Receipts: receipts}
+	want, err := r.verifiedLogs(format)
+	if err != nil {
+		return err
+	}
+	return reconcileBlockLogs(want, supplied)
+}
+
+func reconcileBlockLogs(want, got []types.Log) error {
+	if got == nil || len(want) != len(got) {
+		return fmt.Errorf("%w: block log count", ErrGap)
+	}
+	for i := range want {
+		expected, log := want[i], got[i]
+		if log.BlockHash != expected.BlockHash || log.BlockNumber != expected.BlockNumber || log.Index != expected.Index ||
+			log.TxHash != expected.TxHash || log.TxIndex != expected.TxIndex || log.Address != expected.Address ||
+			log.Removed || !bytes.Equal(log.Data, expected.Data) || !slices.Equal(log.Topics, expected.Topics) {
+			return fmt.Errorf("%w: log at index %d", ErrInconsistent, i)
+		}
+	}
+	return nil
+}
 
 func receiptRoot(format string, receipts types.Receipts) (common.Hash, error) {
 	for _, receipt := range receipts {

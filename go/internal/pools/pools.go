@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/dex"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 )
@@ -24,14 +26,48 @@ const (
 )
 
 type Pool struct {
-	Address          string
-	Token0           string
-	Token1           string
-	DEX              DEX
-	Fee              uint32 // Camelot Algebra fees are dynamic and represented as zero.
-	Liquidity        *big.Int
-	SqrtPriceX96     *big.Int
-	LastUpdatedBlock uint64
+	Address           string
+	Token0            string
+	Token1            string
+	DEX               DEX
+	Fee               uint32 // Camelot Algebra fees are dynamic and represented as zero.
+	Liquidity         *big.Int
+	SqrtPriceX96      *big.Int
+	LastUpdatedBlock  uint64
+	LastChangedBlock  uint64
+	LastVerifiedBlock uint64
+	VerifiedHash      common.Hash
+	VerifiedAt        time.Time
+	ChainID           int64
+	TickState         *TickState
+	CurrentTick       *int32
+}
+
+func (p Pool) Clone() Pool {
+	if p.Liquidity != nil {
+		p.Liquidity = new(big.Int).Set(p.Liquidity)
+	}
+	if p.SqrtPriceX96 != nil {
+		p.SqrtPriceX96 = new(big.Int).Set(p.SqrtPriceX96)
+	}
+	p.TickState = p.TickState.clone()
+	if p.CurrentTick != nil {
+		tick := *p.CurrentTick
+		p.CurrentTick = &tick
+	}
+	return p
+}
+
+// FreshnessBlock keeps the existing legacy age for discovery-only callers.
+// Canonically managed pools must have explicit hash-pinned verification.
+func (p Pool) FreshnessBlock() uint64 {
+	if p.ChainID == 0 {
+		return p.LastUpdatedBlock
+	}
+	if p.VerifiedHash == (common.Hash{}) || p.VerifiedAt.IsZero() {
+		return 0
+	}
+	return p.LastVerifiedBlock
 }
 
 // Swap is the canonical subset of a supported V3/Algebra Swap event needed by
@@ -170,7 +206,19 @@ func (d *Discoverer) DiscoverCamelotPairAt(ctx context.Context, tokenA, tokenB s
 // RefreshPoolAt updates only mutable pool state. Factory, token and static fee
 // reads are intentionally reused from the cache during incremental cycles.
 func (d *Discoverer) RefreshPoolAt(ctx context.Context, pool Pool, block uint64) (Pool, error) {
-	liquidityRaw, err := d.poolRefreshCall(ctx, pool, "liquidity()", block)
+	updated, err := readPoolCore(pool, false, func(signature string) (string, error) {
+		return d.poolRefreshCall(ctx, pool, signature, block)
+	})
+	if err != nil {
+		return Pool{}, err
+	}
+	updated.LastUpdatedBlock = block
+	d.notifyPool(updated)
+	return updated, nil
+}
+
+func readPoolCore(pool Pool, pinned bool, call func(string) (string, error)) (Pool, error) {
+	liquidityRaw, err := call("liquidity()")
 	if err != nil {
 		return Pool{}, err
 	}
@@ -184,7 +232,7 @@ func (d *Discoverer) RefreshPoolAt(ctx context.Context, pool Pool, block uint64)
 	} else if pool.DEX != UniswapV3 {
 		return Pool{}, fmt.Errorf("unsupported pool DEX")
 	}
-	stateRaw, err := d.poolRefreshCall(ctx, pool, stateMethod, block)
+	stateRaw, err := call(stateMethod)
 	if err != nil {
 		return Pool{}, err
 	}
@@ -195,9 +243,53 @@ func (d *Discoverer) RefreshPoolAt(ctx context.Context, pool Pool, block uint64)
 	updated := pool
 	updated.Liquidity = dex.WordUint(liquidityWords[0])
 	updated.SqrtPriceX96 = dex.WordUint(stateWords[0])
-	updated.LastUpdatedBlock = block
-	d.notifyPool(updated)
+	if pinned {
+		if len(stateWords) < 2 {
+			return Pool{}, fmt.Errorf("pinned pool current tick unavailable")
+		}
+		tick := dex.WordInt(stateWords[1])
+		if !tick.IsInt64() || tick.Int64() < MinStateTick || tick.Int64() > MaxStateTick {
+			return Pool{}, fmt.Errorf("pool current tick out of range")
+		}
+		value := int32(tick.Int64())
+		updated.CurrentTick = &value
+	}
 	return updated, nil
+}
+
+type PinnedCaller interface {
+	EthCallPinned(context.Context, int64, common.Hash, map[string]string) (string, error)
+}
+
+// ReadPinnedCore reads the supported venue's liquidity and price fields.
+// The first read also checks the immutable token and static fee metadata.
+func ReadPinnedCore(ctx context.Context, c PinnedCaller, chainID int64, hash common.Hash, pool Pool, first bool) (Pool, error) {
+	call := func(signature string) (string, error) {
+		return c.EthCallPinned(ctx, chainID, hash, map[string]string{"to": pool.Address, "data": dex.StaticCall(signature)})
+	}
+	if first {
+		for _, token := range []struct{ signature, address string }{{"token0()", pool.Token0}, {"token1()", pool.Token1}} {
+			raw, err := call(token.signature)
+			if err != nil {
+				return Pool{}, err
+			}
+			words, err := dex.DecodeWords(raw)
+			if err != nil || len(words) != 1 || !strings.EqualFold(dex.WordAddress(words[0]), token.address) {
+				return Pool{}, fmt.Errorf("pinned pool token identity mismatch")
+			}
+		}
+		if pool.DEX == UniswapV3 {
+			raw, err := call("fee()")
+			if err != nil {
+				return Pool{}, err
+			}
+			words, err := dex.DecodeWords(raw)
+			if err != nil || len(words) != 1 || dex.WordUint(words[0]).Cmp(new(big.Int).SetUint64(uint64(pool.Fee))) != 0 {
+				return Pool{}, fmt.Errorf("pinned pool fee mismatch")
+			}
+		}
+	}
+	return readPoolCore(pool, true, call)
 }
 
 func (d *Discoverer) poolRefreshCall(ctx context.Context, pool Pool, signature string, block uint64) (string, error) {

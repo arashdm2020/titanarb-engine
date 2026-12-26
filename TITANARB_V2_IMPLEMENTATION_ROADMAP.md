@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**P04 offline implementation complete** on `feature/v2-p03-replay`. Resume with **P05 · Local market state** when assigned. Start with deterministic generation-aware dirty acknowledgement and last-verified versus last-changed fixtures using the P04 pinned-read and observed-head interfaces. Follow §7 and AC05. **AC00–AC04 remain BLOCKED.** AC04 still requires provider load and quota evidence. P03-B2.2 is deferred. P03-R1 economic labeling remains with R-03/R-04. [P04 evidence](docs/v2/evidence/P04/REPORT.md)
+**P05 canonical core reconstruction and offline snapshot handoff complete** on `feature/v2-p03-replay`. Resume with **P06 · Local AMM math** when assigned for offline fixture work. Start with exact integer venue adapters against complete tick witnesses from the P05 snapshot API. Follow §7 and AC06. **AC00–AC05 remain BLOCKED.** AC05 requires a qualified tick source and continuous shadow reconciliation. Current RPC snapshots are core-only and ineligible for execution. P03-B2.2 is deferred. P03-R1 economic labeling remains with R-03/R-04. [P05 evidence](docs/v2/evidence/P05/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|

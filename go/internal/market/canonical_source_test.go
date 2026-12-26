@@ -1,0 +1,122 @@
+package market
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/titanarb/titanarb-go/internal/dex"
+	"github.com/titanarb/titanarb-go/internal/pools"
+	"github.com/titanarb/titanarb-go/internal/replay"
+	"github.com/titanarb/titanarb-go/internal/rpc"
+)
+
+func TestP05RPCPinnedSourceCanonicalCommitments(t *testing.T) {
+	firstHash, secondHash, parentHash := fixtureHash(1), fixtureHash(2), fixtureHash(100)
+	block := func(number string, hash, parent string) rpc.Block {
+		return rpc.Block{Number: number, Hash: hash, ParentHash: parent, ReceiptsRoot: types.EmptyReceiptsHash.Hex(), Transactions: []string{}}
+	}
+	first, second := block("0x1", firstHash.Hex(), parentHash.Hex()), block("0x2", secondHash.Hex(), firstHash.Hex())
+	var requests, chainChecks, pinned atomic.Int32
+	var falseLog, wrongChain atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var req struct {
+			Method string
+			Params []json.RawMessage
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "bad request", 400)
+			return
+		}
+		var result any
+		switch req.Method {
+		case "eth_chainId":
+			chainChecks.Add(1)
+			result = "0x3e6"
+			if wrongChain.Load() {
+				result = "0x1"
+			}
+		case "eth_getBlockByHash", "eth_getBlockByNumber":
+			var key string
+			_ = json.Unmarshal(req.Params[0], &key)
+			switch key {
+			case first.Hash, first.Number:
+				result = first
+			case second.Hash, second.Number:
+				result = second
+			default:
+				t.Error("unexpected block selector", key)
+			}
+		case "eth_getBlockReceipts":
+			result = []types.Receipt{}
+		case "eth_getLogs":
+			var selector map[string]string
+			_ = json.Unmarshal(req.Params[0], &selector)
+			if selector["blockHash"] != first.Hash && selector["blockHash"] != second.Hash {
+				t.Error("logs were not hash-pinned")
+			}
+			result = []types.Log{}
+			if falseLog.Load() {
+				result = []types.Log{{BlockHash: secondHash}}
+			}
+		case "eth_call":
+			pinned.Add(1)
+			var call map[string]string
+			var selector struct {
+				BlockHash        string
+				RequireCanonical bool
+			}
+			_ = json.Unmarshal(req.Params[0], &call)
+			_ = json.Unmarshal(req.Params[1], &selector)
+			if selector.BlockHash != first.Hash || !selector.RequireCanonical {
+				t.Error("pool state was not hash-pinned")
+			}
+			values := map[string]uint64{dex.StaticCall("token0()"): 2, dex.StaticCall("token1()"): 3, dex.StaticCall("fee()"): 3000,
+				dex.StaticCall("liquidity()"): 20, dex.StaticCall("slot0()"): 10}
+			value, ok := values[call["data"]]
+			if !ok {
+				t.Error("unexpected state method")
+			}
+			result = fmt.Sprintf("0x%064x", value)
+			if call["data"] == dex.StaticCall("slot0()") {
+				result = fmt.Sprintf("0x%064x%064x", value, 0)
+			}
+		default:
+			t.Error("unexpected method", req.Method)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": 1, "result": result})
+	}))
+	defer server.Close()
+	source := RPCStateSource{Client: rpc.New(server.URL, time.Second, 0, nil), ChainID: 998, ReceiptFormat: replay.EVMReceipts}
+	s := openFixtureState(t, filepath.Join(t.TempDir(), "state.json"), source)
+	applyFixture(t, s, HeadObservation{Number: 1, Hash: firstHash})
+	if requests.Load() != 15 || chainChecks.Load() != 6 || pinned.Load() != 5 {
+		t.Fatalf("bootstrap requests=%d chain=%d pinned=%d", requests.Load(), chainChecks.Load(), pinned.Load())
+	}
+	next := HeadObservation{Number: 2, Hash: secondHash}
+	falseLog.Store(true)
+	s.Observe(next)
+	if _, err := s.Advance(context.Background(), []pools.Pool{fixturePool}); err == nil || !s.Status().Quarantined {
+		t.Fatal("uncommitted log accepted")
+	}
+	falseLog.Store(false)
+	wrongChain.Store(true)
+	s.Observe(next)
+	if _, err := s.Advance(context.Background(), []pools.Pool{fixturePool}); err == nil || s.Status().Applied.Hash != firstHash {
+		t.Fatal("wrong chain accepted")
+	}
+	wrongChain.Store(false)
+	before := requests.Load()
+	got := applyFixture(t, s, next)
+	if requests.Load()-before != 5 || pinned.Load() != 5 || got.Pools[0].LastVerifiedBlock != 2 {
+		t.Fatal("unchanged state required redundant pool reads or failed to advance verification")
+	}
+}

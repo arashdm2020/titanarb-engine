@@ -9,6 +9,19 @@ import (
 	"github.com/titanarb/titanarb-go/internal/pools"
 )
 
+func TestP05PoolSnapshotDoesNotShareMutableNumbers(t *testing.T) {
+	c := NewPoolCache()
+	p := pools.Pool{Address: "pool", Liquidity: big.NewInt(10), SqrtPriceX96: big.NewInt(20)}
+	c.Replace([]pools.Pool{p})
+	p.Liquidity.SetInt64(99)
+	s := c.Snapshot()
+	s[0].SqrtPriceX96.SetInt64(99)
+	got, ok := c.Get("pool", 0)
+	if !ok || got.Liquidity.Int64() != 10 || got.SqrtPriceX96.Int64() != 20 {
+		t.Fatal("snapshot or publisher mutation changed stored state")
+	}
+}
+
 func TestCacheRefreshAndBlockInvalidation(t *testing.T) {
 	c := NewPoolCache()
 	p := pools.Pool{Address: "pool", Liquidity: big.NewInt(1), LastUpdatedBlock: 10}

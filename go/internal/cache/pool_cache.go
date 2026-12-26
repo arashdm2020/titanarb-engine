@@ -27,7 +27,8 @@ func (c *PoolCache) Get(address string, minimumBlock uint64) (pools.Pool, bool) 
 	c.mu.RLock()
 	p, ok := c.pools[address]
 	c.mu.RUnlock()
-	fresh := ok && p.LastUpdatedBlock >= minimumBlock
+	block := p.FreshnessBlock()
+	fresh := ok && (p.ChainID == 0 || block > 0) && block >= minimumBlock
 	if c.metrics != nil {
 		if fresh {
 			c.metrics.IncCacheHits()
@@ -35,14 +36,14 @@ func (c *PoolCache) Get(address string, minimumBlock uint64) (pools.Pool, bool) 
 			c.metrics.IncCacheMisses()
 		}
 	}
-	return p, fresh
+	return p.Clone(), fresh
 }
 
 func (c *PoolCache) Put(pool pools.Pool) {
 	c.mu.Lock()
 	current, exists := c.pools[pool.Address]
-	if !exists || pool.LastUpdatedBlock >= current.LastUpdatedBlock {
-		c.pools[pool.Address] = pool
+	if !exists || pool.FreshnessBlock() >= current.FreshnessBlock() {
+		c.pools[pool.Address] = pool.Clone()
 	}
 	c.mu.Unlock()
 }
@@ -51,7 +52,7 @@ func (c *PoolCache) Snapshot() []pools.Pool {
 	c.mu.RLock()
 	result := make([]pools.Pool, 0, len(c.pools))
 	for _, pool := range c.pools {
-		result = append(result, pool)
+		result = append(result, pool.Clone())
 	}
 	c.mu.RUnlock()
 	return result
@@ -63,7 +64,7 @@ func (c *PoolCache) Snapshot() []pools.Pool {
 func (c *PoolCache) Replace(updated []pools.Pool) {
 	next := make(map[string]pools.Pool, len(updated))
 	for _, pool := range updated {
-		next[pool.Address] = pool
+		next[pool.Address] = pool.Clone()
 	}
 	c.mu.Lock()
 	c.pools = next

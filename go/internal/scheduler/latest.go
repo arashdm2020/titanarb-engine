@@ -21,14 +21,15 @@ type Trigger struct {
 type Handler func(context.Context, Trigger)
 
 type Latest struct {
-	mu        sync.Mutex
-	pending   *Trigger
-	wake      chan struct{}
-	handler   Handler
-	coalesced atomic.Uint64
-	latest    atomic.Uint64
-	stopped   bool
-	discard   func(Trigger, string)
+	mu         sync.Mutex
+	pending    *Trigger
+	wake       chan struct{}
+	handler    Handler
+	coalesced  atomic.Uint64
+	latest     atomic.Uint64
+	latestHash string
+	stopped    bool
+	discard    func(Trigger, string)
 }
 
 // SetDiscardObserver is called before running the scheduler.
@@ -57,7 +58,8 @@ func (s *Latest) Submit(trigger Trigger) {
 		s.discarded(trigger, "cancelled")
 		return
 	}
-	if trigger.Block <= s.latest.Load() {
+	latest := s.latest.Load()
+	if trigger.Block < latest || trigger.Block == latest && (trigger.Hash == "" || trigger.Hash == s.latestHash) {
 		s.mu.Unlock()
 		s.discarded(trigger, "stale")
 		return
@@ -67,6 +69,7 @@ func (s *Latest) Submit(trigger Trigger) {
 		s.coalesced.Add(1)
 	}
 	s.latest.Store(trigger.Block)
+	s.latestHash = trigger.Hash
 	s.pending = &trigger
 	s.mu.Unlock()
 	if previous != nil {

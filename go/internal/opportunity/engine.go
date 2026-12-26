@@ -644,11 +644,15 @@ func cloneQuoteResult(result quotes.Result) quotes.Result {
 func routeSourceBlock(route routes.Route) uint64 {
 	var source uint64
 	for _, pool := range route.Hops {
-		if pool.LastUpdatedBlock == 0 {
+		block := pool.FreshnessBlock()
+		if block == 0 {
+			if pool.ChainID != 0 {
+				return 0
+			}
 			continue
 		}
-		if source == 0 || pool.LastUpdatedBlock < source {
-			source = pool.LastUpdatedBlock
+		if source == 0 || block < source {
+			source = block
 		}
 	}
 	return source
