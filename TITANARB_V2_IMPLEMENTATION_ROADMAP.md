@@ -5,7 +5,7 @@
 
 ## Resume here
 
-Resume with **P03-R1 · Economic decision correctness**, on `feature/v2-p03-replay`, when assigned. Start with a deterministic regression tracing a fixed V2 route from quoted outputs through hop minima, repayment, the contract floor and final calldata fee repricing. Reconstruct the audit's 8/20/40/56/57 bps cases using §9 and the existing P01 fixture. Record any missing fixture inputs and whether each deduction represents a distinct risk. **AC00–AC03 remain BLOCKED. P03-B2.2 is deferred.** [P01 evidence](docs/v2/evidence/P01/REPORT.md) · [P03-B2.1b evidence](docs/v2/evidence/P03-B2.1b/REPORT.md)
+**P03-R1 diagnosis complete** on `feature/v2-p03-replay`. Resume with **P04 · RPC infrastructure** when assigned. Start with deterministic RPC fixtures for separating estimation reverts, quotas, timeouts and transport failures using P02 attribution and the R1 estimate path. Follow §7 and AC04 while keeping final simulation and gas calibration in force. R1's attribution correction remains with R-03/R-04. **AC00–AC03 remain BLOCKED. P03-B2.2 is deferred.** [R1 evidence](docs/v2/evidence/P03-R1/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|
