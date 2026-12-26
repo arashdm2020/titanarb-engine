@@ -71,6 +71,7 @@ func (s StateStatus) ExecutableReady() bool {
 type MarketSnapshot struct {
 	ChainID    int64
 	Deployment string
+	Generation uint64
 	Status     StateStatus
 	Pools      []pools.Pool
 	Dirty      map[string]uint64
@@ -176,7 +177,7 @@ func (s *CanonicalState) Status() StateStatus {
 
 func (s *CanonicalState) Snapshot() MarketSnapshot {
 	s.mu.Lock()
-	view := MarketSnapshot{ChainID: s.chainID, Deployment: s.deployment, Status: s.status, Dirty: maps.Clone(s.dirty)}
+	view := MarketSnapshot{ChainID: s.chainID, Deployment: s.deployment, Generation: s.generation, Status: s.status, Dirty: maps.Clone(s.dirty)}
 	view.Status.DirtyBacklog = len(view.Dirty)
 	current := s.current
 	s.mu.Unlock()

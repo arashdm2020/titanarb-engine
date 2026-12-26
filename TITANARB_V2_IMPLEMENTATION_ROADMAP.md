@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**P05 canonical core reconstruction and offline snapshot handoff complete** on `feature/v2-p03-replay`. Resume with **P06 · Local AMM math** when assigned for offline fixture work. Start with exact integer venue adapters against complete tick witnesses from the P05 snapshot API. Follow §7 and AC06. **AC00–AC05 remain BLOCKED.** AC05 requires a qualified tick source and continuous shadow reconciliation. Current RPC snapshots are core-only and ineligible for execution. P03-B2.2 is deferred. P03-R1 economic labeling remains with R-03/R-04. [P05 evidence](docs/v2/evidence/P05/REPORT.md)
+**P06 offline Uniswap V3 math and snapshot interface implemented** on `feature/v2-p03-replay`. Resume **P06 qualification** with deployment-bound tick and bytecode witnesses, pinned Quoter comparisons and full-swap differential coverage under §7 and AC06. Camelot Algebra needs version and fee-state evidence. **AC00–AC06 remain BLOCKED.** The current RPC snapshots remain core-only. P03-B2.2 is deferred. P03-R1 economic labeling remains with R-03/R-04. [P06 evidence](docs/v2/evidence/P06/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|
