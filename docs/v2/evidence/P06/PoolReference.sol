@@ -23,13 +23,26 @@ contract PoolReference {
     IUniswapV3Pool private pool;
 
     function setup(address factory) external {
+        setupTier(factory, 10000, 200);
+    }
+
+    function setupTier(address factory, uint24 fee, int24 spacing) public {
         FixtureToken a = new FixtureToken();
         FixtureToken b = new FixtureToken();
-        pool = IUniswapV3Pool(IUniswapV3Factory(factory).createPool(address(a), address(b), 10000));
+        pool = IUniswapV3Pool(IUniswapV3Factory(factory).createPool(address(a), address(b), fee));
+        require(pool.tickSpacing() == spacing);
         pool.initialize(uint160(1) << 96);
-        pool.mint(address(this), -600, 600, 10000, "");
-        pool.mint(address(this), -400, 400, 10000, "");
-        pool.mint(address(this), -200, 200, 10000, "");
+        pool.mint(address(this), -3 * spacing, 3 * spacing, 10000, "");
+        pool.mint(address(this), -2 * spacing, 2 * spacing, 10000, "");
+        pool.mint(address(this), -spacing, spacing, 10000, "");
+    }
+
+    function bitmap(int16 word) external view returns (uint256) {
+        return pool.tickBitmap(word);
+    }
+
+    function tickState(int24 tick) external view returns (uint128 gross, int128 net) {
+        (gross, net,,,,,,) = pool.ticks(tick);
     }
 
     function uniswapV3MintCallback(uint256 a, uint256 b, bytes calldata) external {

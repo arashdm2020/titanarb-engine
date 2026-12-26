@@ -29,9 +29,27 @@ async function main() {
   }
   const factoryAddress = (await call(factory.bytecode)).createdAddress;
   const contract = (await call(harness.bytecode.object)).createdAddress;
-  const word = value => BigInt(value).toString(16).padStart(64,'0');
-  await call(harness.methodIdentifiers['setup(address)'] + word(factoryAddress.toString()), contract);
-  for (const [left, amount, price] of JSON.parse(fs.readFileSync(process.argv[3]))) {
+  const word = value => BigInt.asUintN(256, BigInt(value)).toString(16).padStart(64,'0');
+  const request = JSON.parse(fs.readFileSync(process.argv[3]));
+  const config = Array.isArray(request) ? null : request;
+  if (config) {
+    // The test factory deployer owns the factory and enables the 100 fee tier.
+    if (config.fee === 100) {
+      const {keccak256} = load('ethereum-cryptography/keccak');
+      const selector = Buffer.from(keccak256(Buffer.from('enableFeeAmount(uint24,int24)'))).toString('hex').slice(0, 8);
+      await call(selector + word(config.fee) + word(config.spacing), factoryAddress);
+    }
+    await call(harness.methodIdentifiers['setupTier(address,uint24,int24)'] + word(factoryAddress.toString()) + word(config.fee) + word(config.spacing), contract);
+    const read = async (method, argument) => Buffer.from((await call(harness.methodIdentifiers[method] + word(argument), contract)).execResult.returnValue).toString('hex');
+    const words = [];
+    for (let i = 0; i < config.words; i++) words.push(await read('bitmap(int16)', config.firstWord + i));
+    const ticks = [];
+    for (const tick of config.ticks) ticks.push(await read('tickState(int24)', tick));
+    console.log(JSON.stringify({words, ticks}));
+  } else {
+    await call(harness.methodIdentifiers['setup(address)'] + word(factoryAddress.toString()), contract);
+  }
+  for (const [left, amount, price] of config ? config.swaps : request) {
     await evm.stateManager.checkpoint();
     const result = await call(harness.methodIdentifiers['quote(bool,int256,uint160)'] + word(left ? 1 : 0) + word(amount) + word(price), contract, true);
     await evm.stateManager.revert();

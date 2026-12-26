@@ -34,7 +34,19 @@ func TestOfflineQuoteBindsMarketSnapshot(t *testing.T) {
 	if err != nil || quote.InputConsumed.Sign() != 0 || quote.AmountOut.Sign() != 0 {
 		t.Fatal(quote, err)
 	}
+	snapshot.Status.TickStateComplete = false
+	p.TickState.Words = p.TickState.Words[:2]
+	p.TickState.FirstWord = -1
+	if _, err := snapshot.OfflineV3Quote(p.Address, quotes.UniswapV3CoreV100, quotes.UniswapV3ReferenceHash()); !errors.Is(err, quotes.ErrLocalIncomplete) {
+		t.Fatal("partial snapshot admitted via full readiness", err)
+	}
+	if _, err := snapshot.BoundedOfflineV3Quote(p.Address, quotes.UniswapV3CoreV100, quotes.UniswapV3ReferenceHash()); err != nil || snapshot.Status.ExecutableReady() {
+		t.Fatal("bounded quote factory changed readiness", err)
+	}
 	snapshot.Status.Observed.Hash = fixtureHash(11)
+	if _, err := snapshot.BoundedOfflineV3Quote(p.Address, quotes.UniswapV3CoreV100, quotes.UniswapV3ReferenceHash()); !errors.Is(err, quotes.ErrLocalIncomplete) {
+		t.Fatal("superseded bounded snapshot admitted", err)
+	}
 	if _, err := snapshot.OfflineV3Quote(p.Address, quotes.UniswapV3CoreV100, quotes.UniswapV3ReferenceHash()); !errors.Is(err, quotes.ErrLocalIncomplete) {
 		t.Fatal("snapshot with conflicting observed hash admitted", err)
 	}

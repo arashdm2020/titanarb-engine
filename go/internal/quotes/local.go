@@ -51,7 +51,7 @@ type LocalResult struct {
 // explicitly rejects requests. Unsupported requests never populate a cache.
 type Local struct {
 	pool  pools.Pool
-	mu    sync.Mutex
+	mu    sync.RWMutex
 	cache map[localKey]LocalResult
 }
 
@@ -82,6 +82,16 @@ func UniswapV3ReferenceHash() common.Hash {
 // NewOfflineV3 constructs a fixture quoter for a caller-supplied reference.
 // The instance owns the entire state. Recreate it for each snapshot identity.
 func NewOfflineV3(state LocalState) (*Local, error) {
+	return newOfflineV3(state, false)
+}
+
+// NewBoundedOfflineV3 admits verified interval evidence for offline quoting.
+// Each swap step still requires the bitmap word it reads.
+func NewBoundedOfflineV3(state LocalState) (*Local, error) {
+	return newOfflineV3(state, true)
+}
+
+func newOfflineV3(state LocalState, bounded bool) (*Local, error) {
 	p := state.Pool
 	if state.ProtocolVersion != UniswapV3CoreV100 || p.DEX != pools.UniswapV3 || state.ReferenceHash != UniswapV3ReferenceHash() {
 		return nil, ErrLocalUnsupported
@@ -97,8 +107,19 @@ func NewOfflineV3(state LocalState) (*Local, error) {
 		p.SqrtPriceX96 == nil || p.TickState == nil {
 		return nil, ErrLocalIncomplete
 	}
+	if p.TickState.Hash != state.Block {
+		return nil, ErrLocalIncomplete
+	}
 	complete, err := p.TickState.Coverage()
-	if err != nil || !complete || p.TickState.Hash != state.Block || p.TickState.CheckLiquidity(*p.CurrentTick, p.Liquidity) != nil {
+	if err != nil || !complete && !bounded {
+		return nil, ErrLocalIncomplete
+	}
+	if complete {
+		err = p.TickState.CheckLiquidity(*p.CurrentTick, p.Liquidity)
+	} else {
+		err = p.TickState.CheckIntervalLiquidity(*p.CurrentTick, p.Liquidity)
+	}
+	if err != nil {
 		return nil, ErrLocalIncomplete
 	}
 	implied, err := dex.TickAtSqrtRatio(p.SqrtPriceX96)
@@ -114,6 +135,13 @@ func NewOfflineV3(state LocalState) (*Local, error) {
 	return &Local{pool: p.Clone(), cache: make(map[localKey]LocalResult)}, nil
 }
 
+var (
+	minLocalPrice, _ = dex.SqrtRatioAtTick(dex.MinV3Tick)
+	maxLocalPrice, _ = dex.SqrtRatioAtTick(dex.MaxV3Tick)
+	minLocalLimit    = new(big.Int).Add(minLocalPrice, big.NewInt(1))
+	maxLocalLimit    = new(big.Int).Sub(maxLocalPrice, big.NewInt(1))
+)
+
 func (q *Local) QuoteExactInput(ctx context.Context, req LocalRequest) (LocalResult, error) {
 	if err := ctx.Err(); err != nil {
 		return LocalResult{}, err
@@ -126,25 +154,23 @@ func (q *Local) QuoteExactInput(ctx context.Context, req LocalRequest) (LocalRes
 		return LocalResult{}, dex.ErrIntegerRange
 	}
 	zeroForOne := strings.EqualFold(req.TokenIn, p.Token0)
-	minPrice, _ := dex.SqrtRatioAtTick(dex.MinV3Tick)
-	maxPrice, _ := dex.SqrtRatioAtTick(dex.MaxV3Tick)
 	limit := req.PriceLimit
 	if limit == nil {
-		limit = new(big.Int).Sub(maxPrice, big.NewInt(1))
+		limit = maxLocalLimit
 		if zeroForOne {
-			limit.Add(minPrice, big.NewInt(1))
+			limit = minLocalLimit
 		}
 	}
-	if limit.Cmp(minPrice) <= 0 || limit.Cmp(maxPrice) >= 0 ||
+	if limit.Cmp(minLocalPrice) <= 0 || limit.Cmp(maxLocalPrice) >= 0 ||
 		zeroForOne && limit.Cmp(p.SqrtPriceX96) >= 0 || !zeroForOne && limit.Cmp(p.SqrtPriceX96) <= 0 {
 		return LocalResult{}, dex.ErrIntegerRange
 	}
 	key := localKey{zeroForOne: zeroForOne}
 	req.AmountIn.FillBytes(key.amount[:])
 	limit.FillBytes(key.limit[:])
-	q.mu.Lock()
+	q.mu.RLock()
 	cached, ok := q.cache[key]
-	q.mu.Unlock()
+	q.mu.RUnlock()
 	if ok {
 		return cached.clone(), nil
 	}
@@ -152,21 +178,23 @@ func (q *Local) QuoteExactInput(ctx context.Context, req LocalRequest) (LocalRes
 	if err != nil {
 		return LocalResult{}, err
 	}
+	owned := result.clone()
 	q.mu.Lock()
 	if len(q.cache) == 256 {
 		clear(q.cache)
 	}
-	q.cache[key] = result.clone()
+	q.cache[key] = owned
 	q.mu.Unlock()
 	return result, nil
 }
 
 func (r LocalResult) clone() LocalResult {
-	r.InputConsumed = new(big.Int).Set(r.InputConsumed)
-	r.AmountOut = new(big.Int).Set(r.AmountOut)
-	r.FeeAmount = new(big.Int).Set(r.FeeAmount)
-	r.FinalPrice = new(big.Int).Set(r.FinalPrice)
-	r.FinalLiquidity = new(big.Int).Set(r.FinalLiquidity)
+	values := new([5]big.Int)
+	r.InputConsumed = values[0].Set(r.InputConsumed)
+	r.AmountOut = values[1].Set(r.AmountOut)
+	r.FeeAmount = values[2].Set(r.FeeAmount)
+	r.FinalPrice = values[3].Set(r.FinalPrice)
+	r.FinalLiquidity = values[4].Set(r.FinalLiquidity)
 	return r
 }
 
@@ -182,7 +210,7 @@ func nextV3Tick(s *pools.TickState, tick int, left bool) (int, bool, error) {
 	index := word - s.FirstWord
 	if index < 0 || index >= len(s.Words) {
 		// The valid extreme can fall in the unused part of the adjacent word.
-		if left && word == s.FirstWord-1 && tick < s.FirstWord*256*s.Spacing {
+		if left && compressed < dex.MinV3Tick/s.Spacing {
 			return dex.MinV3Tick, false, nil
 		}
 		if !left && compressed > dex.MaxV3Tick/s.Spacing {
@@ -190,25 +218,18 @@ func nextV3Tick(s *pools.TickState, tick int, left bool) (int, bool, error) {
 		}
 		return 0, false, ErrLocalIncomplete
 	}
-	bitmap := new(big.Int).SetBytes(s.Words[index][:])
-	if left {
-		for i := bit; i >= 0; i-- {
-			if bitmap.Bit(i) == 1 {
-				return (word*256 + i) * s.Spacing, true, nil
-			}
-		}
-		return max(dex.MinV3Tick, word*256*s.Spacing), false, nil
+	if found := pools.BitmapBit(s.Words[index], bit, left); found >= 0 {
+		return (word*256 + found) * s.Spacing, true, nil
 	}
-	for i := bit; i < 256; i++ {
-		if bitmap.Bit(i) == 1 {
-			return (word*256 + i) * s.Spacing, true, nil
-		}
+	if left {
+		return max(dex.MinV3Tick, word*256*s.Spacing), false, nil
 	}
 	return min(dex.MaxV3Tick, (word*256+255)*s.Spacing), false, nil
 }
 
 func quoteV3(ctx context.Context, p pools.Pool, amount, limit *big.Int, left bool) (LocalResult, error) {
 	remaining := new(big.Int).Set(amount)
+	var delta big.Int
 	r := LocalResult{InputConsumed: new(big.Int), AmountOut: new(big.Int), FeeAmount: new(big.Int),
 		FinalPrice: new(big.Int).Set(p.SqrtPriceX96), FinalTick: *p.CurrentTick, FinalLiquidity: new(big.Int).Set(p.Liquidity)}
 	for steps := 0; remaining.Sign() > 0 && r.FinalPrice.Cmp(limit) != 0; steps++ {
@@ -239,18 +260,17 @@ func quoteV3(ctx context.Context, p pools.Pool, amount, limit *big.Int, left boo
 		}
 		if step.Price.Cmp(boundary) == 0 {
 			if initialized {
-				tick, ok := p.TickState.TickAt(next)
-				if !ok {
+				if !p.TickState.LiquidityNetAt(next, &delta) {
 					return LocalResult{}, ErrLocalIncomplete
 				}
 				if left {
-					tick.LiquidityNet.Neg(tick.LiquidityNet)
+					delta.Neg(&delta)
 					// Solidity 0.7 wraps unary minus at int128 minimum.
-					if tick.LiquidityNet.BitLen() == 128 {
-						tick.LiquidityNet.Neg(tick.LiquidityNet)
+					if delta.BitLen() == 128 {
+						delta.Neg(&delta)
 					}
 				}
-				r.FinalLiquidity, err = dex.AddLiquidity(r.FinalLiquidity, tick.LiquidityNet)
+				r.FinalLiquidity, err = dex.AddLiquidity(r.FinalLiquidity, &delta)
 				if err != nil {
 					return LocalResult{}, err
 				}
@@ -261,7 +281,11 @@ func quoteV3(ctx context.Context, p pools.Pool, amount, limit *big.Int, left boo
 				r.FinalTick--
 			}
 		} else if step.Price.Cmp(r.FinalPrice) != 0 {
-			tick, err := dex.TickAtSqrtRatio(step.Price)
+			lo, hi := int(r.FinalTick), next
+			if left {
+				lo, hi = next, int(r.FinalTick)+1
+			}
+			tick, err := dex.TickAtSqrtRatioBetween(step.Price, lo, hi)
 			if err != nil {
 				return LocalResult{}, err
 			}

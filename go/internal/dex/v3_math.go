@@ -25,42 +25,61 @@ var tickFactors = func() []*big.Int {
 }()
 
 var maxUint256 = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1))
+var q128 = new(big.Int).Lsh(big.NewInt(1), 128)
 
 func SqrtRatioAtTick(tick int) (*big.Int, error) {
 	if tick < MinV3Tick || tick > MaxV3Tick {
 		return nil, ErrIntegerRange
 	}
+	var ratio, product big.Int
+	out := new(big.Int)
+	sqrtRatioAtTick(out, &ratio, &product, tick)
+	return out, nil
+}
+
+func sqrtRatioAtTick(out, ratio, product *big.Int, tick int) {
 	absolute := tick
 	if absolute < 0 {
 		absolute = -absolute
 	}
-	ratio := new(big.Int).Lsh(big.NewInt(1), 128)
+	ratio.Set(q128)
 	for bit, factor := range tickFactors {
 		if absolute&(1<<bit) != 0 {
-			ratio.Mul(ratio, factor).Rsh(ratio, 128)
+			product.Mul(ratio, factor)
+			ratio.Rsh(product, 128)
 		}
 	}
 	if tick > 0 {
 		ratio.Quo(maxUint256, ratio)
 	}
-	rounded := new(big.Int).Rsh(ratio, 32)
+	out.Rsh(ratio, 32)
 	if ratio.TrailingZeroBits() < 32 {
-		rounded.Add(rounded, big.NewInt(1))
+		out.Add(out, big.NewInt(1))
 	}
-	return rounded, nil
 }
 
 func TickAtSqrtRatio(price *big.Int) (int, error) {
-	lower, _ := SqrtRatioAtTick(MinV3Tick)
-	upper, _ := SqrtRatioAtTick(MaxV3Tick)
-	if price == nil || price.Cmp(lower) < 0 || price.Cmp(upper) >= 0 {
+	return TickAtSqrtRatioBetween(price, MinV3Tick, MaxV3Tick)
+}
+
+// TickAtSqrtRatioBetween uses a checked tick bracket from the swap step.
+func TickAtSqrtRatioBetween(price *big.Int, lo, hi int) (int, error) {
+	if price == nil || lo < MinV3Tick || hi > MaxV3Tick || lo >= hi {
 		return 0, ErrIntegerRange
 	}
-	lo, hi := MinV3Tick, MaxV3Tick
+	var result, ratio, product big.Int
+	sqrtRatioAtTick(&result, &ratio, &product, lo)
+	if price.Cmp(&result) < 0 {
+		return 0, ErrIntegerRange
+	}
+	sqrtRatioAtTick(&result, &ratio, &product, hi)
+	if price.Cmp(&result) >= 0 {
+		return 0, ErrIntegerRange
+	}
 	for hi-lo > 1 {
 		mid := lo + (hi-lo)/2
-		ratio, _ := SqrtRatioAtTick(mid)
-		if ratio.Cmp(price) <= 0 {
+		sqrtRatioAtTick(&result, &ratio, &product, mid)
+		if result.Cmp(price) <= 0 {
 			lo = mid
 		} else {
 			hi = mid
