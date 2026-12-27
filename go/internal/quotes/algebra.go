@@ -77,6 +77,27 @@ type LocalAlgebra struct {
 	feeZto, feeOtz, index uint16
 }
 
+// NewProofBackedOfflineAlgebra authenticates the observation-side state before
+// binding it to the existing canonical snapshot and offline quote interface.
+func NewProofBackedOfflineAlgebra(state LocalState, w AlgebraFeeWitness, input dex.AlgebraSparseInput, trust dex.AlgebraIVTrust, proof dex.AlgebraIVProof) (*LocalAlgebra, error) {
+	if w.History != nil || w.Update != nil || w.Sparse != nil || state.Pool.SqrtPriceX96 == nil ||
+		state.Pool.SqrtPriceX96.Sign() <= 0 || state.Pool.SqrtPriceX96.BitLen() > 160 ||
+		!common.IsHexAddress(state.Pool.Token0) || !common.IsHexAddress(state.Pool.Token1) ||
+		common.HexToAddress(state.Pool.Token0) != trust.Token0 || common.HexToAddress(state.Pool.Token1) != trust.Token1 {
+		return nil, ErrAlgebraFeeState
+	}
+	sparse, authenticated, err := dex.PrepareIndependentAlgebra(input, trust, proof)
+	if err != nil {
+		return nil, err
+	}
+	if authenticated.Price != common.BigToHash(state.Pool.SqrtPriceX96) || authenticated.TickSpacing != int32(w.TickSpacing) ||
+		authenticated.FeeZto != w.FeeZto || authenticated.FeeOtz != w.FeeOtz {
+		return nil, ErrAlgebraFeeState
+	}
+	w.Sparse = sparse
+	return NewBoundedOfflineAlgebra(state, w)
+}
+
 // NewBoundedOfflineAlgebra supports the published V1.9 pool creation identity
 // and independently attested directional fee state in an offline snapshot.
 func NewBoundedOfflineAlgebra(state LocalState, w AlgebraFeeWitness) (*LocalAlgebra, error) {

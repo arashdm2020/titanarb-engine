@@ -55,6 +55,14 @@ func TestAlgebraMissingFeeStateAndIdentity(t *testing.T) {
 	}
 }
 
+func TestAlgebraProofBackedRejectsMissingProof(t *testing.T) {
+	s, w := algebraFixture()
+	trust := dex.AlgebraIVTrust{Token0: common.HexToAddress(s.Pool.Token0), Token1: common.HexToAddress(s.Pool.Token1)}
+	if q, err := NewProofBackedOfflineAlgebra(s, w, dex.AlgebraSparseInput{}, trust, dex.AlgebraIVProof{}); err == nil || q != nil {
+		t.Fatal("snapshot verification flag admitted a quote without independent evidence")
+	}
+}
+
 func TestAlgebraObservationWrapAndDirection(t *testing.T) {
 	s, w := algebraFixture()
 	w.TimepointIndex, w.Timestamp, w.LastTimestamp = 65535, 3, ^uint32(0)
