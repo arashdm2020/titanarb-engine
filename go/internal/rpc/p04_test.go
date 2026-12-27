@@ -134,10 +134,16 @@ func TestP04SharedQuotaAndReserve(t *testing.T) {
 		{Name: "b", HTTP: b.URL, QuotaGroup: "account"},
 	}, time.Second, 2, nil)
 	ctx := context.Background()
-	for i := 0; i < 2; i++ {
-		if _, err := c.BlockNumber(ctx); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := c.BlockNumber(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Force the second read onto the peer. Selection normally considers
+	// measured latency, so two consecutive reads need not use both peers.
+	c.mu.Lock()
+	c.providers[0].cooldownUntil = time.Now().Add(time.Minute)
+	c.mu.Unlock()
+	if _, err := c.BlockNumber(ctx); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := c.BlockNumber(ctx); DecisionReason(err, "") != decisiontrace.Quota {
 		t.Fatal(err)

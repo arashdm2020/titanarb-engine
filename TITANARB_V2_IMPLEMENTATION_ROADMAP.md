@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**P06.3 offline observation replay and expanded differential checks complete; deployment qualification BLOCKED** on `feature/v2-p03-replay`. Resume **P06.3** with independently verified canonical runtime, immutable, tick and observation witnesses and stratified pinned Quoter comparisons under §7 and AC06. Verify free allowance and explicit request limits before any live RPC. **AC00–AC06 remain BLOCKED.** Bounded offline quotes carry no execution authority. P03-B2.2 is deferred. P03-R1 economic labeling remains with R-03/R-04. [P06.3 evidence](docs/v2/evidence/P06.3/REPORT.md)
+**P06.3-Q qualification BLOCKED** on `feature/v2-p03-replay`. Resume P06.3-Q after independently verified free allowance, billing semantics and owner approval of bounded acquisition. Obtain canonical runtime, immutable, tick and observation witnesses and stratified pinned Quoter comparisons. AC00–AC06 remain BLOCKED. P07 is not authorized. [P06.3-Q evidence](docs/v2/evidence/P06.3-Q/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|
