@@ -65,6 +65,17 @@ func (c measuredCaller) Call(ctx context.Context, method string, params any, out
 }
 
 func run(ctx context.Context, args []string) error {
+	if len(args) == 1 && args[0] == "sonar-events" {
+		var count uint64
+		err := replay.ReadProvisionalLogs(ctx, os.Stdin, 42161, func(replay.ProvisionalLog) error {
+			count++
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]any{"status": "PROVISIONAL", "records": count})
+	}
 	if len(args) == 0 || !slices.Contains([]string{"capture", "verify", "window", "economics"}, args[0]) {
 		return fmt.Errorf("usage: replay {capture|verify|economics} -dataset PATH or replay window -boundaries PATH")
 	}

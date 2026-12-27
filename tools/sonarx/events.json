@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "sources": [
+    {"url": "https://raw.githubusercontent.com/cryptoalgebra/AlgebraV1.9/a45417ed5048c0a9ad3c673e41a00bb3c3880f6f/src/core/contracts/interfaces/pool/IAlgebraPoolEvents.sol", "sha256": "f27bfd6fd3b8652b010f084c9af401d4eb102d07e840f10bfcf1ef7640e54a15"},
+    {"url": "https://raw.githubusercontent.com/Uniswap/v3-core/v1.0.0/contracts/interfaces/pool/IUniswapV3PoolEvents.sol", "sha256": "2c2b798ca4288dfdf746bca8516b4e725b79ca6636af3d38a5a64801e50020a7"}
+  ],
+  "signatures": [
+    "Initialize(uint160,int24)", "Mint(address,address,int24,int24,uint128,uint256,uint256)",
+    "Collect(address,address,int24,int24,uint128,uint128)", "Burn(address,int24,int24,uint128,uint256,uint256)",
+    "Swap(address,address,int256,int256,uint160,uint128,int24)", "Flash(address,address,uint256,uint256,uint256,uint256)",
+    "CommunityFee(uint8,uint8)", "TickSpacing(int24)", "Incentive(address)", "Fee(uint16,uint16)",
+    "LiquidityCooldown(uint32)", "IncreaseObservationCardinalityNext(uint16,uint16)",
+    "SetFeeProtocol(uint8,uint8,uint8,uint8)", "CollectProtocol(address,address,uint128,uint128)"
+  ]
+}
