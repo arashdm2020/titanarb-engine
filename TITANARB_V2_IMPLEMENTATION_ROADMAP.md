@@ -4,6 +4,8 @@
 **Repository:** https://github.com/arashdm2020/titanarb-engine · **Audited source:** `eb5b64b139fe84cbb8a1cbdfbbf426cf5e10a478` (master, 2026-09-06).
 
 ## Resume here
+**2026-12-27 — MIAP-01 architecture amendment.** Following the verified P09 checkpoint `1a864c1d2779d200014883b64993d7f0c394ae3d`, the owner directed market independence to address hard-coded market coupling and single-network failure dependency. See [MIAP-01 — Market Independence & Architectural Portability Specification](TITANARB_V2_MARKET_INDEPENDENCE_SPEC.md) for the dated decision, explicit scope amendments, M01–M04 work orders and AM01–AM04 acceptance criteria. The next eligible task is **M01 — Chain, RPC and configuration independence**, only on an explicit assignment. Use `feature/v2-modular-architecture` based on that checkpoint. M01 → M02 → M03 → M04 → remaining P09 production qualification → P10. Preserve P05–P09 algorithms and invariants, existing evidence, AC00–AC12 gate semantics, AC03 evidence dependency, no-send boundary and UI-after-AC10 rule. No live RPC, expenditure, deployment, signing or broadcast is authorized. Prior checkpoint entries below are historical, not the active work order.
+
 **P09 final integration checkpoint:** The default daemon is wired to V2 observation and planning boundaries; legacy execution is disabled. Qualified economic, deployment and recovery authorities remain uninstalled by default. Offline validation passed, with fork checks skipped. AC09 and prior gates remain **BLOCKED**. Obtain the independent deployment, calibration, security and operational evidence before execution qualification. Do not start P10. [Integration report](docs/v2/evidence/P09-FINAL/REPORT.md)
 
 
