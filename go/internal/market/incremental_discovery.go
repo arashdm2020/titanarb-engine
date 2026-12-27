@@ -42,6 +42,7 @@ const (
 )
 
 type DiscoveryProgress struct {
+	EconomicFrame                                                                          uint64
 	Ref                                                                                    DiscoveryRef
 	Indexed, Pending, Reused, Unresolved, Obsoleted, OldestAge                             int
 	Invalidations                                                                          [dependencyCount]int // event fan-outs, before dirty union
@@ -130,6 +131,15 @@ func (d *IncrementalDiscovery) reset() {
 	d.postings, d.pending, d.priority = 0, 0, 0
 	d.queues = [2]discoveryQueue{}
 	d.cursor, d.indexDone, d.indexBlocked = nil, false, false
+}
+
+func (d *IncrementalDiscovery) abandon() int {
+	obsolete := d.pending
+	d.frame = nil
+	if d.byID != nil {
+		d.reset()
+	}
+	return obsolete
 }
 
 func (d *IncrementalDiscovery) link(q, id int, front bool) {
@@ -281,16 +291,14 @@ func (d *IncrementalDiscovery) Publish(ctx context.Context, policy common.Hash, 
 	n := len(s.Pools)
 	inputs := len(e.Prices) + len(e.Funding) + len(e.Costs) + len(e.Algebra)
 	if inputs > d.limits.MaxInputs || !d.fitsMemory(n, e) {
-		d.frame = nil
-		return DiscoveryProgress{CapacityBlocked: true, Obsoleted: d.pending}, ErrDiscoveryCapacity
+		return DiscoveryProgress{CapacityBlocked: true, Obsoleted: d.abandon()}, ErrDiscoveryCapacity
 	}
 	started := time.Now()
 	v, err := d.publisher.Publish(ctx, s, policy)
 	if err != nil {
-		d.frame = nil
-		return DiscoveryProgress{}, err
+		return DiscoveryProgress{Obsoleted: d.abandon()}, err
 	}
-	f := &offlineFrame{view: v, snapshot: s, economics: ownEconomics(e), pools: make(map[common.Address]int, n), local: make(map[common.Address]localDiscoveryQuoter)}
+	f := &offlineFrame{view: v, sequence: d.tick, snapshot: s, economics: ownEconomics(e), pools: make(map[common.Address]int, n), local: make(map[common.Address]localDiscoveryQuoter)}
 	for i, p := range s.Pools {
 		f.pools[common.HexToAddress(p.Address)] = i
 	}
@@ -304,7 +312,7 @@ func (d *IncrementalDiscovery) Publish(ctx context.Context, policy common.Hash, 
 	}
 	old := d.frame
 	d.frame = f
-	d.last = DiscoveryProgress{Ref: v.ref, Enumeration: d.last.Enumeration}
+	d.last = DiscoveryProgress{Ref: v.ref, EconomicFrame: f.sequence, Enumeration: d.last.Enumeration}
 	if old == nil || old.view.topology.ID() != v.topology.ID() {
 		d.last.Obsoleted = d.pending
 		d.reset()
@@ -468,7 +476,7 @@ func (d *IncrementalDiscovery) run(ctx context.Context, evaluate func(*offlineFr
 		if d.frame != f {
 			// Attribute this batch to its original view without writing any
 			// counters, results or trace into the newer publication.
-			out := DiscoveryProgress{Ref: f.view.ref, Superseded: 1, Trace: trace.Snapshot(f.snapshot.Status.Applied.Number)}
+			out := DiscoveryProgress{Ref: f.view.ref, EconomicFrame: f.sequence, Superseded: 1, Trace: trace.Snapshot(f.snapshot.Status.Applied.Number)}
 			d.mu.Unlock()
 			return out, errOfflineSuperseded
 		}
@@ -582,7 +590,7 @@ func (d *IncrementalDiscovery) Results() ([]DiscoveryResult, error) {
 	for i := range d.slots {
 		s := &d.slots[i]
 		if !s.queued {
-			out = append(out, DiscoveryResult{f.view.EvaluationID(s.c), s.sample})
+			out = append(out, DiscoveryResult{f.evaluationID(s.c), s.sample})
 		}
 	}
 	if !d.current(f.view, nil) {

@@ -28,6 +28,9 @@ type DiscoveryRef struct {
 type RouteEvaluationID struct {
 	Candidate common.Hash
 	Snapshot  DiscoveryRef
+	// EconomicFrame distinguishes offline publications within one scheduler
+	// lifetime, including multiple economics frames at the same block.
+	EconomicFrame uint64
 }
 
 type DiscoveryConditions uint16
@@ -182,7 +185,7 @@ func (v *DiscoveryView) Scan(ctx context.Context) (routes.Scan, error) {
 	return v.topology.Enumerate(ctx, v.policy)
 }
 func (v *DiscoveryView) EvaluationID(c routes.Candidate) RouteEvaluationID {
-	return RouteEvaluationID{c.ID, v.ref}
+	return RouteEvaluationID{Candidate: c.ID, Snapshot: v.ref}
 }
 func (v *DiscoveryView) Conditions(c routes.Candidate) DiscoveryConditions {
 	flags := v.flags

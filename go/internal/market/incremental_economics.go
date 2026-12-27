@@ -56,10 +56,17 @@ type localDiscoveryQuoter interface {
 
 type offlineFrame struct {
 	view      *DiscoveryView
+	sequence  uint64
 	snapshot  MarketSnapshot
 	economics OfflineEconomics
 	pools     map[common.Address]int
 	local     map[common.Address]localDiscoveryQuoter
+}
+
+func (f *offlineFrame) evaluationID(c routes.Candidate) RouteEvaluationID {
+	id := f.view.EvaluationID(c)
+	id.EconomicFrame = f.sequence
+	return id
 }
 
 func boundedInt(x *big.Int) *big.Int {
@@ -112,7 +119,7 @@ func (f *offlineFrame) quoter(edge routes.EdgeID) (localDiscoveryQuoter, error) 
 }
 
 func (f *offlineFrame) evaluate(ctx context.Context, c routes.Candidate) DiscoverySample {
-	r := DiscoverySample{Origin: f.view.EvaluationID(c), Conditions: f.view.Conditions(c), AlternateSize: true}
+	r := DiscoverySample{Origin: f.evaluationID(c), Conditions: f.view.Conditions(c), AlternateSize: true}
 	fail := func(reason decisiontrace.Reason) DiscoverySample { r.Reason = reason; return r }
 	if r.Conditions&DiscoveryMathUnsupported != 0 {
 		return fail(decisiontrace.UnsupportedMath)
@@ -170,7 +177,12 @@ func (f *offlineFrame) evaluate(ctx context.Context, c routes.Candidate) Discove
 			return fail(decisiontrace.Incomplete)
 		}
 		done := decisiontrace.Start(ctx, "local_discovery_quote", "offline")
-		result, err := q.QuoteExactInput(ctx, quotes.LocalRequest{TokenIn: edge.From.Hex(), TokenOut: edge.To.Hex(), AmountIn: out})
+		pool := f.snapshot.Pools[f.pools[edge.Pool.Address]]
+		in, outToken := pool.Token0, pool.Token1
+		if edge.From == edge.Pool.Token1 {
+			in, outToken = outToken, in
+		}
+		result, err := q.QuoteExactInput(ctx, quotes.LocalRequest{TokenIn: in, TokenOut: outToken, AmountIn: out})
 		done()
 		if err != nil || result.InputConsumed == nil || result.InputConsumed.Cmp(out) != 0 || result.AmountOut == nil ||
 			result.AmountOut.Sign() <= 0 {

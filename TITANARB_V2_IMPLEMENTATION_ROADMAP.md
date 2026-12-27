@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**P07.2 offline implementation complete** on `feature/v2-p03-replay`. The next offline work order is P07.3 when assigned. P06.3-Q deployment qualification remains BLOCKED pending independently authenticated Arbitrum checkpoints, canonical deployment/state evidence, pinned Quoter parity and approval of a bounded zero-cost acquisition. AC00–AC07 remain BLOCKED. Offline work grants no execution or production authority. [P07.2 evidence](docs/v2/evidence/P07.2/REPORT.md) · [P07.1 evidence](docs/v2/evidence/P07.1/REPORT.md) · [P06.3-IV evidence](docs/v2/evidence/P06.3-IV/REPORT.md) · [P06.3-DQ plan](docs/v2/evidence/P06.3-DQ/REPORT.md) · [P06.3-Q evidence](docs/v2/evidence/P06.3-Q/REPORT.md)
+**P07 offline implementation and bounded offline qualification complete** on `feature/v2-p03-replay`. AC07 remains BLOCKED pending representative workload and full/incremental parity evidence under qualified market state and policy. P06.3-Q remains BLOCKED pending independently authenticated Arbitrum checkpoints, canonical deployment/state evidence, pinned Quoter parity and approval of bounded zero-cost acquisition. AC00–AC06 remain BLOCKED. This checkpoint grants no P08, execution or production authority. Resume only an assigned work order. [P07.3 evidence](docs/v2/evidence/P07.3/REPORT.md) · [P07.2 evidence](docs/v2/evidence/P07.2/REPORT.md) · [P06.3-IV evidence](docs/v2/evidence/P06.3-IV/REPORT.md) · [P06.3-Q evidence](docs/v2/evidence/P06.3-Q/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|
