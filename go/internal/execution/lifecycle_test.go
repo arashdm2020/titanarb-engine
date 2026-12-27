@@ -258,3 +258,86 @@ func TestP09PinnedSimulationExactSemantics(t *testing.T) {
 		t.Fatal("lost revert", err)
 	}
 }
+
+func TestAuditHAmbiguousSubmissionRetainsNonce(t *testing.T) {
+	l, f, makePlan, path, limits := fixtureLifecycle(t)
+	p := makePlan(1)
+	f.failSend = true
+	first, err := l.Execute(context.Background(), p, f, f, f, f)
+	if err == nil || first.State != SubmissionUnknown {
+		t.Fatal(first.State, err)
+	}
+	if err = l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	l, err = OpenLifecycle(path, 998, p.Spec().Signer, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	f.failSend = false
+	next, err := l.Execute(context.Background(), makePlan(2), f, f, f, f)
+	if err != nil || next.Nonce <= first.Nonce {
+		t.Fatal("nonce reused", next.Nonce, err)
+	}
+}
+
+func TestAuditIInterruptedPendingIsUnknown(t *testing.T) {
+	l, f, makePlan, path, limits := fixtureLifecycle(t)
+	p := makePlan(1)
+	f.failSend = true
+	i, err := l.Execute(context.Background(), p, f, f, f, f)
+	if err == nil {
+		t.Fatal("expected ambiguous send")
+	}
+	l.mu.Lock()
+	n := l.copyData()
+	v := n.Intents[i.ID]
+	v.State = SubmissionPending
+	n.Intents[i.ID] = v
+	err = l.save(n)
+	l.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	l, err = OpenLifecycle(path, 998, p.Spec().Signer, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	got, ok := l.Intent(i.ID)
+	if !ok || got.State != SubmissionUnknown || got.Hash != i.Hash || got.Reserved == "0" {
+		t.Fatal("lost pending reservation", got.State)
+	}
+}
+
+func TestAuditJStopDuringValidation(t *testing.T) {
+	l, f, makePlan, _, _ := fixtureLifecycle(t)
+	defer l.Close()
+	a := stopAuthority{l: l}
+	_, err := l.Execute(context.Background(), makePlan(1), a, f, f, f)
+	if err == nil || f.signs != 0 || f.sends != 0 {
+		t.Fatal("stop bypass", err)
+	}
+}
+
+type stopAuthority struct{ l *Lifecycle }
+
+func (a stopAuthority) Validate(context.Context, PlanSpec, string) error {
+	return a.l.Stop("injected during validation")
+}
+
+func TestAuditGZeroHopMinimumRejected(t *testing.T) {
+	l, _, makePlan, _, _ := fixtureLifecycle(t)
+	defer l.Close()
+	s := makePlan(1).Spec()
+	for _, n := range []*big.Int{nil, big.NewInt(0), big.NewInt(-1)} {
+		s.Request.Steps[0].AmountOutMinimum = n
+		if _, err := NewPlan(s); err == nil {
+			t.Fatal("invalid hop minimum accepted", n)
+		}
+	}
+}
