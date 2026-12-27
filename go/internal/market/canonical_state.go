@@ -56,6 +56,7 @@ type StateStatus struct {
 	Superseded        uint64
 	DirtySuperseded   uint64
 	Recovered         uint64
+	Resynchronized    uint64
 	Reorgs            uint64
 	LagBlocks         uint64
 	ObservedToApplied time.Duration
@@ -90,7 +91,9 @@ type stateHistory struct {
 	Version    int
 	ChainID    int64
 	Deployment string
-	Frames     []stateFrame
+	// A resynchronized base does not attest continuity with the discarded history.
+	Discontinuity bool `json:",omitempty"`
+	Frames        []stateFrame
 }
 
 type CanonicalState struct {
@@ -228,12 +231,56 @@ func (s *CanonicalState) Run(ctx context.Context, universe func() []pools.Pool, 
 			}
 			attempt, cancel := context.WithTimeout(ctx, 45*time.Second)
 			head, err := s.Advance(attempt, universe())
+			if errors.Is(err, ErrStateGap) {
+				err = s.Resynchronize(attempt, head, universe())
+			}
 			cancel()
 			if head.Number != 0 && published != nil {
 				published(head, err)
 			}
 		}
 	}
+}
+
+// Resynchronize establishes a new canonical base after a gap. It never claims
+// to have replayed the missing history. All prior evaluations are invalidated.
+func (s *CanonicalState) Resynchronize(ctx context.Context, head HeadObservation, universe []pools.Pool) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	s.mu.Lock()
+	revision := s.observation
+	valid := s.status.Quarantined && s.status.Observed.Hash == head.Hash && s.status.Observed.Number == head.Number
+	s.mu.Unlock()
+	if !valid || head.Hash == (common.Hash{}) {
+		return ErrStateInconsistent
+	}
+	started := time.Now()
+	base := &CanonicalState{source: s.source, chainID: s.chainID, deployment: s.deployment,
+		history: stateHistory{Version: 1, ChainID: s.chainID, Deployment: s.deployment, Discontinuity: true}}
+	history, current, _, _, err := base.reconstruct(ctx, head, universe)
+	if err != nil {
+		return err
+	}
+	if err = saveStateJournal(ctx, s.path, history); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.history, s.current = history, current
+	last := history.Frames[len(history.Frames)-1]
+	s.status.Applied, s.status.VerifiedAt = last.Anchor, last.VerifiedAt
+	s.status.Verified = s.observation == revision
+	s.status.Quarantined = false
+	s.status.TickStateComplete = completeTickState(current)
+	s.status.Resynchronized++
+	s.status.RecoveryDuration = time.Since(started)
+	s.generation++
+	s.dirty = make(map[string]uint64, len(current))
+	for address := range current {
+		s.dirty[address] = s.generation
+	}
+	s.updateLagLocked()
+	return nil
 }
 
 func (s *CanonicalState) Advance(ctx context.Context, universe []pools.Pool) (HeadObservation, error) {
@@ -438,15 +485,6 @@ func (s *CanonicalState) branch(ctx context.Context, head HeadObservation, frame
 func (s *CanonicalState) nextFrame(ctx context.Context, anchor StateAnchor, scope, current map[string]pools.Pool, dirty map[string]struct{}) (stateFrame, error) {
 	f := stateFrame{Anchor: anchor, Changes: make(map[string]pools.Pool)}
 	words, ticks := 0, 0
-	for address, pool := range current {
-		if _, keep := scope[address]; !keep || pool.TickState == nil {
-			continue
-		}
-		if _, touched := dirty[address]; !touched {
-			words += len(pool.TickState.Words)
-			ticks += len(pool.TickState.Ticks)
-		}
-	}
 	// Sorted traversal gives reproducible request and interruption order.
 	for _, address := range slices.Sorted(maps.Keys(scope)) {
 		pool := scope[address]
@@ -455,19 +493,23 @@ func (s *CanonicalState) nextFrame(ctx context.Context, anchor StateAnchor, scop
 		if exists && !samePoolIdentity(before, pool) {
 			return stateFrame{}, ErrStateInconsistent
 		}
-		if exists && !touched {
+		if exists && !touched && before.TickState == nil {
 			continue
 		}
-		after, err := s.source.Pool(ctx, anchor, pool, !exists)
-		if err != nil {
-			return stateFrame{}, err
+		after := before.Clone()
+		if !exists || touched {
+			var err error
+			after, err = s.source.Pool(ctx, anchor, pool, !exists)
+			if err != nil {
+				return stateFrame{}, err
+			}
 		}
 		if !samePoolIdentity(pool, after) || !validStateCore(after) {
 			return stateFrame{}, ErrStateInconsistent
 		}
 		after.TickState = nil
 		if adapter, ok := s.source.(StateTickSource); ok {
-			witness, err := adapter.Ticks(ctx, anchor, pool)
+			witness, err := adapter.Ticks(ctx, anchor, after)
 			if err != nil {
 				return stateFrame{}, err
 			}
@@ -513,8 +555,14 @@ func validStateCore(p pools.Pool) bool {
 
 func validateTickEvidence(p pools.Pool) error {
 	complete, err := p.TickState.Coverage()
-	if err != nil || !complete {
+	if err != nil || p.TickState == nil {
 		return err
+	}
+	if p.CurrentTick == nil || p.Liquidity == nil {
+		return ErrStateInconsistent
+	}
+	if !complete {
+		return p.TickState.CheckIntervalLiquidity(*p.CurrentTick, p.Liquidity)
 	}
 	return p.TickState.CheckLiquidity(*p.CurrentTick, p.Liquidity)
 }

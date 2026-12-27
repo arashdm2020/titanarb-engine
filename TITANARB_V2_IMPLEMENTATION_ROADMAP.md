@@ -5,6 +5,8 @@
 
 ## Resume here
 
+**P09 offline execution checkpoint implemented; AC09 BLOCKED.** The offline runtime and durable lifecycle are exercised with test-only authorities. Production daemon wiring, independent qualification, deployed identity, calibration and operational recovery remain open. Preserve AC00–AC08 blocked gates. Resume P09 integration and qualification only on an assigned work order. Do not start P10 or enable execution. [P09 evidence](docs/v2/evidence/P09/REPORT.md)
+
 **P08 offline implementation and bounded qualification complete.** AC08 remains BLOCKED pending representative qualified workload and deployment evidence. P09 requires an assigned work order and its specific prerequisites. No execution authority is granted. [P08 evidence](docs/v2/evidence/P08/REPORT.md)
 
 **P03-B2.2 adapter and bounded public-data pilot complete** on `feature/v2-p03-replay`. SonarX events remain provisional and do not satisfy AC03 or authorize bulk acquisition. P07 offline qualification remains preserved; AC05–AC07 remain BLOCKED. Resume only on an owner-assigned work order. [P03-B2.2 evidence](docs/v2/evidence/P03-B2.2/REPORT.md)

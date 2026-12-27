@@ -9,6 +9,17 @@ import {MockERC20} from "./mocks/MockERC20.sol";
 import {MockAavePool} from "./mocks/MockAavePool.sol";
 import {MockSwapRouter} from "./mocks/MockSwapRouter.sol";
 import {MockAlgebraSwapRouter} from "./mocks/MockAlgebraSwapRouter.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IArbitrageAdapter} from "../interfaces/IArbitrageAdapter.sol";
+
+contract FalseOutputAdapter is IArbitrageAdapter {
+    function executeSwap(address tokenIn, address, uint256 amountIn, uint256, uint256, bytes calldata)
+        external returns (uint256)
+    {
+        require(IERC20(tokenIn).transferFrom(msg.sender, address(this), amountIn));
+        return amountIn;
+    }
+}
 
 /**
  * @title FlashArbitrageExecutorTest
@@ -84,6 +95,33 @@ contract FlashArbitrageExecutorTest is Test {
             amountOutMinimum: amountOutMinimum,
             data: ""
         });
+    }
+
+    function testRejectReportedOutputWithoutBalanceDelta() public {
+        FalseOutputAdapter liar = new FalseOutputAdapter();
+        arb.setApprovedAdapter(address(liar), true);
+        usdc.mint(address(arb), LOAN_AMOUNT);
+        weth.mint(address(arb), LOAN_AMOUNT);
+        FlashArbitrageExecutor.SwapStep[] memory steps = new FlashArbitrageExecutor.SwapStep[](2);
+        steps[0] = FlashArbitrageExecutor.SwapStep({
+            adapter: address(liar), tokenIn: address(usdc), tokenOut: address(weth),
+            amountOutMinimum: 1, data: ""
+        });
+        steps[1] = _camelotStep(address(weth), address(usdc), 1);
+        vm.expectRevert(FlashArbitrageExecutor.UnexpectedBalance.selector);
+        arb.executeArbitrage(address(usdc), LOAN_AMOUNT, steps, block.timestamp + 60, 1);
+    }
+
+    function testEmergencyStopBlocksNewLoans() public {
+        FlashArbitrageExecutor.SwapStep[] memory steps = new FlashArbitrageExecutor.SwapStep[](2);
+        steps[0] = _uniStep(address(usdc), address(weth), 3000, 1);
+        steps[1] = _camelotStep(address(weth), address(usdc), 1);
+        arb.setEmergencyStop(true);
+        vm.expectRevert(FlashArbitrageExecutor.ExecutionStopped.selector);
+        arb.executeArbitrage(address(usdc), LOAN_AMOUNT, steps, block.timestamp + 60, 1);
+        vm.prank(stranger);
+        vm.expectRevert();
+        arb.setEmergencyStop(false);
     }
 
     // ---------------------------------------------------------------------

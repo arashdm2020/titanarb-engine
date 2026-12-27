@@ -2,6 +2,8 @@ package market
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -299,6 +301,16 @@ func (d *IncrementalDiscovery) Publish(ctx context.Context, policy common.Hash, 
 		return DiscoveryProgress{Obsoleted: d.abandon()}, err
 	}
 	f := &offlineFrame{view: v, sequence: d.tick, snapshot: s, economics: ownEconomics(e), pools: make(map[common.Address]int, n), local: make(map[common.Address]localDiscoveryQuoter), localMu: &sync.Mutex{}}
+	frameBytes, err := json.Marshal(struct {
+		Ref       DiscoveryRef
+		Sequence  uint64
+		Economics OfflineEconomics
+	}{v.ref, f.sequence, f.economics})
+	if err != nil {
+		return DiscoveryProgress{Obsoleted: d.abandon()}, err
+	}
+	frameHash := sha256.Sum256(frameBytes)
+	f.proof = common.BytesToHash(frameHash[:])
 	for i, p := range s.Pools {
 		f.pools[common.HexToAddress(p.Address)] = i
 	}
@@ -481,6 +493,12 @@ func (d *IncrementalDiscovery) run(ctx context.Context, evaluate func(*offlineFr
 			return out, errOfflineSuperseded
 		}
 		d.last.Trace = trace.Snapshot(f.snapshot.Status.Applied.Number)
+		// Acknowledge only after the entire indexed generation has been
+		// evaluated. Ack itself compares generations, so a newer mutation
+		// arriving during this batch remains dirty.
+		if err == nil && d.indexDone && d.pending == 0 && d.current(f.view, nil) {
+			d.state.Ack(f.snapshot.Dirty)
+		}
 		d.last.LocalRPC = 0
 		for _, count := range d.last.Trace.RPCRequests {
 			d.last.LocalRPC += int(count)

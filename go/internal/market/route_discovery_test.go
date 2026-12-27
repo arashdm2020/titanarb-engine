@@ -60,10 +60,13 @@ func TestRouteDiscoveryCanonicalPublication(t *testing.T) {
 		t.Fatalf("structural scan %+v %v", scan, err)
 	}
 	c := scan.Candidates[0]
-	conditions := DiscoveryTicksIncomplete | DiscoverySnapshotNotReady | DiscoveryMathUnsupported |
+	conditions := DiscoveryTicksIncomplete | DiscoveryMathUnsupported |
 		DiscoveryDeploymentUnqualified | DiscoveryEconomicsUnevaluated | DiscoveryExecutionUnauthorized
 	if !d.IsCurrent(v) || !s.RouteDiscoveryCurrent(v) || v.Conditions(c)&conditions != conditions {
 		t.Fatal("incomplete or unsupported metadata promoted")
+	}
+	if v.Conditions(c)&DiscoverySnapshotNotReady != 0 {
+		t.Fatal("route-specific incomplete ticks should not invalidate canonical ingestion")
 	}
 	advance(second)
 	next := publish(s.Snapshot(), 1)

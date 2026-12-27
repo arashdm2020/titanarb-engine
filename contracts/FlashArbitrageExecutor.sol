@@ -77,6 +77,11 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
 
     /// @dev Tracks whether `this` contract is the current, in-flight initiator of a flash loan.
     bool private _flashLoanInFlight;
+    address private _loanAsset;
+    uint256 private _loanAmount;
+    uint256 private _initialBalance;
+    bytes32 private _loanParamsHash;
+    bool public emergencyStopped;
 
     mapping(address => bool) public allowedTokens;
     mapping(address => bool) public approvedAdapters;
@@ -130,6 +135,9 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
     error Expired();
     error InsufficientOutput(uint256 expectedMin, uint256 actual);
     error InsufficientProfit(uint256 required, uint256 available);
+    error UnexpectedBalance();
+    error ExecutionStopped();
+    event EmergencyStopUpdated(bool stopped);
 
     // ---------------------------------------------------------------------
     // Modifiers
@@ -164,6 +172,11 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
     // ---------------------------------------------------------------------
     // Admin configuration
     // ---------------------------------------------------------------------
+
+    function setEmergencyStop(bool stopped) external onlyOwner {
+        emergencyStopped = stopped;
+        emit EmergencyStopUpdated(stopped);
+    }
 
     function setAuthorizedExecutor(address executor) external onlyOwner {
         if (executor == address(0)) revert ZeroAddress();
@@ -212,6 +225,7 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
         uint256 deadline,
         uint256 minProfit
     ) external onlyAuthorized nonReentrant {
+        if (emergencyStopped) revert ExecutionStopped();
         if (asset == address(0)) revert ZeroAddress();
         if (amount == 0) revert ZeroAmount();
         if (block.timestamp > deadline) revert Expired();
@@ -226,9 +240,21 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
 
         emit FlashLoanRequested(asset, amount, block.timestamp);
 
+        bytes memory params = abi.encode(arbParams);
+        _loanAsset = asset;
+        _loanAmount = amount;
+        _initialBalance = IERC20(asset).balanceOf(address(this));
+        _loanParamsHash = keccak256(params);
         _flashLoanInFlight = true;
-        AAVE_POOL.flashLoanSimple(address(this), asset, amount, abi.encode(arbParams), 0);
+        AAVE_POOL.flashLoanSimple(address(this), asset, amount, params, 0);
+        if (_flashLoanInFlight) revert UnexpectedBalance();
+        if (IERC20(asset).balanceOf(address(this)) < _initialBalance) revert UnexpectedBalance();
+        IERC20(asset).forceApprove(address(AAVE_POOL), 0);
         _flashLoanInFlight = false;
+        delete _loanAsset;
+        delete _loanAmount;
+        delete _initialBalance;
+        delete _loanParamsHash;
     }
 
     function _validateRoute(address asset, SwapStep[] calldata steps) internal view {
@@ -245,6 +271,7 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
             }
             if (!approvedAdapters[s.adapter]) revert InvalidAdapter();
             if (!allowedTokens[s.tokenIn] || !allowedTokens[s.tokenOut]) revert InvalidAsset();
+            if (s.tokenIn == s.tokenOut) revert InvalidRoute();
             if (s.amountOutMinimum == 0) revert ZeroAmount();
             if (i > 0 && s.tokenIn != steps[i - 1].tokenOut) revert InvalidRoute();
         }
@@ -267,6 +294,9 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
         if (msg.sender != address(AAVE_POOL)) revert InvalidCaller();
         if (initiator != address(this)) revert InvalidInitiator();
         if (!_flashLoanInFlight) revert InvalidInitiator();
+        if (asset != _loanAsset || amount != _loanAmount || keccak256(params) != _loanParamsHash) revert InvalidAsset();
+        if (IERC20(asset).balanceOf(address(this)) != _initialBalance + amount) revert UnexpectedBalance();
+        _flashLoanInFlight = false;
 
         ArbParams memory arbParams = abi.decode(params, (ArbParams));
         if (block.timestamp > arbParams.deadline) revert Expired();
@@ -282,11 +312,18 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
             if (step.tokenIn != currentToken) revert InvalidRoute();
 
             uint256 amountIn = amountOut;
+            uint256 beforeIn = IERC20(step.tokenIn).balanceOf(address(this));
+            uint256 beforeOut = IERC20(step.tokenOut).balanceOf(address(this));
             IERC20(step.tokenIn).forceApprove(step.adapter, amountIn);
             amountOut = IArbitrageAdapter(step.adapter).executeSwap(
                 step.tokenIn, step.tokenOut, amountIn, step.amountOutMinimum, arbParams.deadline, step.data
             );
 
+            IERC20(step.tokenIn).forceApprove(step.adapter, 0);
+            uint256 afterIn = IERC20(step.tokenIn).balanceOf(address(this));
+            uint256 afterOut = IERC20(step.tokenOut).balanceOf(address(this));
+            if (afterIn > beforeIn || beforeIn - afterIn != amountIn ||
+                afterOut < beforeOut || afterOut - beforeOut != amountOut) revert UnexpectedBalance();
             if (amountOut < step.amountOutMinimum) {
                 revert InsufficientOutput(step.amountOutMinimum, amountOut);
             }
@@ -299,9 +336,11 @@ contract FlashArbitrageExecutor is Ownable, ReentrancyGuard, IFlashLoanSimpleRec
 
         uint256 repayment = amount + premium;
         uint256 finalAmount = amountOut;
-        uint256 requiredBalance = repayment + arbParams.minProfit;
+        uint256 requiredBalance = _initialBalance + repayment + arbParams.minProfit;
+        uint256 actualBalance = IERC20(asset).balanceOf(address(this));
 
-        if (finalAmount < requiredBalance) revert InsufficientProfit(requiredBalance, finalAmount);
+        if (actualBalance < requiredBalance) revert InsufficientProfit(requiredBalance, actualBalance);
+        if (finalAmount != actualBalance - _initialBalance) revert UnexpectedBalance();
 
         uint256 profit = finalAmount - repayment;
 

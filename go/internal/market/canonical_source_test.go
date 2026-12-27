@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -76,12 +77,18 @@ func TestP05RPCPinnedSourceCanonicalCommitments(t *testing.T) {
 			}
 			_ = json.Unmarshal(req.Params[0], &call)
 			_ = json.Unmarshal(req.Params[1], &selector)
-			if selector.BlockHash != first.Hash || !selector.RequireCanonical {
+			if (selector.BlockHash != first.Hash && selector.BlockHash != second.Hash) || !selector.RequireCanonical {
 				t.Error("pool state was not hash-pinned")
 			}
 			values := map[string]uint64{dex.StaticCall("token0()"): 2, dex.StaticCall("token1()"): 3, dex.StaticCall("fee()"): 3000,
 				dex.StaticCall("liquidity()"): 20, dex.StaticCall("slot0()"): 10}
 			value, ok := values[call["data"]]
+			if call["data"] == dex.StaticCall("tickSpacing()") {
+				value, ok = 200, true
+			}
+			if strings.HasPrefix(call["data"], dex.StaticCall("tickBitmap(int16)")) {
+				value, ok = 0, true
+			}
 			if !ok {
 				t.Error("unexpected state method")
 			}
@@ -98,7 +105,7 @@ func TestP05RPCPinnedSourceCanonicalCommitments(t *testing.T) {
 	source := RPCStateSource{Client: rpc.New(server.URL, time.Second, 0, nil), ChainID: 998, ReceiptFormat: replay.EVMReceipts}
 	s := openFixtureState(t, filepath.Join(t.TempDir(), "state.json"), source)
 	applyFixture(t, s, HeadObservation{Number: 1, Hash: firstHash})
-	if requests.Load() != 15 || chainChecks.Load() != 6 || pinned.Load() != 5 {
+	if requests.Load() != 23 || chainChecks.Load() != 10 || pinned.Load() != 9 {
 		t.Fatalf("bootstrap requests=%d chain=%d pinned=%d", requests.Load(), chainChecks.Load(), pinned.Load())
 	}
 	next := HeadObservation{Number: 2, Hash: secondHash}
@@ -116,7 +123,7 @@ func TestP05RPCPinnedSourceCanonicalCommitments(t *testing.T) {
 	wrongChain.Store(false)
 	before := requests.Load()
 	got := applyFixture(t, s, next)
-	if requests.Load()-before != 5 || pinned.Load() != 5 || got.Pools[0].LastVerifiedBlock != 2 {
-		t.Fatal("unchanged state required redundant pool reads or failed to advance verification")
+	if requests.Load()-before != 13 || pinned.Load() != 13 || got.Pools[0].LastVerifiedBlock != 2 {
+		t.Fatalf("pinned refresh requests=%d pinned=%d", requests.Load()-before, pinned.Load())
 	}
 }

@@ -56,6 +56,7 @@ type localDiscoveryQuoter interface {
 }
 
 type offlineFrame struct {
+	proof     common.Hash
 	view      *DiscoveryView
 	sequence  uint64
 	snapshot  MarketSnapshot

@@ -1,0 +1,327 @@
+// Package runtimev2 connects canonical publication, local discovery, sizing and
+// execution planning. It has no signer, network submitter or legacy quote path.
+package runtimev2
+
+import (
+	"context"
+	"errors"
+	"math/big"
+	"sync"
+	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/titanarb/titanarb-go/internal/decisiontrace"
+	"github.com/titanarb/titanarb-go/internal/execution"
+	"github.com/titanarb/titanarb-go/internal/fees"
+	"github.com/titanarb/titanarb-go/internal/market"
+	"github.com/titanarb/titanarb-go/internal/optimizer"
+	"github.com/titanarb/titanarb-go/internal/pools"
+)
+
+// EvidenceSource is the qualification boundary. No default implementation
+// grants execution. Implementations must verify deployment, funding, price,
+// fee calibration, risk, ordering policy and current canonical identity.
+type EvidenceSource interface {
+	Sizing(context.Context, market.RouteEvaluationID, common.Address) (market.SizingOptions, error)
+	Qualify(context.Context, market.ExecutionQuote, market.SizingFunding) (Terms, error)
+	Revalidate(context.Context, execution.PlanSpec, string) error
+}
+type Terms struct {
+	Signer, Destination                 common.Address
+	Deployment, RiskVersion, GasVersion common.Hash
+	Gas                                 uint64
+	FeeCap, TipCap, MaxLoss             *big.Int
+	Ordering                            fees.OrderingPolicy
+	BaseFee                             *big.Int
+	Expires                             time.Time
+}
+type Engine struct {
+	work             sync.Mutex
+	ingest           sync.Mutex
+	mu               sync.Mutex
+	state            *market.CanonicalState
+	discovery        *market.IncrementalDiscovery
+	evidence         EvidenceSource
+	adapters         map[string]common.Address
+	plans            map[common.Hash]market.RouteEvaluationID
+	issued           map[market.RouteEvaluationID]common.Hash
+	frame            uint64
+	cursor, maxPlans int
+}
+
+func New(state *market.CanonicalState, d *market.IncrementalDiscovery, e EvidenceSource, adapters map[string]common.Address, maxPlans int) (*Engine, error) {
+	if state == nil || d == nil || e == nil || maxPlans < 1 || maxPlans > 256 {
+		return nil, errors.New("invalid V2 runtime limits")
+	}
+	a := make(map[string]common.Address, len(adapters))
+	for k, v := range adapters {
+		if v == (common.Address{}) {
+			return nil, errors.New("invalid adapter")
+		}
+		a[k] = v
+	}
+	return &Engine{state: state, discovery: d, evidence: e, adapters: a, plans: make(map[common.Hash]market.RouteEvaluationID), issued: make(map[market.RouteEvaluationID]common.Hash), maxPlans: maxPlans}, nil
+}
+
+// Ingest never uses a legacy quote or treats a gap as continuity. Publication
+// invalidates all previously issued planning authority, including same-height reorgs.
+func (e *Engine) Ingest(ctx context.Context, h market.HeadObservation, universe []pools.Pool, policy common.Hash, economics market.OfflineEconomics) error {
+	e.ingest.Lock()
+	defer e.ingest.Unlock()
+	if !e.state.Observe(h) {
+		return errors.New("duplicate or obsolete head")
+	}
+	e.mu.Lock()
+	clear(e.plans)
+	clear(e.issued)
+	e.mu.Unlock()
+	head, err := e.state.Advance(ctx, universe)
+	if errors.Is(err, market.ErrStateGap) {
+		err = e.state.Resynchronize(ctx, head, universe)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = e.discovery.Publish(ctx, policy, economics)
+	return err
+}
+
+// PublishEconomics invalidates plans on price or policy changes at the same head.
+func (e *Engine) PublishEconomics(ctx context.Context, policy common.Hash, economics market.OfflineEconomics) error {
+	e.ingest.Lock()
+	defer e.ingest.Unlock()
+	e.mu.Lock()
+	clear(e.plans)
+	clear(e.issued)
+	e.mu.Unlock()
+	_, err := e.discovery.Publish(ctx, policy, economics)
+	return err
+}
+
+type Cycle struct {
+	Plans              []*execution.Plan
+	Deferred, Rejected int
+	Discovery          market.DiscoveryProgress
+}
+type Publication struct {
+	Head      market.HeadObservation
+	Pools     []pools.Pool
+	Policy    common.Hash
+	Economics market.OfflineEconomics
+}
+type Event struct {
+	Cycle Cycle
+	Err   error
+}
+
+// Run is a signer-free headless orchestration loop. One planning worker
+// coalesces wakeups while ingestion continues independently. Consumers must
+// revalidate a plan at execution time; a new publication invalidates old plans.
+func (e *Engine) Run(ctx context.Context, input <-chan Publication, output chan<- Event, maxCandidates, evaluations int) error {
+	if maxCandidates < 1 || maxCandidates > e.maxPlans || evaluations < 2 {
+		return errors.New("invalid runtime budgets")
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	wake := make(chan struct{}, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-wake:
+				c, err := e.PlanCycle(ctx, maxCandidates, optimizer.NewSizeBudget(int64(evaluations)))
+				select {
+				case output <- Event{c, err}:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}
+	}()
+	defer func() { cancel(); <-done }()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case p, ok := <-input:
+			if !ok {
+				return nil
+			}
+			if err := e.Ingest(ctx, p.Head, p.Pools, p.Policy, p.Economics); err != nil {
+				return err
+			}
+			select {
+			case wake <- struct{}{}:
+			default:
+			}
+		}
+	}
+}
+
+// PlanCycle bounds both candidate count and exact sizing evaluations. A
+// budget-exhausted candidate remains deferred. No signing or submission occurs.
+func (e *Engine) PlanCycle(ctx context.Context, maxCandidates int, cycle *optimizer.SizeBudget) (Cycle, error) {
+	e.work.Lock()
+	defer e.work.Unlock()
+	var out Cycle
+	if maxCandidates < 1 || maxCandidates > e.maxPlans || cycle == nil {
+		return out, errors.New("invalid planning budget")
+	}
+	p, err := e.discovery.Run(ctx)
+	out.Discovery = p
+	if err != nil {
+		return out, err
+	}
+	results, err := e.discovery.Results()
+	if err != nil && !errors.Is(err, market.ErrDiscoveryIncomplete) {
+		return out, err
+	}
+	if len(results) == 0 {
+		if err != nil {
+			out.Deferred = p.Pending + p.Unresolved
+		}
+		return out, err
+	}
+	if e.frame != p.EconomicFrame {
+		e.frame = p.EconomicFrame
+		e.cursor = 0
+	}
+	if e.cursor >= len(results) {
+		e.cursor = 0
+	}
+	n := min(maxCandidates, len(results))
+	for range n {
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		if cycle.Used() >= cycle.Limit() {
+			break
+		}
+		r := results[e.cursor]
+		e.mu.Lock()
+		_, issued := e.issued[r.Current]
+		e.mu.Unlock()
+		if issued {
+			e.cursor = (e.cursor + 1) % len(results)
+			continue
+		}
+		asset, ok := e.discovery.CandidateFunding(r.Current)
+		if !ok {
+			out.Deferred++
+			e.cursor = (e.cursor + 1) % len(results)
+			continue
+		}
+		opts, err := e.evidence.Sizing(ctx, r.Current, asset)
+		if err != nil {
+			out.Deferred++
+			e.cursor = (e.cursor + 1) % len(results)
+			continue
+		}
+		opts.Cycle = cycle
+		sized, err := e.discovery.SizeCandidate(ctx, r.Current.Candidate, opts)
+		e.cursor = (e.cursor + 1) % len(results)
+		if err != nil || sized.Reason != decisiontrace.AnalysisOnly || sized.Search.Best == nil {
+			out.Deferred++
+			continue
+		}
+		q, err := e.discovery.QuoteForExecution(ctx, sized, opts.Funding)
+		if err != nil {
+			out.Rejected++
+			continue
+		}
+		terms, err := e.evidence.Qualify(ctx, q, opts.Funding)
+		if err != nil {
+			out.Deferred++
+			continue
+		}
+		plan, err := e.makePlan(q, opts.Funding, terms)
+		if err != nil {
+			out.Rejected++
+			continue
+		}
+		if !e.discovery.SizingCurrent(q.ID) {
+			out.Deferred++
+			continue
+		}
+		e.mu.Lock()
+		if len(e.plans) >= e.maxPlans {
+			e.mu.Unlock()
+			out.Deferred++
+			continue
+		}
+		e.plans[plan.ID()] = q.ID
+		e.issued[q.ID] = plan.ID()
+		e.mu.Unlock()
+		out.Plans = append(out.Plans, plan)
+	}
+	out.Deferred += len(results) - n + p.Pending + p.Unresolved
+	return out, nil
+}
+func (e *Engine) makePlan(q market.ExecutionQuote, f market.SizingFunding, t Terms) (*execution.Plan, error) {
+	if t.Expires.IsZero() || !time.Now().Before(t.Expires) || t.RiskVersion != f.Policy ||
+		t.RiskVersion != q.RiskVersion || t.GasVersion != q.GasVersion ||
+		t.Deployment == (common.Hash{}) || t.GasVersion == (common.Hash{}) {
+		return nil, errors.New("unqualified execution terms")
+	}
+	bid, err := t.Ordering.Bid(q.ID.Snapshot.Chain, t.BaseFee, t.FeeCap, t.TipCap)
+	if err != nil || bid.Cmp(t.TipCap) != 0 {
+		return nil, errors.New("unqualified ordering bid")
+	}
+	expires := t.Expires
+	if f.Expires.Before(expires) {
+		expires = f.Expires
+	}
+	req := execution.Request{Asset: q.Asset, Amount: q.Amount, Deadline: big.NewInt(expires.Unix()), MinProfit: q.ContractFloor}
+	for _, h := range q.Hops {
+		a := e.adapters[h.Venue]
+		if a == (common.Address{}) {
+			return nil, errors.New("unsupported adapter")
+		}
+		step := execution.SwapStep{Adapter: a, TokenIn: h.From, TokenOut: h.To, AmountOutMinimum: h.Minimum}
+		if h.Venue == string(pools.UniswapV3) {
+			var err error
+			step.Data, err = execution.EncodeUniswapFee(h.Fee)
+			if err != nil {
+				return nil, err
+			}
+		} else if h.Venue != string(pools.CamelotV3) {
+			return nil, errors.New("unsupported venue")
+		}
+		req.Steps = append(req.Steps, step)
+	}
+	s := execution.PlanSpec{Chain: q.ID.Snapshot.Chain, Signer: t.Signer, Destination: t.Destination, Funding: q.Asset, Aave: f.Provider,
+		Candidate: q.ID.Candidate, Route: q.Route, Block: q.ID.Snapshot.Block, BlockNumber: e.state.Status().Applied.Number,
+		Generation: q.ID.Snapshot.Generation, Deployment: t.Deployment, EconomicFrame: q.FrameProof,
+		RiskVersion: t.RiskVersion, GasVersion: t.GasVersion, FundingProof: f.Provenance, QuoteProof: q.Proof,
+		Created: time.Now().UTC(), Expires: expires, Trace: q.Proof.Hex(), Request: req, Gas: t.Gas,
+		FeeCap: t.FeeCap, TipCap: t.TipCap, MaxLoss: t.MaxLoss, Expected: q.Expected, Conservative: q.Conservative, Required: q.Required}
+	return execution.NewPlan(s)
+}
+
+// Validate is required at every lifecycle transition. A plan not issued by
+// this engine, or from any superseded publication, cannot be authorized.
+func (e *Engine) Validate(ctx context.Context, s execution.PlanSpec, stage string) error {
+	p, err := execution.NewPlan(s)
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	id, ok := e.plans[p.ID()]
+	e.mu.Unlock()
+	if !ok || !e.discovery.SizingCurrent(id) {
+		return errors.New("execution plan superseded or not issued")
+	}
+	if err := e.evidence.Revalidate(ctx, s, stage); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	_, stillIssued := e.plans[p.ID()]
+	e.mu.Unlock()
+	if !stillIssued || !e.discovery.SizingCurrent(id) {
+		return errors.New("execution plan superseded during validation")
+	}
+	return nil
+}

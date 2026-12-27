@@ -125,6 +125,15 @@ func (s RPCStateSource) Pool(ctx context.Context, anchor StateAnchor, pool pools
 	return pools.ReadPinnedCore(ctx, s.Client, s.ChainID, anchor.Hash, pool, first)
 }
 
+// Ticks supplies only the verified Uniswap V3 storage interface. Algebra
+// requires its own qualified tick and fee witnesses and remains unavailable.
+func (s RPCStateSource) Ticks(ctx context.Context, anchor StateAnchor, pool pools.Pool) (*pools.TickState, error) {
+	if pool.DEX != pools.UniswapV3 {
+		return nil, nil
+	}
+	return pools.ReadPinnedV3Ticks(ctx, s.Client, s.ChainID, anchor.Hash, pool, 1, 128)
+}
+
 func normalizePoolIdentity(pool pools.Pool) (pools.Pool, error) {
 	if !common.IsHexAddress(pool.Address) || !common.IsHexAddress(pool.Token0) || !common.IsHexAddress(pool.Token1) ||
 		common.HexToAddress(pool.Address) == (common.Address{}) || common.HexToAddress(pool.Token0) == (common.Address{}) ||

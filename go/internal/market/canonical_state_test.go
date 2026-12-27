@@ -434,3 +434,30 @@ func TestP05EngineRequiresCanonicalTickCoverage(t *testing.T) {
 		t.Fatal("forced evaluation accepted incomplete ticks")
 	}
 }
+
+func TestP09GapResynchronizationIsExplicit(t *testing.T) {
+	f := newStateFixture()
+	base := f.add(1, 1, 100, 10, false)
+	// The missing ancestry cannot be reconstructed within the backfill limit.
+	head := f.add(200, 200, 199, 50, false)
+	s := openFixtureState(t, filepath.Join(t.TempDir(), "state.json"), f)
+	old := applyFixture(t, s, base)
+	if !s.Observe(head) {
+		t.Fatal("head")
+	}
+	h, err := s.Advance(context.Background(), []pools.Pool{fixturePool})
+	if err == nil || !s.Status().Quarantined {
+		t.Fatal("gap not quarantined", err)
+	}
+	if err = s.Resynchronize(context.Background(), h, []pools.Pool{fixturePool}); err != nil {
+		t.Fatal(err)
+	}
+	s.Ack(old.Dirty)
+	if st := s.Status(); !st.Verified || st.Quarantined || st.Resynchronized != 1 || st.Applied.Hash != head.Hash || st.DirtyBacklog == 0 {
+		t.Fatalf("unsafe resync %+v", st)
+	}
+	reopened := openFixtureState(t, filepath.Join(filepath.Dir(s.path), "state.json"), f)
+	if reopened.Status().Verified || reopened.Status().Applied.Hash != head.Hash {
+		t.Fatal("restart granted freshness")
+	}
+}

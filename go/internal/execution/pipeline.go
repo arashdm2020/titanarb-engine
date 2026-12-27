@@ -20,7 +20,6 @@ import (
 	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
 	"github.com/titanarb/titanarb-go/internal/safety"
 	"github.com/titanarb/titanarb-go/internal/simulation"
-	"github.com/titanarb/titanarb-go/internal/tx"
 	"github.com/titanarb/titanarb-go/internal/wallet"
 )
 
@@ -279,41 +278,9 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 	if err != nil || priorityFee == nil || priorityFee.Sign() < 0 || priorityFee.Cmp(sim.Fee.FeeCap) > 0 {
 		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.Policy), Reason: "priority fee outside validated fee cap", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 	}
-	nonce, err := p.wallet.NextNonce(ctx)
-	if err != nil {
-		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.RPCFailure), Reason: err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
-	}
-	if !p.economics.current(terms.Version) {
-		p.wallet.Release(nonce)
-		return Outcome{Decision: "reject", Code: decisiontrace.Policy, Reason: "economic policy changed", Request: req, Simulation: &sim}
-	}
-	limit := sim.Fee.GasLimit
-	if observer != nil {
-		observer("forced_trade_ready", map[string]any{"tx_hash": "", "gas_estimate": sim.GasEstimate, "gas_limit": limit})
-	}
-	hash, err := tx.Broadcast(ctx, p.chain, p.wallet, big.NewInt(p.config.ChainID), nonce, limit, sim.Fee.FeeCap, priorityFee, p.config.FlashExecutorAddress, calldata)
-	if err != nil {
-		p.wallet.Release(nonce)
-		p.record("trade_failed", opp, "", economics.ExpectedProfit, premium, err.Error())
-		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.RPCFailure), Reason: err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
-	}
-	if p.metrics != nil {
-		p.metrics.IncTransactionsBroadcast()
-	}
-	p.record("trade_sent", opp, hash, economics.ExpectedProfit, premium, "")
-	receiptResult := tx.WaitReceipt(ctx, p.chain, hash, time.Second)
-	if receiptResult.Err != nil {
-		if p.metrics != nil {
-			p.metrics.IncTransactionsFailed()
-		}
-		p.record("trade_failed", opp, hash, economics.ExpectedProfit, premium, receiptResult.Err.Error())
-		return Outcome{Decision: "sent", Code: rpc.DecisionReason(receiptResult.Err, decisiontrace.RPCFailure), Reason: receiptResult.Err.Error(), Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit, TxHash: hash, Receipt: receiptResult.Receipt}
-	}
-	if p.metrics != nil {
-		p.metrics.IncTransactionsSucceeded()
-	}
-	p.recordReceipt("trade_success", opp, hash, economics.ExpectedProfit, premium, receiptResult.Receipt, plan.rates, sim.Fee.Timestamp)
-	return Outcome{Decision: "confirmed", Code: decisiontrace.OK, Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit, TxHash: hash, Receipt: receiptResult.Receipt}
+	// Legacy opportunities have no immutable V2 admission identity or durable
+	// nonce reservation. Even a calibrated simulation cannot authorize a send.
+	return Outcome{Decision: "reject", Code: decisiontrace.Policy, Reason: "legacy execution authority disabled", Request: req, Simulation: &sim, FinalProfit: economics.ExpectedProfit}
 }
 
 func candidateIsFresh(sourceBlock, latestObservedBlock, maxStalenessBlocks uint64) bool {

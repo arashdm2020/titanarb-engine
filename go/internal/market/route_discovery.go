@@ -98,7 +98,7 @@ func (d *RouteDiscovery) Publish(ctx context.Context, s MarketSnapshot, policyVe
 		return nil, err
 	}
 	prior := d.last
-	blocked := !s.Status.ExecutableReady() || s.Status.Observed.Hash != s.Status.Applied.Hash ||
+	blocked := !s.Status.Verified || s.Status.Quarantined || s.Status.Observed.Hash != s.Status.Applied.Hash ||
 		s.Status.Observed.Number != s.Status.Applied.Number
 	if s.ChainID != d.chain || s.Deployment != d.deployment || policyVersion == (common.Hash{}) ||
 		s.Status.Applied.Hash == (common.Hash{}) || s.Generation < prior.Generation || s.ObservationRevision < prior.Observation ||
