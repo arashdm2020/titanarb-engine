@@ -298,7 +298,7 @@ func (d *IncrementalDiscovery) Publish(ctx context.Context, policy common.Hash, 
 	if err != nil {
 		return DiscoveryProgress{Obsoleted: d.abandon()}, err
 	}
-	f := &offlineFrame{view: v, sequence: d.tick, snapshot: s, economics: ownEconomics(e), pools: make(map[common.Address]int, n), local: make(map[common.Address]localDiscoveryQuoter)}
+	f := &offlineFrame{view: v, sequence: d.tick, snapshot: s, economics: ownEconomics(e), pools: make(map[common.Address]int, n), local: make(map[common.Address]localDiscoveryQuoter), localMu: &sync.Mutex{}}
 	for i, p := range s.Pools {
 		f.pools[common.HexToAddress(p.Address)] = i
 	}

@@ -18,3 +18,9 @@ A04–A05 establish the current sample ranking and first-pass admission. Sizing 
 ## Consequences
 
 Compare against bounded exhaustive references and record the coverage and proof limits of large-domain comparisons.
+
+## P08 implementation evidence
+
+The certified bound applies only to distinct fixed-fee Uniswap V3 pools with verified state. Each hop's raw output is bounded by its initial marginal price times input: movement is adverse, fees cannot increase output, and integer output rounding cannot increase it. Multiplying the positive rates gives a route bound. Applying the approved slippage factor, subtracting principal, a lower bound on premium and the fixed calibrated cost yields a rational upper bound on conservative net profit. Flooring gives an integer upper bound. An interval is discarded only if it cannot improve the feasible incumbent (including the smaller-amount tie rule), or cannot reach the profit floor. Certification requires exhausting or soundly pruning every interval. This argument does not establish a bound for repeated pools or dynamic fees.
+
+Other supported routes use bounded multiscale search and receive best-found qualification only. No global optimum is asserted for unvisited amounts. Final amounts are re-evaluated with the same exact local and P01 economics. See [P08 evidence](../v2/evidence/P08/REPORT.md). The ADR remains proposed for owner review.

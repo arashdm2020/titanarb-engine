@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/big"
 	"reflect"
+	"sync"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -61,6 +62,7 @@ type offlineFrame struct {
 	economics OfflineEconomics
 	pools     map[common.Address]int
 	local     map[common.Address]localDiscoveryQuoter
+	localMu   *sync.Mutex
 }
 
 func (f *offlineFrame) evaluationID(c routes.Candidate) RouteEvaluationID {
@@ -99,6 +101,8 @@ func ownEconomics(in OfflineEconomics) OfflineEconomics {
 }
 
 func (f *offlineFrame) quoter(edge routes.EdgeID) (localDiscoveryQuoter, error) {
+	f.localMu.Lock()
+	defer f.localMu.Unlock()
 	addr := edge.Pool.Address
 	if q := f.local[addr]; q != nil {
 		return q, nil

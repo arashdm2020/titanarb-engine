@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -96,7 +97,7 @@ func TestP073Crossover(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				f := offlineFrame{view: v, snapshot: s, economics: ownEconomics(e), pools: make(map[common.Address]int, len(s.Pools)), local: make(map[common.Address]localDiscoveryQuoter)}
+				f := offlineFrame{view: v, snapshot: s, economics: ownEconomics(e), pools: make(map[common.Address]int, len(s.Pools)), local: make(map[common.Address]localDiscoveryQuoter), localMu: new(sync.Mutex)}
 				for i, p := range s.Pools {
 					f.pools[common.HexToAddress(p.Address)] = i
 				}

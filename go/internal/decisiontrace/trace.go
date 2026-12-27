@@ -84,18 +84,43 @@ func ErrorReason(err error, fallback Reason) Reason {
 }
 
 type Entry struct {
-	ID               uint64        `json:"id"`
-	Parent           uint64        `json:"parent,omitempty"`
-	ParentTrace      string        `json:"parent_trace,omitempty"`
-	Kind             string        `json:"kind"`
-	Route            string        `json:"route,omitempty"`
-	Amount           string        `json:"amount_raw,omitempty"`
-	Steps            []string      `json:"steps,omitempty"`
-	Outcome          Outcome       `json:"outcome"`
-	Reason           Reason        `json:"reason"`
-	ProfitSlackMicro string        `json:"profit_slack_usd_micros,omitempty"`
-	StartedNS        time.Duration `json:"started_ns"`
-	ElapsedNS        time.Duration `json:"elapsed_ns"`
+	Sizing           *SizingEvidence `json:"sizing,omitempty"`
+	ID               uint64          `json:"id"`
+	Parent           uint64          `json:"parent,omitempty"`
+	ParentTrace      string          `json:"parent_trace,omitempty"`
+	Kind             string          `json:"kind"`
+	Route            string          `json:"route,omitempty"`
+	Amount           string          `json:"amount_raw,omitempty"`
+	Steps            []string        `json:"steps,omitempty"`
+	Outcome          Outcome         `json:"outcome"`
+	Reason           Reason          `json:"reason"`
+	ProfitSlackMicro string          `json:"profit_slack_usd_micros,omitempty"`
+	StartedNS        time.Duration   `json:"started_ns"`
+	ElapsedNS        time.Duration   `json:"elapsed_ns"`
+}
+
+// SizingEvidence is one bounded summary per candidate, never one per quote.
+type SizingEvidence struct {
+	Block, Policy, Funding, Minimum, Maximum                          string
+	Strategy, Qualification, Status, Selected, Expected, Conservative string
+	Generation, EconomicFrame                                         uint64
+	Evaluations                                                       int
+	CycleLimit                                                        int64
+}
+
+func (a *Attempt) Sizing(s SizingEvidence) {
+	if a == nil {
+		return
+	}
+	// All fields are fixed-width identities or integer strings from the sizing
+	// boundary. Bound arbitrary callers too.
+	for _, p := range []*string{&s.Block, &s.Policy, &s.Funding, &s.Minimum, &s.Maximum,
+		&s.Strategy, &s.Qualification, &s.Status, &s.Selected, &s.Expected, &s.Conservative} {
+		if len(*p) > 96 {
+			*p = (*p)[:96]
+		}
+	}
+	a.entry.Sizing = &s
 }
 
 type Span struct {
@@ -391,6 +416,12 @@ func (t *Trace) Snapshot(latest uint64) Snapshot {
 	s.ElapsedNS = t.offset(end)
 	s.Active = s.Total.Attempted > 0
 	s.Entries = append([]Entry(nil), s.Entries...)
+	for i := range s.Entries {
+		if s.Entries[i].Sizing != nil {
+			owned := *s.Entries[i].Sizing
+			s.Entries[i].Sizing = &owned
+		}
+	}
 	s.Spans = append([]Span(nil), s.Spans...)
 	s.Total.Outcomes, s.Total.Reasons = copyMap(s.Total.Outcomes), copyMap(s.Total.Reasons)
 	s.RPCRequests = copyMap(s.RPCRequests)
