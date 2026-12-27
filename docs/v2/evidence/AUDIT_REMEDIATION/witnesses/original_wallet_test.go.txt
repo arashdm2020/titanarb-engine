@@ -1,0 +1,5 @@
+package wallet
+import ("context"; "testing")
+type auditPending struct{}
+func (auditPending) TransactionCount(context.Context,string,string)(uint64,error){return 7,nil}
+func TestAuditAmbiguousRelease(t *testing.T){ m:=NonceManager{source:auditPending{}}; n,e:=m.Next(context.Background(),"test"); if e!=nil {t.Fatal(e)}; m.Release(n); n2,e:=m.Next(context.Background(),"test"); if e!=nil {t.Fatal(e)}; t.Logf("reserved=%d released after simulated ambiguous send; next=%d",n,n2); if n!=n2 {t.Fatal("unexpected nonce")}}

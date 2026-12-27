@@ -1,0 +1,14 @@
+package market
+import ("context"; "errors"; "path/filepath"; "testing"; "github.com/titanarb/titanarb-go/internal/pools")
+func TestAuditGapBoundary(t *testing.T) {
+ for _, gap := range []uint64{127,128,129,130} {
+  f:=newStateFixture(); base:=f.add(1,1,999,10,false); var head HeadObservation
+  for n:=uint64(2); n<=gap+1; n++ { head=f.add(n,n,n-1,10,false) }
+  s:=openFixtureState(t,filepath.Join(t.TempDir(),"state.json"),f); applyFixture(t,s,base); s.Observe(head)
+  _,err:=s.Advance(context.Background(),[]pools.Pool{fixturePool})
+  t.Logf("gap=%d error=%v verified=%t quarantined=%t",gap,err,s.Status().Verified,s.Status().Quarantined)
+  if gap<=128 && err!=nil || gap>128 && !errors.Is(err,ErrStateGap) { t.Fatal(gap,err) }
+  if gap>128 { s.Observe(head); _,err=s.Advance(context.Background(),[]pools.Pool{fixturePool}); if !errors.Is(err,ErrStateGap) {t.Fatal("unexpected recovery",err)} }
+ }
+}
+func TestAuditTickSource(t *testing.T) { var s StateSource=RPCStateSource{}; _,ok:=s.(StateTickSource); t.Logf("RPCStateSource implements StateTickSource=%t",ok); if ok {t.Fatal("unexpected tick source")}; f:=newStateFixture(); h:=f.add(1,1,999,10,false); s2:=openFixtureState(t,filepath.Join(t.TempDir(),"state.json"),f); v:=applyFixture(t,s2,h); t.Logf("verified=%t complete=%t ready=%t",v.Status.Verified,v.Status.TickStateComplete,v.Status.ExecutableReady()) }

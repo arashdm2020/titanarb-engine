@@ -225,6 +225,9 @@ func (p *Pipeline) ProcessWithObserver(ctx context.Context, opp *opportunity.Opp
 		p.record("trade_failed", opp, "", nil, nil, err.Error())
 		return Outcome{Decision: "reject", Code: rpc.DecisionReason(err, decisiontrace.SimulationFailure), Reason: err.Error(), Request: req}
 	}
+	if p.latestObservedBlock != nil && !candidateIsFresh(opp.SourceBlock, p.latestObservedBlock(), p.maxCandidateStalenessBlocks) {
+		return Outcome{Decision: "reject", Code: decisiontrace.Stale, Reason: "candidate became stale during simulation", Request: req}
+	}
 	decisiontrace.Current(ctx).Mark("simulated")
 	premium, err := p.aavePremium(ctx, req.Amount)
 	if err != nil {

@@ -69,9 +69,6 @@ func (m *NonceManager) Next(ctx context.Context, address string) (uint64, error)
 	return n, nil
 }
 func (m *NonceManager) Release(nonce uint64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.next != nil && *m.next == nonce+1 {
-		m.next = &nonce
-	}
+	// Legacy callers cannot establish whether a signed transaction was sent.
+	// Never recycle a reservation on an ambiguous outcome.
 }

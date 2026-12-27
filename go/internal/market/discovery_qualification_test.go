@@ -66,7 +66,13 @@ func TestP073SeededFullIncrementalParity(t *testing.T) {
 					}
 				}
 				r, err := d.Results()
-				if err != nil {
+				unresolved := 0
+				for _, result := range r {
+					if result.Sample.Expected == "" {
+						unresolved++
+					}
+				}
+				if err != nil && !(errors.Is(err, ErrDiscoveryIncomplete) && unresolved > 0) || err == nil && unresolved > 0 {
 					t.Fatal(err)
 				}
 				n := len(terminal)

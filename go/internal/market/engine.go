@@ -1099,7 +1099,10 @@ func (e *Engine) CycleAtWithSearchOptions(ctx context.Context, stateBlock uint64
 		if !now.ExecutableReady() || now.Applied != canonicalView.Status.Applied {
 			return report, decisiontrace.WithReason(decisiontrace.Superseded, context.Canceled)
 		}
-		e.canonical.Ack(canonicalView.Dirty)
+		// A budget-limited legacy cycle cannot acknowledge unexamined routes.
+		if evaluation.RoutesEvaluated == uint64(len(affected)) && evaluation.RoutesSkippedByPreQuote == 0 {
+			e.canonical.Ack(canonicalView.Dirty)
+		}
 	}
 	rpcAfterEvaluation := e.rpcCalls()
 	report.QuoteDuration = time.Since(quoteStarted)

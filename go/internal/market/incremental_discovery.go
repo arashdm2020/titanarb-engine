@@ -496,7 +496,7 @@ func (d *IncrementalDiscovery) run(ctx context.Context, evaluate func(*offlineFr
 		// Acknowledge only after the entire indexed generation has been
 		// evaluated. Ack itself compares generations, so a newer mutation
 		// arriving during this batch remains dirty.
-		if err == nil && d.indexDone && d.pending == 0 && d.current(f.view, nil) {
+		if err == nil && d.indexDone && d.pending == 0 && len(d.unknown) == 0 && d.current(f.view, nil) {
 			d.state.Ack(f.snapshot.Dirty)
 		}
 		d.last.LocalRPC = 0
@@ -614,7 +614,7 @@ func (d *IncrementalDiscovery) Results() ([]DiscoveryResult, error) {
 	if !d.current(f.view, nil) {
 		return nil, errOfflineSuperseded
 	}
-	if !d.indexDone || d.pending != 0 {
+	if !d.indexDone || d.pending != 0 || len(d.unknown) != 0 {
 		return out, ErrDiscoveryIncomplete
 	}
 	return out, nil

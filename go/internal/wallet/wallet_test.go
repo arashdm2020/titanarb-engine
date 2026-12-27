@@ -22,7 +22,7 @@ func TestPendingNonceReservationsAreSequential(t *testing.T) {
 	}
 	w.Release(8)
 	c, _ := w.NextNonce(context.Background())
-	if c != 8 {
-		t.Fatalf("released nonce %d", c)
+	if c != 9 {
+		t.Fatalf("unsafe nonce reuse %d", c)
 	}
 }

@@ -34,3 +34,26 @@ func TestGateRejectsDownSequencer(t *testing.T) {
 		t.Fatal("expected sequencer rejection")
 	}
 }
+
+func TestAuditFutureAndBoundaryTimestamps(t *testing.T) {
+	now := time.Unix(1800000000, 0)
+	for _, tc := range []struct {
+		name             string
+		started, updated int64
+		valid            bool
+	}{
+		{"future", now.Unix(), now.Unix() + 1, false},
+		{"exact", now.Unix() - 60, now.Unix(), true},
+		{"stale", now.Unix() - 301, now.Unix() - 301, false},
+		{"zero", 0, 0, false},
+		{"inconsistent", now.Unix(), now.Unix() - 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fake{responses: []string{response(100, tc.started, tc.updated), response(0, now.Add(-time.Hour).Unix(), now.Unix())}}
+			err := New(f, "0x1", "0x2", 5*time.Minute, time.Minute).Check(context.Background(), now)
+			if (err == nil) != tc.valid {
+				t.Fatal(err)
+			}
+		})
+	}
+}

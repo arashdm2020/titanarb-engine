@@ -461,3 +461,36 @@ func TestP09GapResynchronizationIsExplicit(t *testing.T) {
 		t.Fatal("restart granted freshness")
 	}
 }
+
+func TestAuditWitnessContinuityAndGapBoundaries(t *testing.T) {
+	for _, gap := range []uint64{127, 128, 129, 130} {
+		t.Run(fmt.Sprint(gap), func(t *testing.T) {
+			f := newStateFixture()
+			f.ticks = 36
+			first := f.add(1, 1, 999, 10, false)
+			var head HeadObservation
+			for n := uint64(2); n <= gap+1; n++ {
+				head = f.add(n, n, n-1, 10, false)
+			}
+			s := openFixtureState(t, filepath.Join(t.TempDir(), "state.json"), f)
+			applyFixture(t, s, first)
+			s.Observe(head)
+			h, err := s.Advance(context.Background(), []pools.Pool{fixturePool})
+			if gap <= 128 && err != nil {
+				t.Fatal(err)
+			}
+			if gap > 128 {
+				if !errors.Is(err, ErrStateGap) || !s.Status().Quarantined {
+					t.Fatal("gap not quarantined", err)
+				}
+				if err = s.Resynchronize(context.Background(), h, []pools.Pool{fixturePool}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			v := s.Snapshot()
+			if v.Pools[0].TickState == nil || v.Pools[0].TickState.Hash != v.Status.Applied.Hash {
+				t.Fatal("stale tick witness")
+			}
+		})
+	}
+}

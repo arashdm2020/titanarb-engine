@@ -5,6 +5,8 @@
 
 ## Resume here
 
+**Audit witness remediation:** A–L offline findings 10 CLOSED and 2 FIXED_UNVERIFIED (I, K). Contract qualification remains FIXED_UNVERIFIED and daemon integration BLOCKED. AC09 remains BLOCKED; do not start P10 or enable execution. [Closure ledger](docs/v2/evidence/AUDIT_REMEDIATION/LEDGER.md) · [Validation](docs/v2/evidence/AUDIT_REMEDIATION/VALIDATION.md)
+
 **P09 offline execution checkpoint implemented; AC09 BLOCKED.** The offline runtime and durable lifecycle are exercised with test-only authorities. Production daemon wiring, independent qualification, deployed identity, calibration and operational recovery remain open. Preserve AC00–AC08 blocked gates. Resume P09 integration and qualification only on an assigned work order. Do not start P10 or enable execution. [P09 evidence](docs/v2/evidence/P09/REPORT.md)
 
 **P08 offline implementation and bounded qualification complete.** AC08 remains BLOCKED pending representative qualified workload and deployment evidence. P09 requires an assigned work order and its specific prerequisites. No execution authority is granted. [P08 evidence](docs/v2/evidence/P08/REPORT.md)

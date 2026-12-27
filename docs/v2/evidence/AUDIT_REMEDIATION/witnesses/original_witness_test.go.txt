@@ -1,0 +1,3 @@
+package market
+import("path/filepath";"testing";"github.com/titanarb/titanarb-go/internal/quotes")
+func TestAuditUnchangedWitness(t *testing.T){ f:=newStateFixture();f.ticks=36; a:=f.add(1,1,999,10,false); b:=f.add(2,2,1,10,false);s:=openFixtureState(t,filepath.Join(t.TempDir(),"state.json"),f);applyFixture(t,s,a);v:=applyFixture(t,s,b); _,err:=v.OfflineV3Quote(fixturePool.Address,quotes.UniswapV3CoreV100,quotes.UniswapV3ReferenceHash());t.Logf("ready=%t applied=%s tick_hash=%s quote_error=%v",v.Status.ExecutableReady(),v.Status.Applied.Hash,v.Pools[0].TickState.Hash,err);if !v.Status.ExecutableReady()||v.Pools[0].TickState.Hash==v.Status.Applied.Hash||err==nil{t.Fatal(v.Status,err)} }

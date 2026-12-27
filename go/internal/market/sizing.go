@@ -119,6 +119,12 @@ func (s *sizeFrame) EvaluateSize(ctx context.Context, amount *big.Int) (optimize
 		if result.InputConsumed.Cmp(out) != 0 || result.AmountOut.Sign() <= 0 {
 			return zero, &optimizer.AmountFailure{Reason: "partial_or_zero_output"}
 		}
+		// The execution calldata floors each hop independently. An amount
+		// whose rounded minimum is zero cannot be executed.
+		minimum := new(big.Int).Mul(result.AmountOut, big.NewInt(int64(10000-s.slip)))
+		if minimum.Quo(minimum, big.NewInt(10000)).Sign() <= 0 {
+			return zero, &optimizer.AmountFailure{Reason: "zero_hop_minimum"}
+		}
 		out = result.AmountOut
 	}
 	premium, err := pricing.FundingPremium(amount, big.NewInt(int64(s.premium)))

@@ -1,0 +1,10 @@
+package market
+import("context";"path/filepath";"testing";"math/big";"github.com/titanarb/titanarb-go/internal/cache";"github.com/titanarb/titanarb-go/internal/pools";"github.com/titanarb/titanarb-go/internal/routes")
+func TestAuditBudgetAck(t *testing.T){
+ f:=newStateFixture(); f.ticks=36; h:=f.add(1,1,999,10,false); s:=openFixtureState(t,filepath.Join(t.TempDir(),"state.json"),f); v:=applyFixture(t,s,h); if !v.Status.ExecutableReady() || len(v.Dirty)==0 {t.Fatal(v.Status,v.Dirty)}
+ c:=cache.NewPoolCache(); c.Put(fixturePool); route:=routes.Route{Symbols:[]string{"A","B","A"},Hops:[]pools.Pool{fixturePool,fixturePool}}
+ e:=&Engine{cache:c,routeCache:[]routes.Route{route},lastMaxHops:2,lastMaxRoutes:1,amounts:map[string]*big.Int{"A":big.NewInt(10)},discoveryWorkers:1};e.SetCanonicalState(s); o:=DefaultSearchOptions();o.MaxQuotesPerCycle=1
+ r,err:=e.CycleAtWithSearchOptions(WithStateAnchor(context.Background(),h.Hash),h.Number,2,1,0,o)
+ t.Logf("err=%v selected=%d evaluated=%d skipped=%d dirty_after=%d reason=%s",err,r.RoutesSelected,r.RoutesEvaluated,r.RoutesSkippedByPreQuote,s.Status().DirtyBacklog,r.NoQuoteReason)
+ if err!=nil || r.RoutesEvaluated!=0 || s.Status().DirtyBacklog!=0 {t.Fatal("unexpected result",err,r.RoutesEvaluated,s.Status())}
+}

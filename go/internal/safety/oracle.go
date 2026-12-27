@@ -37,12 +37,18 @@ func (g *Gate) Check(ctx context.Context, now time.Time) error {
 	if feed.answer.Sign() <= 0 {
 		return fmt.Errorf("ETH/USD answer is non-positive")
 	}
+	if feed.updatedAt > now.Unix() || feed.startedAt > now.Unix() {
+		return fmt.Errorf("ETH/USD observation is in the future")
+	}
 	if g.maxStaleness > 0 && now.Sub(time.Unix(feed.updatedAt, 0)) > g.maxStaleness {
 		return fmt.Errorf("ETH/USD price is stale")
 	}
 	seq, err := g.latest(ctx, g.sequencer)
 	if err != nil {
 		return fmt.Errorf("sequencer: %w", err)
+	}
+	if seq.updatedAt > now.Unix() || seq.startedAt > now.Unix() {
+		return fmt.Errorf("sequencer observation is in the future")
 	}
 	if seq.answer.Sign() != 0 {
 		return fmt.Errorf("sequencer is down")
@@ -73,7 +79,7 @@ func (g *Gate) latest(ctx context.Context, to string) (round, error) {
 	answer := dex.WordInt(w[1])
 	started := dex.WordUint(w[2])
 	updated := dex.WordUint(w[3])
-	if updated.Sign() <= 0 {
+	if updated.Sign() <= 0 || !updated.IsInt64() || !started.IsInt64() || started.Sign() <= 0 || started.Cmp(updated) > 0 {
 		return round{}, fmt.Errorf("updatedAt missing")
 	}
 	return round{answer: answer, startedAt: started.Int64(), updatedAt: updated.Int64()}, nil

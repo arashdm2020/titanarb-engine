@@ -5,7 +5,9 @@ import (
 	"crypto/ecdsa"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -339,5 +341,77 @@ func TestAuditGZeroHopMinimumRejected(t *testing.T) {
 		if _, err := NewPlan(s); err == nil {
 			t.Fatal("invalid hop minimum accepted", n)
 		}
+	}
+}
+
+type failedReceipt struct{}
+
+func (failedReceipt) VerifyReceipt(context.Context, Intent) (Settlement, error) {
+	return Settlement{}, context.DeadlineExceeded
+}
+func TestAuditReceiptFailureRetainsReservation(t *testing.T) {
+	l, f, makePlan, _, _ := fixtureLifecycle(t)
+	defer l.Close()
+	p := makePlan(1)
+	i, err := l.Execute(context.Background(), p, f, f, f, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = l.Reconcile(context.Background(), p, failedReceipt{}); err == nil {
+		t.Fatal("expected transient failure")
+	}
+	got, _ := l.Intent(i.ID)
+	if got.State != Submitted || got.Reserved != i.Reserved {
+		t.Fatal("premature settlement")
+	}
+}
+func TestAuditJournalCorruptionRejected(t *testing.T) {
+	l, f, makePlan, path, limits := fixtureLifecycle(t)
+	p := makePlan(1)
+	f.failSend = true
+	if _, err := l.Execute(context.Background(), p, f, f, f, f); err == nil {
+		t.Fatal("expected unknown")
+	}
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{truncated"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if reopened, err := OpenLifecycle(path, 998, p.Spec().Signer, limits); err == nil {
+		reopened.Close()
+		t.Fatal("corrupt journal accepted")
+	}
+}
+
+type ambiguousSubmitter struct {
+	*lifecycleFixture
+	mode string
+}
+
+func (a ambiguousSubmitter) Submit(ctx context.Context, raw []byte) (common.Hash, error) {
+	switch a.mode {
+	case "timeout":
+		return common.Hash{}, context.DeadlineExceeded
+	case "disconnect":
+		return common.Hash{}, io.ErrUnexpectedEOF
+	default:
+		return common.Hash{99}, nil
+	}
+}
+func TestAuditAmbiguousOutcomesNeverRecycle(t *testing.T) {
+	for _, mode := range []string{"timeout", "disconnect", "hash_mismatch"} {
+		t.Run(mode, func(t *testing.T) {
+			l, f, makePlan, _, _ := fixtureLifecycle(t)
+			defer l.Close()
+			first, err := l.Execute(context.Background(), makePlan(1), f, f, f, ambiguousSubmitter{f, mode})
+			if err == nil || first.State != SubmissionUnknown {
+				t.Fatal(first.State, err)
+			}
+			second, err := l.Execute(context.Background(), makePlan(2), f, f, f, f)
+			if err != nil || second.Nonce <= first.Nonce {
+				t.Fatal("nonce reused", err)
+			}
+		})
 	}
 }

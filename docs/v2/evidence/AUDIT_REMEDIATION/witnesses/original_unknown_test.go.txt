@@ -1,0 +1,7 @@
+package market
+import("context";"testing";"github.com/ethereum/go-ethereum/common";"github.com/titanarb/titanarb-go/internal/decisiontrace";"github.com/titanarb/titanarb-go/internal/routes")
+func TestAuditUnknownResults(t *testing.T){
+ ps:=discoveryPools()[:2]; d,src:=discoverySetup(t,ps,discoveryPolicy(),discoveryLimits()); advanceDiscovery(t,d,src,ps,10,10,9,nil,true); e,_:=fixtureEconomics(t,d,80); if _,err:=d.Publish(context.Background(),common.Hash{1},e);err!=nil{t.Fatal(err)}
+ var p DiscoveryProgress; for i:=0;i<1000;i++ { var err error; p,err=d.run(context.Background(),func(_ *offlineFrame,_ context.Context,_ routes.Candidate) DiscoverySample{return DiscoverySample{Reason:decisiontrace.Incomplete}});if err!=nil{t.Fatal(err)};if p.Pending==0 && p.EnumerationComplete{break} }
+ r,err:=d.Results(); t.Logf("pending=%d unresolved=%d results=%d err=%v",p.Pending,p.Unresolved,len(r),err);if p.Unresolved==0 || err!=nil || len(r)==0{t.Fatal(p,err)}
+}

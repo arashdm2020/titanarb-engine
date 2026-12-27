@@ -1,0 +1,8 @@
+package market
+import("context";"math/big";"testing";"time";"github.com/ethereum/go-ethereum/common";"github.com/titanarb/titanarb-go/internal/quotes";"github.com/titanarb/titanarb-go/internal/pricing")
+type auditQuote int64
+func (q auditQuote) QuoteExactInput(_ context.Context,r quotes.LocalRequest)(quotes.LocalResult,error){return quotes.LocalResult{InputConsumed:new(big.Int).Set(r.AmountIn),AmountOut:big.NewInt(int64(q))},nil}
+func TestAuditHopMin(t *testing.T){
+ now:=time.Unix(1800000000,0); asset:=pricing.Asset{ChainID:1,Address:common.Address{1},Decimals:0}; floor,_:=pricing.NewRawAmount(asset,big.NewInt(1)); cost,_:=pricing.NewRawAmount(asset,big.NewInt(1)); terms,err:=pricing.NewTerms(floor,cost,now);if err!=nil{t.Fatal(err)}
+ f:=sizeFrame{terms:terms,premium:0,slip:50,hops:[]sizingHop{{q:auditQuote(1)},{q:auditQuote(100)}}}; v,err:=f.EvaluateSize(context.Background(),big.NewInt(1)); t.Logf("first quote=1, first minOut=floor(1*9950/10000)=0; final quote=100 feasible=%t net=%v err=%v",v.Feasible,v.Conservative,err);if err!=nil || !v.Feasible{t.Fatal(v,err)}
+}

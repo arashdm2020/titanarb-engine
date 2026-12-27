@@ -182,7 +182,7 @@ func drainDiscovery(t testing.TB, d *IncrementalDiscovery) ([]DiscoveryResult, i
 		}
 		if p.Pending == 0 && p.EnumerationComplete {
 			r, err := d.Results()
-			if err != nil {
+			if err != nil && !(errors.Is(err, ErrDiscoveryIncomplete) && p.Unresolved > 0) {
 				t.Fatal(err)
 			}
 			return r, evaluated

@@ -201,6 +201,11 @@ func (e *Engine) PlanCycle(ctx context.Context, maxCandidates int, cycle *optimi
 			break
 		}
 		r := results[e.cursor]
+		if r.Sample.Expected == "" {
+			out.Deferred++
+			e.cursor = (e.cursor + 1) % len(results)
+			continue
+		}
 		e.mu.Lock()
 		_, issued := e.issued[r.Current]
 		e.mu.Unlock()
