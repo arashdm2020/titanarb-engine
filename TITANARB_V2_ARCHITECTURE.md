@@ -3,6 +3,8 @@
 **Version:** 1.0.0 · **Date:** 2026-12-20 · **Status:** proposed normative baseline for owner review; implementation and live authorization pending.
 **Repository:** https://github.com/arashdm2020/titanarb-engine · **Audited source:** `eb5b64b139fe84cbb8a1cbdfbbf426cf5e10a478` (master, 2026-09-06).
 
+> **2026-12-27 — MIAP-01:** [MIAP-01 — Market Independence & Architectural Portability Specification](TITANARB_V2_MARKET_INDEPENDENCE_SPEC.md) adds versioned registries, isolated chain runtimes, protocol/funding capability boundaries, bounded dynamic route policy and economic orchestration. The topology below is retained as the reference implementation within each runtime; fixed 2–4-hop and lender-specific identity descriptions are reference-profile constraints to be generalized under M03, within verified execution capabilities. Preserve the modular Go monolith, deterministic math, bounded resources and all safety invariants. This amendment is not permission to activate another production chain.
+
 ## 1. Target topology
 ```mermaid
 flowchart TD
