@@ -1,4 +1,4 @@
-// Package routes performs bounded 2--4-hop cycle enumeration, not graph search.
+// Package routes provides bounded 2–4-hop route generation.
 package routes
 
 import (
