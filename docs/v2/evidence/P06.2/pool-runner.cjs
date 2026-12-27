@@ -47,7 +47,13 @@ async function main() {
   await call(operator,change,[0,...otz]);
   const q96 = (1n << 96n);
   // Give the next observation nonzero swap volume at a different current tick.
-  await call(fixture,'quote(bool,int256,uint160)',[1,3500,q96 - (q96 >> 8n)]);
+  const warm = await call(fixture,'quote(bool,int256,uint160)',[1,3500,q96 - (q96 >> 8n)]);
+  const activeLiquidity = await call(pool,'liquidity()');
+  // The pool starts with zero in-block volume and the warm swap is its only
+  // swap so far. Reconstruct the private accumulator from its actual amounts.
+  const inBlockVolume = (await call(operator,'calculateVolumePerLiquidity(uint128,int256,int256)',[
+    BigInt('0x'+activeLiquidity[0]), BigInt('0x'+warm[0]), -BigInt('0x'+warm[1])
+  ]))[0];
   const pre = await call(pool,'globalState()');
   const tickIndexes = [-300,-240,-180,-120,-60,60,120,180,240,300];
   const words = [];
@@ -56,7 +62,7 @@ async function main() {
   for (const index of tickIndexes) ticks.push((await call(pool,'ticks(int24)',[index])).slice(0,2));
   const old = await call(operator,'timepoints(uint256)',[0]);
   console.log(JSON.stringify({pool:pool.toString(), operator:operator.toString(), pre, words, ticks, tickIndexes, old,
-    liquidity:(await call(pool,'liquidity()'))[0],zto,otz}));
+    liquidity:activeLiquidity[0],inBlockVolume,zto,otz}));
   for (const [left, amount, limit, seconds] of scenarios) {
     await evm.stateManager.checkpoint();
     const time = timestamp + BigInt(seconds);

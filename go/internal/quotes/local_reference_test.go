@@ -48,7 +48,7 @@ func TestLocalV3PoolReference(t *testing.T) {
 		}
 	}
 	random := rand.New(rand.NewSource(60602))
-	for i := 0; i < 2048; i++ {
+	for i := 0; i < 8192; i++ {
 		left := random.Intn(2) == 0
 		tick := 1 + random.Intn(1800)
 		in, out := state.Pool.Token1, state.Pool.Token0
@@ -150,7 +150,7 @@ func TestBoundedV3PoolReferences(t *testing.T) {
 				}
 			}
 			random := rand.New(rand.NewSource(int64(60611 + s)))
-			for i := 0; i < 64; i++ {
+			for i := 0; i < 256; i++ {
 				add(random.Intn(2) == 0, 1+random.Intn(300*s), 1+random.Int63n(10000))
 			}
 			raw, err := json.Marshal(map[string]any{"fee": tier.fee, "spacing": s, "firstWord": -2, "words": 4, "ticks": ticks, "swaps": swaps})

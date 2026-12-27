@@ -63,13 +63,17 @@ func TestAlgebraV19PoolReference(t *testing.T) {
 		}
 	}
 	random := rand.New(rand.NewSource(60622))
-	for i := 0; i < 256; i++ {
+	for i := 0; i < 4096; i++ {
 		left := random.Intn(2) == 0
 		tick := 60 + random.Intn(300)
 		if left {
 			tick = -tick
 		}
-		add(left, tick, big.NewInt(1+random.Int63n(600_000)), random.Intn(4000))
+		seconds := random.Intn(4000)
+		if i%4 == 0 {
+			seconds = []int{86399, 86400, 86401, 172800}[(i/4)%4]
+		}
+		add(left, tick, big.NewInt(1+random.Int63n(600_000)), seconds)
 	}
 	raw, err := json.Marshal(inputs)
 	if err != nil {
@@ -89,11 +93,11 @@ func TestAlgebraV19PoolReference(t *testing.T) {
 		t.Fatalf("unexpected pool response count %d", len(lines))
 	}
 	var snap struct {
-		Pool, Operator, Liquidity string
-		Pre, Words, Old           []string
-		Ticks                     [][]string
-		TickIndexes               []int
-		Zto, Otz                  []uint64
+		Pool, Operator, Liquidity, InBlockVolume string
+		Pre, Words, Old                          []string
+		Ticks                                    [][]string
+		TickIndexes                              []int
+		Zto, Otz                                 []uint64
 	}
 	if err := json.Unmarshal([]byte(lines[0]), &snap); err != nil {
 		t.Fatal(err)
@@ -165,12 +169,18 @@ func TestAlgebraV19PoolReference(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.Timestamp = w.LastTimestamp + uint32(item.seconds)
+		w.History = &AlgebraObservationHistory{
+			ChainID: w.ChainID, Deployment: w.Deployment, Block: w.Block, Generation: w.Generation,
+			Pool: w.Pool, Operator: w.Operator, Verified: true,
+			Ring: dex.AlgebraRing{Index: w.TimepointIndex, Points: []dex.AlgebraTimepoint{{
+				Initialized: true, Timestamp: w.LastTimestamp, TickCumulative: signed(snap.Old[2]).Int64(),
+				SecondsPerLiquidity: u(snap.Old[3]), Volatility: u(snap.Old[4]),
+				AverageTick: int32(signed(snap.Old[5]).Int64()), Volume: u(snap.Old[6]),
+			}}},
+			VolumeInBlock: u(snap.InBlockVolume), ConfigZto: config(snap.Zto), ConfigOtz: config(snap.Otz),
+		}
 		if item.seconds != 0 {
 			updates++
-			w.Update = &AlgebraFeeUpdate{Block: w.Block, Pool: w.Pool, Operator: w.Operator, Verified: true,
-				Index: uint16(u(ref.State[4]).Uint64()), StartTimestamp: uint32(u(snap.Old[1]).Uint64()), EndTimestamp: uint32(u(ref.End[1]).Uint64()),
-				StartIsOldest: item.seconds < 86400, StartVolatility: u(snap.Old[4]), EndVolatility: u(ref.End[4]),
-				StartVolume: u(snap.Old[6]), EndVolume: u(ref.End[6]), ConfigZto: config(snap.Zto), ConfigOtz: config(snap.Otz)}
 		}
 		q, err := NewBoundedOfflineAlgebra(state, w)
 		if err != nil {
@@ -179,6 +189,23 @@ func TestAlgebraV19PoolReference(t *testing.T) {
 		got, err := q.QuoteDetailed(context.Background(), req)
 		if err != nil {
 			t.Fatalf("case %d quote: %v", i, err)
+		}
+		obs, err := dex.AlgebraReplayObservation(w.History.Ring, w.Timestamp, *state.Pool.CurrentTick,
+			state.Pool.Liquidity, w.History.VolumeInBlock)
+		if err != nil || len(ref.End) != 7 {
+			t.Fatalf("case %d observation: %v", i, err)
+		}
+		end := obs.End
+		endValues := []*big.Int{new(big.Int).SetUint64(uint64(end.Timestamp)), big.NewInt(end.TickCumulative),
+			end.SecondsPerLiquidity, end.Volatility, big.NewInt(int64(end.AverageTick)), end.Volume}
+		for j, value := range endValues {
+			want := u(ref.End[j+1])
+			if j == 1 || j == 4 {
+				want = signed(ref.End[j+1])
+			}
+			if value.Cmp(want) != 0 {
+				t.Fatalf("case %d observation field %d: Go=%v EVM=%v", i, j, value, want)
+			}
 		}
 		actual := []*big.Int{got.InputConsumed, got.AmountOut, got.FinalPrice, big.NewInt(int64(got.FinalTick)), got.FinalLiquidity,
 			big.NewInt(int64(got.FeeZto)), big.NewInt(int64(got.FeeOtz)), big.NewInt(int64(got.TimepointIndex))}

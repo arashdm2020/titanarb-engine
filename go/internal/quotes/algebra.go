@@ -33,6 +33,21 @@ type AlgebraFeeWitness struct {
 	TickSpacing                         int
 	FeeZto, FeeOtz                      uint16
 	Update                              *AlgebraFeeUpdate
+	// History contains pre-write slots and pool volume at Block, never
+	// post-write endpoints. Verified on the enclosing witness binds its scope.
+	History *AlgebraObservationHistory
+}
+
+type AlgebraObservationHistory struct {
+	ChainID              int64
+	Deployment           string
+	Block                common.Hash
+	Generation           uint64
+	Pool, Operator       common.Address
+	Verified             bool
+	Ring                 dex.AlgebraRing
+	VolumeInBlock        *big.Int
+	ConfigZto, ConfigOtz dex.AlgebraV19FeeConfig
 }
 
 // AlgebraFeeUpdate is independent evidence of the exact post-write window
@@ -74,7 +89,40 @@ func NewBoundedOfflineAlgebra(state LocalState, w AlgebraFeeWitness) (*LocalAlge
 		w.TickSpacing <= 0 || w.TickSpacing > 500 || p.TickState == nil || p.TickState.Spacing != 1 {
 		return nil, ErrAlgebraFeeState
 	}
-	zto, otz, index, err := algebraFees(w)
+	var zto, otz, index uint16
+	var err error
+	if w.History != nil {
+		h := w.History
+		if !h.Verified || h.ChainID != w.ChainID || h.Deployment != w.Deployment ||
+			h.Block != w.Block || h.Generation != w.Generation || h.Pool != w.Pool || h.Operator != w.Operator ||
+			w.Update != nil || len(w.History.Ring.Points) == 0 ||
+			w.History.Ring.Index != w.TimepointIndex || p.CurrentTick == nil || p.Liquidity == nil {
+			return nil, ErrAlgebraFeeState
+		}
+		last := w.History.Ring.Points[len(w.History.Ring.Points)-1]
+		if last.Timestamp != w.LastTimestamp {
+			return nil, ErrAlgebraFeeState
+		}
+		result, replayErr := dex.AlgebraReplayObservation(w.History.Ring, w.Timestamp,
+			*p.CurrentTick, p.Liquidity, w.History.VolumeInBlock)
+		if replayErr != nil {
+			return nil, ErrAlgebraFeeState
+		}
+		index, zto, otz = result.Ring.Index, w.FeeZto, w.FeeOtz
+		if result.Written {
+			for _, c := range []dex.AlgebraV19FeeConfig{w.History.ConfigZto, w.History.ConfigOtz} {
+				if c.Gamma1 == 0 || c.Gamma2 == 0 || c.VolumeGamma == 0 {
+					return nil, ErrAlgebraFeeState
+				}
+			}
+			zto, err = dex.AlgebraV19Fee(result.VolatilityAverage, result.VolumeAverage, w.History.ConfigZto)
+			if err == nil {
+				otz, err = dex.AlgebraV19Fee(result.VolatilityAverage, result.VolumeAverage, w.History.ConfigOtz)
+			}
+		}
+	} else {
+		zto, otz, index, err = algebraFees(w)
+	}
 	if err != nil {
 		return nil, err
 	}

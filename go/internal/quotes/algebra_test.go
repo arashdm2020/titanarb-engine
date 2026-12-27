@@ -82,6 +82,38 @@ func TestAlgebraObservationWrapAndDirection(t *testing.T) {
 	}
 }
 
+func TestAlgebraReplayHistoryFeedsQuote(t *testing.T) {
+	s, w := algebraFixture()
+	w.Timestamp++
+	w.History = &AlgebraObservationHistory{
+		ChainID: w.ChainID, Deployment: w.Deployment, Block: w.Block, Generation: w.Generation,
+		Pool: w.Pool, Operator: w.Operator, Verified: true,
+		Ring: dex.AlgebraRing{Points: []dex.AlgebraTimepoint{{Initialized: true, Timestamp: w.LastTimestamp,
+			SecondsPerLiquidity: new(big.Int), Volatility: new(big.Int), Volume: new(big.Int)}}},
+		VolumeInBlock: big.NewInt(9),
+		ConfigZto:     dex.AlgebraV19FeeConfig{BaseFee: 120, Gamma1: 1, Gamma2: 1, VolumeGamma: 1},
+		ConfigOtz:     dex.AlgebraV19FeeConfig{BaseFee: 810, Gamma1: 1, Gamma2: 1, VolumeGamma: 1},
+	}
+	q, err := NewBoundedOfflineAlgebra(s, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, left := range []bool{false, true} {
+		in, out, want := s.Pool.Token1, s.Pool.Token0, uint16(810)
+		if left {
+			in, out, want = out, in, 120
+		}
+		got, err := q.QuoteDetailed(context.Background(), LocalRequest{TokenIn: in, TokenOut: out, AmountIn: big.NewInt(300)})
+		if err != nil || got.AppliedFee != want || got.TimepointIndex != 1 {
+			t.Fatalf("quote %v %v", got, err)
+		}
+	}
+	w.History.VolumeInBlock = nil
+	if _, err := NewBoundedOfflineAlgebra(s, w); !errors.Is(err, ErrAlgebraFeeState) {
+		t.Fatal("missing volume", err)
+	}
+}
+
 func BenchmarkAlgebraV19Local(b *testing.B) {
 	for _, workload := range []string{"uncached", "cache_hit", "concurrent_hit", "observation_fee"} {
 		b.Run(workload, func(b *testing.B) {
