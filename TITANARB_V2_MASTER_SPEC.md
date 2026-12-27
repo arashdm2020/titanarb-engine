@@ -3,6 +3,8 @@
 **Version:** 1.1.0 · **Date:** 2026-12-21 · **Status:** Revised development plan. Live authorization pending.
 **Repository:** https://github.com/arashdm2020/titanarb-engine · **Audited source:** `eb5b64b139fe84cbb8a1cbdfbbf426cf5e10a478` (master, 2026-09-06).
 
+> **Dated architecture amendment — 2026-12-27:** [MIAP-01 — Market Independence & Architectural Portability Specification](TITANARB_V2_MARKET_INDEPENDENCE_SPEC.md) changes the market-portability scope after P09. Its §1.1 explicitly amends the single-active-network, initial market/funding/venue/route scope and execution sequence in this specification; those descriptions below remain the historical reference profile, not new core restrictions. Concurrent isolated *observation* is required; no new live execution, bridges, cross-chain atomicity or inventory transfer is authorized. MI-01–MI-15 supplement R-01–R-14. Preserve all unamended security, accounting and promotion requirements. See Roadmap Resume here for M01–M04; do not begin P10 before the existing prerequisites and amendment gates are satisfied.
+
 ## 1. Purpose and authority
 Build a deterministic atomic arbitrage engine with Arbitrum One as the reference network. Prioritize reliable discovery, accurate and timely decisions, prevention of incorrect candidate elimination, lower end-to-end decision latency, efficient simulation and execution, controlled financial and operational risk, efficient RPC use and portability across supported EVM networks. The engine must explain misses, estimate executable net PnL and reconcile outcomes. Zero trades can be correct. Forced trades, manufactured metrics and unsupported profit guarantees are prohibited.
 
