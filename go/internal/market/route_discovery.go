@@ -211,6 +211,10 @@ func (d *RouteDiscovery) IsCurrent(v *DiscoveryView) bool {
 func (s *CanonicalState) RouteDiscoveryCurrent(v *DiscoveryView) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.routeDiscoveryCurrentLocked(v)
+}
+
+func (s *CanonicalState) routeDiscoveryCurrentLocked(v *DiscoveryView) bool {
 	return v != nil && v.ref.Chain == s.chainID && v.ref.Deployment == s.deployment &&
 		v.ref.Generation == s.generation && v.ref.Observation == s.observation &&
 		v.ref.Block == s.status.Applied.Hash && v.observed == s.status.Observed.Hash &&

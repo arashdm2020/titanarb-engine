@@ -255,14 +255,28 @@ type Scan struct {
 	Funding common.Address
 	Prefix  [4]uint32
 	Depth   int
+	Next    *RouteCursor
 }
 
 func (s Scan) Complete() bool { return s.Stop == ScanComplete }
+
+// RouteCursor binds the first unprocessed edge to the graph and route policy.
+// The scan may resume with different resource budgets.
+type RouteCursor struct {
+	graph, policy common.Hash
+	start         common.Address
+	path          [4]uint32
+	depth         int
+}
 
 // Enumerate walks adjacency lists with at most four frames. All closed walks
 // in the configured range are considered, including paths that close early
 // and then revisit the funding token. Reused pools are explicitly unsupported.
 func (g *Topology) Enumerate(ctx context.Context, p RoutePolicy) (Scan, error) {
+	return g.EnumeratePage(ctx, p, nil)
+}
+
+func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *RouteCursor) (Scan, error) {
 	var out Scan
 	if p.AavePool == (common.Address{}) || p.MinHops < 2 || p.MaxHops > 4 || p.MinHops > p.MaxHops ||
 		p.MaxCandidates < 1 || p.MaxCandidates > maxCandidates || p.MaxWork < 1 ||
@@ -293,26 +307,56 @@ func (g *Topology) Enumerate(ctx context.Context, p RoutePolicy) (Scan, error) {
 			return out, ErrTopologyInput
 		}
 	}
+	h := sha256.New()
+	h.Write(p.AavePool[:])
+	writeUint(h, uint64(p.MinHops))
+	writeUint(h, uint64(p.MaxHops))
+	for _, list := range [][]common.Address{p.Funding, p.AllowedTokens} {
+		writeUint(h, uint64(len(list)))
+		for _, a := range list {
+			h.Write(a[:])
+		}
+	}
+	var policy common.Hash
+	h.Sum(policy[:0])
+	if cursor != nil && (cursor.graph != g.id || cursor.policy != policy) {
+		return out, ErrTopologyInput
+	}
+	resuming := cursor != nil
 	// Reserve growth headroom for both the old and new backing arrays.
 	capacity := min(int64(p.MaxCandidates), (p.ByteBudget-required)/(2*candidateBudgetBytes))
 	var path [4]uint32
 	var visit func(common.Address, common.Address, int, bool, bool) bool
 	visit = func(start, token common.Address, depth int, repeated, eligible bool) bool {
 		r := g.offsets[token]
+		if resuming {
+			r[0] = int(cursor.path[depth])
+		}
 		for i := r[0]; i < r[1]; i++ {
 			path[depth] = uint32(i)
 			stop := func(reason StopReason) bool {
 				out.Stop, out.Funding, out.Depth = reason, start, depth+1
 				copy(out.Prefix[:depth+1], path[:depth+1])
+				out.Next = &RouteCursor{g.id, policy, start, out.Prefix, depth + 1}
 				return false
 			}
+			ancestor := resuming && depth+1 < cursor.depth
+			if resuming && !ancestor {
+				resuming = false
+			}
 			if ctx.Err() != nil {
+				if ancestor {
+					out.Stop, out.Funding, out.Prefix, out.Depth, out.Next = ScanCancelled, start, cursor.path, cursor.depth, cursor
+					return false
+				}
 				return stop(ScanCancelled)
 			}
-			if out.Work == p.MaxWork {
+			if !ancestor && out.Work == p.MaxWork {
 				return stop(ScanWorkLimit)
 			}
-			out.Work++
+			if !ancestor {
+				out.Work++
+			}
 			e := g.edges[i]
 			reuses := repeated
 			for j := 0; j < depth; j++ {
@@ -323,7 +367,7 @@ func (g *Topology) Enumerate(ctx context.Context, p RoutePolicy) (Scan, error) {
 			}
 			hops := depth + 1
 			membership := eligible && allowed[e.to]
-			if e.to == start && hops >= p.MinHops {
+			if !ancestor && e.to == start && hops >= p.MinHops {
 				switch {
 				case reuses:
 					out.RepeatedPool++
@@ -352,8 +396,20 @@ func (g *Topology) Enumerate(ctx context.Context, p RoutePolicy) (Scan, error) {
 		return true
 	}
 	for _, a := range starts {
+		if resuming && a != cursor.start {
+			continue
+		}
+		rangeForStart := g.offsets[a]
+		if rangeForStart[0] == rangeForStart[1] {
+			continue
+		}
 		if ctx.Err() != nil {
 			out.Stop, out.Funding = ScanCancelled, a
+			if resuming {
+				out.Next = cursor
+			} else {
+				out.Next = &RouteCursor{g.id, policy, a, [4]uint32{uint32(rangeForStart[0])}, 1}
+			}
 			break
 		}
 		if !visit(a, a, 0, false, true) {

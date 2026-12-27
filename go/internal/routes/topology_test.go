@@ -302,3 +302,46 @@ func TestTopologySameSymbolDistinctVertices(t *testing.T) {
 		t.Fatalf("expected both directions and both fundings: %v %v", scan, err)
 	}
 }
+
+func TestTopologyPagesResumeWithoutDuplicateOrLoss(t *testing.T) {
+	ctx := context.Background()
+	input := []PoolTopology{routePool(0, 1, 2), routePool(1, 1, 2), routePool(2, 1, 2), routePool(3, 1, 2),
+		routePool(4, 2, 3), routePool(5, 1, 3)}
+	g, err := BuildTopology(ctx, 42161, input, routeGraphLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := routePolicy(3)
+	full, err := g.Enumerate(ctx, p)
+	if err != nil || !full.Complete() {
+		t.Fatal("fixture setup", err)
+	}
+	for _, limits := range [][2]int{{1, 100000}, {1000, 1}, {5, 2}} {
+		p.MaxWork, p.MaxCandidates = limits[0], limits[1]
+		var cursor *RouteCursor
+		var all []Candidate
+		for i := 0; i <= full.Work+len(full.Candidates); i++ {
+			got, err := g.EnumeratePage(ctx, p, cursor)
+			if err != nil {
+				t.Fatal(err)
+			}
+			all = append(all, got.Candidates...)
+			if got.Complete() {
+				break
+			}
+			if got.Next == nil {
+				t.Fatal("missing continuation")
+			}
+			cursor = got.Next
+		}
+		if !slices.Equal(all, full.Candidates) {
+			t.Fatal("pagination changed the route set or order")
+		}
+	}
+	p.MaxWork = 1
+	first, _ := g.Enumerate(ctx, p)
+	p.MaxHops--
+	if _, err := g.EnumeratePage(ctx, p, first.Next); !errors.Is(err, ErrTopologyInput) {
+		t.Fatal("foreign policy accepted")
+	}
+}
