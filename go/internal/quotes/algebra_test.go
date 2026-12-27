@@ -82,7 +82,7 @@ func TestAlgebraObservationWrapAndDirection(t *testing.T) {
 	}
 }
 
-func TestAlgebraReplayHistoryFeedsQuote(t *testing.T) {
+func algebraReplayFixture() (LocalState, AlgebraFeeWitness) {
 	s, w := algebraFixture()
 	w.Timestamp++
 	w.History = &AlgebraObservationHistory{
@@ -94,24 +94,86 @@ func TestAlgebraReplayHistoryFeedsQuote(t *testing.T) {
 		ConfigZto:     dex.AlgebraV19FeeConfig{BaseFee: 120, Gamma1: 1, Gamma2: 1, VolumeGamma: 1},
 		ConfigOtz:     dex.AlgebraV19FeeConfig{BaseFee: 810, Gamma1: 1, Gamma2: 1, VolumeGamma: 1},
 	}
+	return s, w
+}
+
+func TestAlgebraReplayHistoryFeedsQuote(t *testing.T) {
+	s, w := algebraReplayFixture()
 	q, err := NewBoundedOfflineAlgebra(s, w)
 	if err != nil {
 		t.Fatal(err)
 	}
+	sparse := sparseQuoteFixture(t, s, w)
 	for _, left := range []bool{false, true} {
 		in, out, want := s.Pool.Token1, s.Pool.Token0, uint16(810)
 		if left {
 			in, out, want = out, in, 120
 		}
-		got, err := q.QuoteDetailed(context.Background(), LocalRequest{TokenIn: in, TokenOut: out, AmountIn: big.NewInt(300)})
+		req := LocalRequest{TokenIn: in, TokenOut: out, AmountIn: big.NewInt(300)}
+		got, err := q.QuoteDetailed(context.Background(), req)
 		if err != nil || got.AppliedFee != want || got.TimepointIndex != 1 {
 			t.Fatalf("quote %v %v", got, err)
+		}
+		other, err := sparse.QuoteDetailed(context.Background(), req)
+		if err != nil || other.AmountOut.Cmp(got.AmountOut) != 0 || other.AppliedFee != got.AppliedFee {
+			t.Fatalf("sparse quote %v %v", other, err)
 		}
 	}
 	w.History.VolumeInBlock = nil
 	if _, err := NewBoundedOfflineAlgebra(s, w); !errors.Is(err, ErrAlgebraFeeState) {
 		t.Fatal("missing volume", err)
 	}
+}
+
+func BenchmarkAlgebraSparseQuote(b *testing.B) {
+	s, w := algebraReplayFixture()
+	full, err := NewBoundedOfflineAlgebra(s, w)
+	if err != nil {
+		b.Fatal(err)
+	}
+	sparse := sparseQuoteFixture(b, s, w)
+	req := LocalRequest{TokenIn: s.Pool.Token0, TokenOut: s.Pool.Token1, AmountIn: big.NewInt(300)}
+	for _, workload := range []struct {
+		name  string
+		quote *LocalAlgebra
+	}{{"full", full}, {"sparse", sparse}} {
+		b.Run(workload.name, func(b *testing.B) {
+			ctx := context.Background()
+			if _, err := workload.quote.QuoteDetailed(ctx, req); err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := workload.quote.QuoteDetailed(ctx, req); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func sparseQuoteFixture(t testing.TB, s LocalState, w AlgebraFeeWitness) *LocalAlgebra {
+	t.Helper()
+	h := w.History
+	w.PoolRuntime, w.OperatorRuntime = common.Hash{1}, common.Hash{2}
+	a := dex.AlgebraSparseAnchor{ChainID: w.ChainID, Deployment: w.Deployment, Block: w.Block,
+		Generation: w.Generation, Pool: w.Pool, Operator: w.Operator, PoolRuntime: w.PoolRuntime,
+		OperatorRuntime: w.OperatorRuntime, Timestamp: w.Timestamp, Tick: *s.Pool.CurrentTick, Index: w.TimepointIndex}
+	s.Pool.Liquidity.FillBytes(a.Liquidity[:])
+	in := dex.AlgebraSparseInput{Anchor: a, Evidence: common.Hash{3}, ConfigZto: h.ConfigZto, ConfigOtz: h.ConfigOtz,
+		Slots: map[uint16]dex.AlgebraTimepoint{a.Index: h.Ring.Points[0], a.Index + 1: {}}}
+	h.VolumeInBlock.FillBytes(in.VolumeInBlock[:])
+	var err error
+	w.Sparse, _, err = dex.PrepareAlgebraSparse(in, func(dex.AlgebraSparseInput) error { return nil }) // controlled fixture
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.History = nil
+	q, err := NewBoundedOfflineAlgebra(s, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return q
 }
 
 func BenchmarkAlgebraV19Local(b *testing.B) {

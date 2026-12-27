@@ -35,7 +35,9 @@ type AlgebraFeeWitness struct {
 	Update                              *AlgebraFeeUpdate
 	// History contains pre-write slots and pool volume at Block, never
 	// post-write endpoints. Verified on the enclosing witness binds its scope.
-	History *AlgebraObservationHistory
+	History                      *AlgebraObservationHistory
+	Sparse                       *dex.AlgebraSparseWitness
+	PoolRuntime, OperatorRuntime common.Hash
 }
 
 type AlgebraObservationHistory struct {
@@ -91,7 +93,20 @@ func NewBoundedOfflineAlgebra(state LocalState, w AlgebraFeeWitness) (*LocalAlge
 	}
 	var zto, otz, index uint16
 	var err error
-	if w.History != nil {
+	if w.Sparse != nil {
+		if w.History != nil || w.Update != nil || p.CurrentTick == nil || p.Liquidity == nil ||
+			p.Liquidity.Sign() < 0 || p.Liquidity.BitLen() > 128 {
+			return nil, ErrAlgebraFeeState
+		}
+		anchor := dex.AlgebraSparseAnchor{ChainID: w.ChainID, Deployment: w.Deployment, Block: w.Block,
+			Generation: w.Generation, Pool: w.Pool, Operator: w.Operator, PoolRuntime: w.PoolRuntime,
+			OperatorRuntime: w.OperatorRuntime, Timestamp: w.Timestamp, Tick: *p.CurrentTick, Index: w.TimepointIndex}
+		p.Liquidity.FillBytes(anchor.Liquidity[:])
+		zto, otz, index, err = w.Sparse.Fees(anchor, w.LastTimestamp, w.FeeZto, w.FeeOtz)
+		if err != nil {
+			return nil, ErrAlgebraFeeState
+		}
+	} else if w.History != nil {
 		h := w.History
 		if !h.Verified || h.ChainID != w.ChainID || h.Deployment != w.Deployment ||
 			h.Block != w.Block || h.Generation != w.Generation || h.Pool != w.Pool || h.Operator != w.Operator ||

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -147,27 +148,6 @@ func TestAlgebraV19PoolReference(t *testing.T) {
 		}
 		w := base
 		line := strings.TrimSpace(lines[i+1])
-		if line == "revert" {
-			// Invalid amount or limit is checked by the kernel on the same
-			// verified state. No post-write evidence exists on a revert.
-			w.Timestamp = w.LastTimestamp
-			q, err := NewBoundedOfflineAlgebra(state, w)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err = q.QuoteDetailed(context.Background(), req); err == nil {
-				t.Fatalf("case %d upstream reverted, Go accepted", i)
-			}
-			reverts++
-			continue
-		}
-		var ref struct {
-			Result, State, End []string
-			Liquidity          string
-		}
-		if err := json.Unmarshal([]byte(line), &ref); err != nil {
-			t.Fatal(err)
-		}
 		w.Timestamp = w.LastTimestamp + uint32(item.seconds)
 		w.History = &AlgebraObservationHistory{
 			ChainID: w.ChainID, Deployment: w.Deployment, Block: w.Block, Generation: w.Generation,
@@ -179,6 +159,30 @@ func TestAlgebraV19PoolReference(t *testing.T) {
 			}}},
 			VolumeInBlock: u(snap.InBlockVolume), ConfigZto: config(snap.Zto), ConfigOtz: config(snap.Otz),
 		}
+		if line == "revert" {
+			// Invalid amount or limit is checked by the kernel on the same
+			// verified state. No post-write evidence exists on a revert.
+			w.Timestamp = w.LastTimestamp
+			q, err := NewBoundedOfflineAlgebra(state, w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = q.QuoteDetailed(context.Background(), req); err == nil {
+				t.Fatalf("case %d upstream reverted, Go accepted", i)
+			}
+			if _, err = sparseQuoteFixture(t, state, w).QuoteDetailed(context.Background(), req); err == nil {
+				t.Fatalf("case %d upstream reverted, sparse quote accepted", i)
+			}
+			reverts++
+			continue
+		}
+		var ref struct {
+			Result, State, End []string
+			Liquidity          string
+		}
+		if err := json.Unmarshal([]byte(line), &ref); err != nil {
+			t.Fatal(err)
+		}
 		if item.seconds != 0 {
 			updates++
 		}
@@ -189,6 +193,10 @@ func TestAlgebraV19PoolReference(t *testing.T) {
 		got, err := q.QuoteDetailed(context.Background(), req)
 		if err != nil {
 			t.Fatalf("case %d quote: %v", i, err)
+		}
+		sparse, err := sparseQuoteFixture(t, state, w).QuoteDetailed(context.Background(), req)
+		if err != nil || !reflect.DeepEqual(sparse, got) {
+			t.Fatalf("case %d sparse/full quote difference: %v", i, err)
 		}
 		obs, err := dex.AlgebraReplayObservation(w.History.Ring, w.Timestamp, *state.Pool.CurrentTick,
 			state.Pool.Liquidity, w.History.VolumeInBlock)

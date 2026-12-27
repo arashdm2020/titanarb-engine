@@ -217,8 +217,12 @@ func algLookup(points []AlgebraTimepoint, target uint32) (AlgebraTimepoint, erro
 	if a.Timestamp == target {
 		return algClone(a), nil
 	}
+	return algInterpolate(a, b, target)
+}
+
+func algInterpolate(a, b AlgebraTimepoint, target uint32) (AlgebraTimepoint, error) {
 	dt, offset := b.Timestamp-a.Timestamp, target-a.Timestamp
-	if dt == 0 {
+	if dt == 0 || offset >= dt {
 		return AlgebraTimepoint{}, ErrAlgebraObservation
 	}
 	p := algClone(a)

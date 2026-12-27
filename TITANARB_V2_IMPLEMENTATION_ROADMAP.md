@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**P06.3-Q qualification BLOCKED** on `feature/v2-p03-replay`. Resume P06.3-Q after independently verified free allowance, billing semantics and owner approval of bounded acquisition. Obtain canonical runtime, immutable, tick and observation witnesses and stratified pinned Quoter comparisons. AC00–AC06 remain BLOCKED. P07 is not authorized. [P06.3-Q evidence](docs/v2/evidence/P06.3-Q/REPORT.md)
+**P06.3-SW offline implementation complete; P06.3-Q qualification BLOCKED** on `feature/v2-p03-replay`. The owner approved P06.3-SW as a prerequisite for low-cost Algebra qualification. It provides bounded sparse observation planning and replay behind an independent evidence verifier, with the full-ring path retained. Establish the deployed runtime and independently verified ring topology and chronology, finalize the account-specific zero-cost budget and obtain owner approval before any acquisition. Then obtain canonical state witnesses and stratified pinned Quoter comparisons. AC00–AC06 remain BLOCKED. P07 is not authorized. [P06.3-SW evidence](docs/v2/evidence/P06.3-SW/REPORT.md) · [P06.3-DQ plan](docs/v2/evidence/P06.3-DQ/REPORT.md) · [P06.3-Q evidence](docs/v2/evidence/P06.3-Q/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|

@@ -146,8 +146,9 @@ func TestAlgebraV19ObservationReference(t *testing.T) {
 			if err != nil {
 				t.Fatalf("case %d step %d: %v", i, j, err)
 			}
+			sparse := compareSparse(t, r, s.times[j], s.ticks[j], s.liq[j], s.vol[j], result)
 			r = result.Ring
-			digest = observationDigest(digest, result)
+			digest = observationDigest(digest, sparse)
 		}
 		wire := raw[i*129 : (i+1)*129]
 		if wire[0] != 0 || hex.EncodeToString(digest) != hex.EncodeToString(wire[1:33]) {
@@ -183,7 +184,8 @@ func TestAlgebraV19ObservationIndexWrapReference(t *testing.T) {
 	if err != nil || result.Ring.Index != 0 || result.Ring.First != 1 {
 		t.Fatalf("wrap: %v", err)
 	}
-	digest := observationDigest(make([]byte, 32), result)
+	sparse := compareSparse(t, r, 65537, 3, big.NewInt(7), big.NewInt(9), result)
+	digest := observationDigest(make([]byte, 32), sparse)
 	if hex.EncodeToString(digest) != hex.EncodeToString(raw[1:33]) {
 		t.Fatalf("Go=%x EVM=%x", digest, raw[1:33])
 	}
