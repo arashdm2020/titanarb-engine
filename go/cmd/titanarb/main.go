@@ -123,6 +123,14 @@ func main() {
 		log.Event(logger.Error, "health_check_failed", "rpc", "unable to read latest block", nil)
 		os.Exit(1)
 	}
+	// V2 owns the default daemon path. Legacy observation can be requested
+	// explicitly, but neither path may construct the legacy execution pipeline.
+	if os.Getenv("TITANARB_LEGACY_OBSERVATION") != "true" {
+		if err := runV2Daemon(ctx, cfg, rpcClient, m, log, operationsDir, block); err != nil && ctx.Err() == nil {
+			log.Event(logger.Error, "v2_runtime_stopped", "runtime", "V2 runtime stopped", map[string]any{"error_type": fmt.Sprintf("%T", err)})
+		}
+		return
+	}
 	log.Event(logger.Info, "bot_started", "runtime", "TitanArb Go runtime started", map[string]any{"chain_id": chain, "execution_runtime": os.Getenv("TITANARB_EXECUTION_RUNTIME") == "true"})
 	log.Event(logger.Info, "rpc_connected", "rpc", "connected", map[string]any{"latest_block": block})
 	alert(operationSink, observability.Server, "bot_started", telegram.Info, "Go runtime started", map[string]any{"chain_id": chain, "latest_block": block, "broadcast_enabled": cfg.BroadcastEnabled})
@@ -190,18 +198,10 @@ func main() {
 	if phase4Err != nil && os.Getenv("TITANARB_PHASE4_READ_ONLY") == "true" {
 		log.Event(logger.Warn, "health_check_failed", "phase4", "Phase 4 alpha engine disabled: "+phase4Err.Error(), nil)
 	}
+	// Legacy observation has no execution authority, regardless of environment flags.
 	var executionPipeline *execution.Pipeline
-	if os.Getenv("TITANARB_EXECUTION_RUNTIME") == "true" && marketErr == nil {
-		var executionErr error
-		executionPipeline, executionErr = buildExecutionPipeline(cfg, marketCfg, rpcClient, m, economicPolicy)
-		if executionErr != nil {
-			log.Event(logger.Error, "health_check_failed", "execution", "Go execution runtime disabled: "+executionErr.Error(), nil)
-		} else if executionErr = execution.VerifyDeployment(rpc.WithRequestMetadata(ctx, "execution", block), rpcClient, cfg, marketCfg, executionPipeline.WalletAddress().Hex()); executionErr != nil {
-			log.Event(logger.Error, "health_check_failed", "execution", "on-chain deployment verification failed: "+executionErr.Error(), nil)
-			executionPipeline = nil
-		} else {
-			log.Event(logger.Info, "execution_preflight_verified", "execution", "executor, adapters, routers, allow-lists, and signer verified", nil)
-		}
+	if os.Getenv("TITANARB_EXECUTION_RUNTIME") == "true" || cfg.BroadcastEnabled {
+		log.Event(logger.Warn, "legacy_execution_disabled", "execution", "legacy execution is unavailable", nil)
 	}
 	var marketScheduler *scheduler.Latest
 	if marketEngine != nil {

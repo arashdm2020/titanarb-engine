@@ -198,14 +198,23 @@ func TestP09OfflineLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	i, err := l.Execute(ctx, plan, e, m, m, m)
+	session := &ExecutionSession{Lifecycle: l, Authority: e, Simulator: m, Signer: m, Submitter: m, Receipts: receipt{}}
+	if _, err := session.Execute(ctx, plan); err == nil {
+		t.Fatal("disabled session executed")
+	}
+	session.Enabled = true
+	i, err := session.Execute(ctx, plan)
 	if err != nil || i.State != execution.Submitted {
 		t.Fatal(i.State, err)
 	}
-	if err = l.Stop("test"); err != nil {
+	if err = session.Stop("test"); err != nil {
 		t.Fatal(err)
 	}
-	i, err = l.Reconcile(ctx, plan, receipt{})
+	_, unresolved, err := session.Recover(ctx, common.Hash{}, 16)
+	i, _ = l.Intent(plan.ID())
+	if unresolved != 0 {
+		t.Fatal("unresolved receipt", unresolved)
+	}
 	if err != nil || i.State != execution.Reconciled {
 		t.Fatal(i.State, err)
 	}
@@ -308,5 +317,37 @@ func BenchmarkP09IntegratedPlanning(b *testing.B) {
 		}{{50, "p50-ns"}, {95, "p95-ns"}, {99, "p99-ns"}} {
 			b.ReportMetric(float64(samples[(len(samples)-1)*q.p/100].Nanoseconds()), q.name)
 		}
+	}
+}
+
+func TestDaemonObservedHeadSupersedesPendingIngestion(t *testing.T) {
+	e, _, p, _ := fixture(t)
+	ctx := context.Background()
+	if !e.state.Observe(p.Head) {
+		t.Fatal("initial observation rejected")
+	}
+	newer := p.Head
+	newer.Hash = hash(99)
+	if !e.state.Observe(newer) {
+		t.Fatal("same-height replacement rejected")
+	}
+	if err := e.IngestObserved(ctx, p.Head, p.Pools, p.Policy, p.Economics); err == nil {
+		t.Fatal("superseded head accepted")
+	}
+	if _, err := e.state.AdvanceAt(ctx, p.Pools, p.Head); err == nil {
+		t.Fatal("old head consumed newer observation")
+	}
+	if s := e.state.Status(); s.Observed.Hash != newer.Hash || s.QueueDepth != 1 || s.Verified {
+		t.Fatal("new observation lost", s)
+	}
+}
+
+func TestExecutionSessionMissingServicesFailsClosed(t *testing.T) {
+	var session *ExecutionSession
+	if _, err := session.Execute(context.Background(), nil); err == nil {
+		t.Fatal("missing session executed")
+	}
+	if _, _, err := session.Recover(context.Background(), common.Hash{}, 16); err == nil {
+		t.Fatal("missing recovery accepted")
 	}
 }

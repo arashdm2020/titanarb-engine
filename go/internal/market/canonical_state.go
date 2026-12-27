@@ -284,10 +284,24 @@ func (s *CanonicalState) Resynchronize(ctx context.Context, head HeadObservation
 }
 
 func (s *CanonicalState) Advance(ctx context.Context, universe []pools.Pool) (HeadObservation, error) {
+	return s.advance(ctx, universe, nil)
+}
+
+// AdvanceAt consumes only the specified observed head. A newer observation
+// remains queued for the next ingestion attempt.
+func (s *CanonicalState) AdvanceAt(ctx context.Context, universe []pools.Pool, expected HeadObservation) (HeadObservation, error) {
+	return s.advance(ctx, universe, &expected)
+}
+
+func (s *CanonicalState) advance(ctx context.Context, universe []pools.Pool, expected *HeadObservation) (HeadObservation, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	s.mu.Lock()
 	head, revision := s.status.Observed, s.observation
+	if expected != nil && (head.Number != expected.Number || head.Hash != expected.Hash) {
+		s.mu.Unlock()
+		return HeadObservation{}, ErrStateInconsistent
+	}
 	pending := s.status.QueueDepth
 	s.status.QueueDepth = 0
 	s.mu.Unlock()

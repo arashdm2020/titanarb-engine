@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -789,4 +790,19 @@ func (l *Lifecycle) RecoverPlan(id common.Hash) (*Plan, error) {
 		return nil, errors.New("persisted plan identity mismatch")
 	}
 	return p, nil
+}
+
+// RecoveryIDs returns only identities requiring reconciliation or review.
+// Signed bytes remain inside the journal. No nonce is released by this read.
+func (l *Lifecycle) RecoveryIDs() []common.Hash {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var ids []common.Hash
+	for id, i := range l.data.Intents {
+		if !i.NoSend && i.State != Reconciled {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i].Hex() < ids[j].Hex() })
+	return ids
 }

@@ -1,0 +1,389 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/execution"
+	"github.com/titanarb/titanarb-go/internal/logger"
+	"github.com/titanarb/titanarb-go/internal/market"
+	"github.com/titanarb/titanarb-go/internal/metrics"
+	"github.com/titanarb/titanarb-go/internal/optimizer"
+	"github.com/titanarb/titanarb-go/internal/pools"
+	"github.com/titanarb/titanarb-go/internal/quotes"
+	"github.com/titanarb/titanarb-go/internal/replay"
+	"github.com/titanarb/titanarb-go/internal/routes"
+	"github.com/titanarb/titanarb-go/internal/rpc"
+	"github.com/titanarb/titanarb-go/internal/runtimev2"
+	ws "github.com/titanarb/titanarb-go/internal/websocket"
+)
+
+// No production qualification authority has been established. In particular,
+// configuration addresses and a successful quote do not qualify a deployment,
+// funding reserve, price, fee model, or signer.
+type unavailableV2Evidence struct{}
+
+func (unavailableV2Evidence) Sizing(context.Context, market.RouteEvaluationID, common.Address) (market.SizingOptions, error) {
+	return market.SizingOptions{}, errors.New("qualified sizing evidence unavailable")
+}
+func (unavailableV2Evidence) Qualify(context.Context, market.ExecutionQuote, market.SizingFunding) (runtimev2.Terms, error) {
+	return runtimev2.Terms{}, errors.New("deployment qualification unavailable")
+}
+func (unavailableV2Evidence) Revalidate(context.Context, execution.PlanSpec, string) error {
+	return errors.New("execution qualification unavailable")
+}
+
+// Services are installed only after independent qualification. The default
+// daemon has no qualified economics, signer, or submission authority.
+type v2Services struct {
+	Evidence     runtimev2.EvidenceSource
+	Economics    func(context.Context, market.HeadObservation, []pools.Pool) (market.OfflineEconomics, error)
+	OpenRecovery func(*runtimev2.Engine) (*runtimev2.ExecutionSession, error)
+}
+
+type v2Daemon struct {
+	services       v2Services
+	session        *runtimev2.ExecutionSession // nil until independently qualified; never enabled by environment.
+	recoveryCursor common.Hash
+	client         *rpc.Client
+	cfg            config.Config
+	market         config.MarketConfig
+	state          *market.CanonicalState
+	discoverer     *pools.Discoverer
+	deployment     string
+	policy         common.Hash
+	engine         *runtimev2.Engine
+	topology       [32]byte
+	universe       []pools.Pool
+	discovered     market.HeadObservation
+}
+
+func validateV2Configuration(cfg config.Config, mc config.MarketConfig) error {
+	if cfg.ChainID != config.ArbitrumOneChainID {
+		return errors.New("unsupported V2 daemon chain")
+	}
+	for _, value := range []string{cfg.FlashExecutorAddress, cfg.UniswapV3Adapter, cfg.CamelotV3Adapter,
+		mc.AavePool, mc.UniswapFactory, mc.UniswapSwapRouter, mc.UniswapQuoterV2,
+		mc.CamelotFactory, mc.CamelotSwapRouter, mc.CamelotQuoter} {
+		if !common.IsHexAddress(value) || common.HexToAddress(value) == (common.Address{}) {
+			return errors.New("invalid V2 deployment address")
+		}
+	}
+	executor, uni, camelot := common.HexToAddress(cfg.FlashExecutorAddress), common.HexToAddress(cfg.UniswapV3Adapter), common.HexToAddress(cfg.CamelotV3Adapter)
+	if executor == uni || executor == camelot || uni == camelot {
+		return errors.New("overlapping V2 execution contracts")
+	}
+	for _, fee := range mc.UniswapFeeTiers {
+		if fee >= 1000000 {
+			return errors.New("invalid Uniswap fee tier")
+		}
+	}
+	return nil
+}
+func newV2Daemon(cfg config.Config, mc config.MarketConfig, client *rpc.Client, dir string, services v2Services) (*v2Daemon, error) {
+	if err := validateV2Configuration(cfg, mc); err != nil {
+		return nil, err
+	}
+	// Scope state to public deployment metadata. Never include credentials.
+	identity, err := json.Marshal(struct {
+		Chain                  int64
+		Market                 config.MarketConfig
+		Executor, Uni, Camelot string
+	}{cfg.ChainID, mc, cfg.FlashExecutorAddress, cfg.UniswapV3Adapter, cfg.CamelotV3Adapter})
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.Sum256(identity)
+	deployment := fmt.Sprintf("%x", digest)
+	state, err := market.OpenCanonicalState(filepath.Join(dir, "v2-canonical-"+deployment+".json"),
+		cfg.ChainID, deployment, market.RPCStateSource{Client: client, ChainID: cfg.ChainID, ReceiptFormat: replay.NitroReceipts})
+	if err != nil {
+		return nil, err
+	}
+	if services.Evidence == nil {
+		services.Evidence = unavailableV2Evidence{}
+	}
+	return &v2Daemon{services: services, client: client, cfg: cfg, market: mc, state: state, deployment: deployment,
+		policy:     common.BytesToHash(digest[:]),
+		discoverer: pools.NewDiscoverer(client, mc.UniswapFactory, mc.CamelotFactory, mc.UniswapFeeTiers)}, nil
+}
+
+// Factory lookups are topology hints at a numeric height. Check canonical
+// identity on both sides; all state used by the engine is subsequently read
+// through the hash-pinned canonical source. These hints never qualify a pool.
+func (d *v2Daemon) discover(ctx context.Context, h market.HeadObservation) ([]pools.Pool, error) {
+	if _, err := d.client.VerifyCanonicalBlock(ctx, d.cfg.ChainID, h.Number, h.Hash); err != nil {
+		return nil, err
+	}
+	names := d.market.MarketAssets()
+	if len(names) < 2 || len(names) > 64 || len(d.market.UniswapFeeTiers) > 16 {
+		return nil, errors.New("invalid V2 discovery bounds")
+	}
+	found := make(map[common.Address]pools.Pool)
+	for i, a := range names {
+		for _, b := range names[i+1:] {
+			ta, tb := d.market.Tokens[a], d.market.Tokens[b]
+			if !common.IsHexAddress(ta.Address) || !common.IsHexAddress(tb.Address) {
+				return nil, errors.New("invalid token identity")
+			}
+			ps, err := d.discoverer.DiscoverPairAt(ctx, ta.Address, tb.Address, h.Number)
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range ps {
+				key := common.HexToAddress(p.Address)
+				if key == (common.Address{}) || !p.Supports(ta.Address, tb.Address) {
+					return nil, errors.New("invalid discovered pool")
+				}
+				if old, ok := found[key]; ok && (old.DEX != p.DEX || old.Fee != p.Fee || old.Token0 != p.Token0 || old.Token1 != p.Token1) {
+					return nil, errors.New("conflicting discovered pool")
+				}
+				found[key] = p
+			}
+		}
+	}
+	if _, err := d.client.VerifyCanonicalBlock(ctx, d.cfg.ChainID, h.Number, h.Hash); err != nil {
+		return nil, err
+	}
+	out := make([]pools.Pool, 0, len(found))
+	for _, p := range found {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Address < out[j].Address })
+	if len(out) == 0 {
+		return nil, errors.New("no discovered pools")
+	}
+	return out, nil
+}
+
+func (d *v2Daemon) configure(ps []pools.Pool) error {
+	type identity struct {
+		Address, Token0, Token1 string
+		Venue                   pools.DEX
+		Fee                     uint32
+	}
+	ids := make([]identity, 0, len(ps))
+	for _, p := range ps {
+		ids = append(ids, identity{p.Address, p.Token0, p.Token1, p.DEX, p.Fee})
+	}
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	hash := sha256.Sum256(raw)
+	if d.engine != nil && hash == d.topology {
+		return nil
+	}
+	catalog := make(map[common.Address]routes.Deployment, len(ps))
+	for _, p := range ps {
+		dep := routes.Deployment{Venue: p.DEX, Protocol: "deployment-unqualified"}
+		switch p.DEX {
+		case pools.UniswapV3:
+			dep.Factory = common.HexToAddress(d.market.UniswapFactory)
+			dep.Protocol, dep.Reference = quotes.UniswapV3CoreV100, quotes.UniswapV3ReferenceHash()
+		case pools.CamelotV3:
+			dep.Factory = common.HexToAddress(d.market.CamelotFactory)
+		default:
+			return errors.New("unsupported venue")
+		}
+		catalog[common.HexToAddress(p.Address)] = dep
+	}
+	var funding, tokens []common.Address
+	for _, name := range d.market.ExecutionAssets() {
+		funding = append(funding, common.HexToAddress(d.market.Tokens[name].Address))
+	}
+	for _, name := range d.market.MarketAssets() {
+		tokens = append(tokens, common.HexToAddress(d.market.Tokens[name].Address))
+	}
+	gl := routes.GraphLimits{MaxVertices: 1024, MaxEdges: 8192, ByteBudget: 64 << 20}
+	policy := routes.RoutePolicy{AavePool: common.HexToAddress(d.market.AavePool), Funding: funding, AllowedTokens: tokens,
+		MinHops: 2, MaxHops: 4, MaxCandidates: 4096, MaxWork: 200000, ByteBudget: 32 << 20}
+	pub, err := market.NewRouteDiscovery(d.cfg.ChainID, d.deployment, catalog, gl, policy)
+	if err != nil {
+		return err
+	}
+	discovery, err := market.NewIncrementalDiscovery(d.state, pub, market.IncrementalLimits{
+		MaxCandidates: 4096, MaxPostings: 65536, MaxInputs: 4096, Batch: 32, BurstBatch: 64, PriorityBurst: 4,
+		FullCutoffPercent: 60, ByteBudget: 256 << 20, EvaluationTimeout: 2 * time.Second, TraceEntries: 64})
+	if err != nil {
+		return err
+	}
+	engine, err := runtimev2.New(d.state, discovery, d.services.Evidence,
+		map[string]common.Address{string(pools.UniswapV3): common.HexToAddress(d.cfg.UniswapV3Adapter),
+			string(pools.CamelotV3): common.HexToAddress(d.cfg.CamelotV3Adapter)}, 16)
+	if err != nil {
+		return err
+	}
+	if d.session == nil && d.services.OpenRecovery != nil {
+		session, err := d.services.OpenRecovery(engine)
+		if err != nil {
+			return err
+		}
+		if session == nil || session.Lifecycle == nil || session.Receipts == nil {
+			if session != nil && session.Lifecycle != nil {
+				_ = session.Lifecycle.Close()
+			}
+			return errors.New("incomplete recovery services")
+		}
+		session.Enabled = false
+		d.session = session
+	}
+	if d.session != nil {
+		d.session.Authority = engine
+		d.session.Enabled = false
+	}
+	d.engine, d.topology = engine, hash
+	return nil
+}
+
+func (d *v2Daemon) process(ctx context.Context, h market.HeadObservation) (runtimev2.Cycle, error) {
+	refresh := len(d.universe) == 0 || h.Number < d.discovered.Number ||
+		(h.Number == d.discovered.Number && h.Hash != d.discovered.Hash) ||
+		h.Number-d.discovered.Number >= 128
+	if refresh {
+		ps, err := d.discover(ctx, h)
+		if err != nil {
+			return runtimev2.Cycle{}, err
+		}
+		if err = d.configure(ps); err != nil {
+			return runtimev2.Cycle{}, err
+		}
+		d.universe, d.discovered = ps, h
+	}
+	// The production economic frame is deliberately unknown until a qualified
+	// source is installed. No prices, funding or calibrated costs are invented.
+	if d.session != nil {
+		next, _, err := d.session.Recover(ctx, d.recoveryCursor, 16)
+		d.recoveryCursor = next
+		if err != nil {
+			return runtimev2.Cycle{}, err
+		}
+	}
+	econ := market.OfflineEconomics{Now: time.Now().UTC(), MaxPriceAge: time.Duration(d.cfg.PriceMaxStalenessSeconds) * time.Second}
+	if d.services.Economics != nil {
+		var err error
+		econ, err = d.services.Economics(ctx, h, d.universe)
+		if err != nil {
+			return runtimev2.Cycle{}, err
+		}
+	}
+	if err := d.engine.IngestObserved(ctx, h, d.universe, d.policy, econ); err != nil {
+		return runtimev2.Cycle{}, err
+	}
+	cycle, err := d.engine.PlanCycle(ctx, 16, optimizer.NewSizeBudget(128))
+	// The production daemon never submits plans. Execution requires a separately
+	// qualified session and explicit authorization outside this observation path.
+	return cycle, err
+}
+
+func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, _ uint64) error {
+	mc, err := loadMarketConfig()
+	if err != nil {
+		return err
+	}
+	d, err := newV2Daemon(cfg, mc, client, dir, v2Services{})
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	w := ws.NewManaged(wssEndpoints(cfg), log, m)
+	events := w.Start(ctx)
+	wake := make(chan struct{}, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-wake:
+				h := d.state.Status().Observed
+				if h.Hash == (common.Hash{}) {
+					continue
+				}
+				status := d.state.Status()
+				if status.Verified && status.Applied.Hash == h.Hash {
+					continue
+				}
+				attempt, stop := context.WithTimeout(ctx, 2*time.Minute)
+				cycle, err := d.process(attempt, h)
+				stop()
+				fields := map[string]any{"block": h.Number, "plans": len(cycle.Plans),
+					"deferred": cycle.Deferred, "rejected": cycle.Rejected, "broadcast_enabled": false}
+				if err != nil {
+					fields["error_type"] = fmt.Sprintf("%T", err)
+					log.Event(logger.Warn, "v2_cycle_incomplete", "runtime", "V2 cycle incomplete", fields)
+				} else {
+					log.Event(logger.Debug, "v2_cycle", "runtime", "V2 observation cycle", fields)
+				}
+			}
+		}
+	}()
+	defer func() {
+		cancel()
+		<-done
+		if d.session != nil && d.session.Lifecycle != nil {
+			_ = d.session.Lifecycle.Close()
+		}
+	}()
+	observe := func(h market.HeadObservation) {
+		if d.state.Observe(h) {
+			select {
+			case wake <- struct{}{}:
+			default:
+			}
+		}
+	}
+	poll := func() {
+		pollCtx, stop := context.WithTimeout(ctx, 15*time.Second)
+		defer stop()
+		b, err := client.GetBlockByNumber(pollCtx, "latest")
+		if err != nil {
+			return
+		}
+		n, err := parseHexBlock(b.Number)
+		hash, hashErr := market.ParseStateHash(b.Hash)
+		if err != nil || hashErr != nil {
+			return
+		}
+		observe(market.HeadObservation{Number: n, Hash: hash, At: time.Now(), Provider: "http_poll"})
+		// Retry an incomplete initial discovery even if the head is unchanged.
+		if !d.state.Status().Verified {
+			select {
+			case wake <- struct{}{}:
+			default:
+			}
+		}
+	}
+	poll()
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	log.Event(logger.Info, "v2_runtime_started", "runtime", "V2 observation started; execution unavailable", nil)
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case e, ok := <-events:
+			if !ok {
+				return nil
+			}
+			n, err := parseHexBlock(e.Number)
+			hash, hashErr := market.ParseStateHash(e.Hash)
+			if err == nil && hashErr == nil {
+				observe(market.HeadObservation{Number: n, Hash: hash, At: e.ObservedAt, Provider: e.Provider})
+			}
+		case <-ticker.C:
+			// Periodic HTTP confirmation also recovers disconnected subscriptions.
+			poll()
+		}
+	}
+}

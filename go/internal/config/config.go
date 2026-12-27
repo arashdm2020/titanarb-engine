@@ -439,7 +439,7 @@ func (c Config) Validate() error {
 	if c.ProfitRecipient != "" && !addressPattern.MatchString(c.ProfitRecipient) {
 		return fmt.Errorf("PROFIT_RECIPIENT must be a valid address")
 	}
-	if c.PrivateKey == "" {
+	if c.PrivateKey == "" && c.ExecutionMode == "live" && c.BroadcastEnabled {
 		return fmt.Errorf("PRIVATE_KEY is required")
 	}
 	if c.ExecutionMode != "live" && c.ExecutionMode != "dry_run" {

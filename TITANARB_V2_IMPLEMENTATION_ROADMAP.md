@@ -4,6 +4,8 @@
 **Repository:** https://github.com/arashdm2020/titanarb-engine · **Audited source:** `eb5b64b139fe84cbb8a1cbdfbbf426cf5e10a478` (master, 2026-09-06).
 
 ## Resume here
+**P09 final integration checkpoint:** The default daemon is wired to V2 observation and planning boundaries; legacy execution is disabled. Qualified economic, deployment and recovery authorities remain uninstalled by default. Offline validation passed, with fork checks skipped. AC09 and prior gates remain **BLOCKED**. Obtain the independent deployment, calibration, security and operational evidence before execution qualification. Do not start P10. [Integration report](docs/v2/evidence/P09-FINAL/REPORT.md)
+
 
 **Audit witness remediation:** A–L offline findings 10 CLOSED and 2 FIXED_UNVERIFIED (I, K). Contract qualification remains FIXED_UNVERIFIED and daemon integration BLOCKED. AC09 remains BLOCKED; do not start P10 or enable execution. [Closure ledger](docs/v2/evidence/AUDIT_REMEDIATION/LEDGER.md) · [Validation](docs/v2/evidence/AUDIT_REMEDIATION/VALIDATION.md)
 

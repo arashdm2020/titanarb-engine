@@ -71,16 +71,36 @@ func (e *Engine) Ingest(ctx context.Context, h market.HeadObservation, universe 
 	if !e.state.Observe(h) {
 		return errors.New("duplicate or obsolete head")
 	}
+	return e.advanceObserved(ctx, h, universe, policy, economics)
+}
+
+// IngestObserved processes a head already observed by the daemon. Observation
+// can continue while bounded canonical acquisition is in progress.
+func (e *Engine) IngestObserved(ctx context.Context, h market.HeadObservation, universe []pools.Pool, policy common.Hash, economics market.OfflineEconomics) error {
+	e.ingest.Lock()
+	defer e.ingest.Unlock()
+	return e.advanceObserved(ctx, h, universe, policy, economics)
+}
+
+func (e *Engine) advanceObserved(ctx context.Context, h market.HeadObservation, universe []pools.Pool, policy common.Hash, economics market.OfflineEconomics) error {
+	observed := e.state.Status().Observed
+	if observed.Number != h.Number || observed.Hash != h.Hash {
+		return errors.New("observed head superseded")
+	}
 	e.mu.Lock()
 	clear(e.plans)
 	clear(e.issued)
 	e.mu.Unlock()
-	head, err := e.state.Advance(ctx, universe)
+	head, err := e.state.AdvanceAt(ctx, universe, h)
 	if errors.Is(err, market.ErrStateGap) {
 		err = e.state.Resynchronize(ctx, head, universe)
 	}
 	if err != nil {
 		return err
+	}
+	status := e.state.Status()
+	if !status.Verified || status.Applied.Hash != h.Hash || status.Observed.Hash != h.Hash {
+		return errors.New("canonical publication superseded")
 	}
 	_, err = e.discovery.Publish(ctx, policy, economics)
 	return err

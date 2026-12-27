@@ -203,3 +203,15 @@ func TestExecutionAssetsDoNotUseLegacyBaseWhenNeutralMembershipExists(t *testing
 		t.Fatalf("legacy base leaked into neutral execution membership: %q", got)
 	}
 }
+
+func TestReadOnlyConfigDoesNotRequireSigner(t *testing.T) {
+	v := validEnv()
+	delete(v, "PRIVATE_KEY")
+	if _, err := FromLookup(lookup(v)); err != nil {
+		t.Fatal(err)
+	}
+	v["EXECUTION_MODE"], v["GO_LIVE_EXECUTION"] = "live", "true"
+	if _, err := FromLookup(lookup(v)); err == nil {
+		t.Fatal("live configuration accepted without signer")
+	}
+}
