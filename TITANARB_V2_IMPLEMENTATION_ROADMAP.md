@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**P06.1 bounded tick coverage and quote resource work complete** on `feature/v2-p03-replay`. Resume **P06 qualification (P06.2)** when assigned with deployment-bound tick and bytecode witnesses, pinned Quoter comparisons and full-swap differential coverage under §7 and AC06. Camelot Algebra needs version and fee-state evidence. **AC00–AC06 remain BLOCKED.** Bounded offline quotes do not grant snapshot execution readiness. P03-B2.2 is deferred. P03-R1 economic labeling remains with R-03/R-04. [P06.1 evidence](docs/v2/evidence/P06.1/REPORT.md)
+**P06.2 offline Camelot Algebra V1.9 Directional Fees reference work complete** on `feature/v2-p03-replay`. Resume **P06 qualification (P06.3)** when assigned with canonical observation replay, deployment-bound runtime and tick witnesses, pinned Quoter comparisons and full-swap differential coverage under §7 and AC06. **AC00–AC06 remain BLOCKED.** Bounded offline quotes carry no execution authority. P03-B2.2 is deferred. P03-R1 economic labeling remains with R-03/R-04. [P06.2 evidence](docs/v2/evidence/P06.2/REPORT.md)
 
 | Implemented scope | SHA prefix | Outstanding evidence |
 |---|---|---|

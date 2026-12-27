@@ -1,0 +1,161 @@
+package quotes
+
+import (
+	"context"
+	"errors"
+	"math/big"
+	"strings"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/titanarb/titanarb-go/internal/dex"
+	"github.com/titanarb/titanarb-go/internal/pools"
+)
+
+const AlgebraV19Directional = "algebra-v1.9-directional-fee@a45417ed"
+
+var ErrAlgebraFeeState = errors.New("incomplete Algebra directional fee state")
+
+func AlgebraV19ReferenceHash() common.Hash {
+	return common.HexToHash("0x6c1bebd370ba84753516bc1393c0d0a6c645856da55f5393ac8ab3d6dbc861d3")
+}
+
+// AlgebraFeeWitness attests the pool and DataStorageOperator reads at the
+// snapshot anchor. Timestamp is the block timestamp truncated to uint32.
+type AlgebraFeeWitness struct {
+	ChainID                             int64
+	Deployment                          string
+	Block                               common.Hash
+	Generation                          uint64
+	Pool, Operator, ActiveIncentive     common.Address
+	Verified, Unlocked, LastInitialized bool
+	Timestamp, LastTimestamp            uint32
+	TimepointIndex                      uint16
+	TickSpacing                         int
+	FeeZto, FeeOtz                      uint16
+	Update                              *AlgebraFeeUpdate
+}
+
+// AlgebraFeeUpdate is independent evidence of the exact post-write window
+// endpoints. Its verifier must account for the ring, the virtual write and
+// interpolation according to the pinned DataStorage implementation.
+type AlgebraFeeUpdate struct {
+	Block                          common.Hash
+	Pool, Operator                 common.Address
+	Verified                       bool
+	Index                          uint16
+	StartTimestamp, EndTimestamp   uint32
+	StartIsOldest                  bool
+	StartVolatility, EndVolatility *big.Int
+	StartVolume, EndVolume         *big.Int
+	ConfigZto, ConfigOtz           dex.AlgebraV19FeeConfig
+}
+
+type AlgebraResult struct {
+	LocalResult
+	AppliedFee, FeeZto, FeeOtz, TimepointIndex uint16
+}
+
+type LocalAlgebra struct {
+	engine                *Local
+	feeZto, feeOtz, index uint16
+}
+
+// NewBoundedOfflineAlgebra supports the published V1.9 pool creation identity
+// and independently attested directional fee state in an offline snapshot.
+func NewBoundedOfflineAlgebra(state LocalState, w AlgebraFeeWitness) (*LocalAlgebra, error) {
+	p := state.Pool
+	if state.ProtocolVersion != AlgebraV19Directional || state.ReferenceHash != AlgebraV19ReferenceHash() ||
+		p.DEX != pools.CamelotV3 || w.ActiveIncentive != (common.Address{}) {
+		return nil, ErrLocalUnsupported
+	}
+	if !w.Verified || !w.Unlocked || !w.LastInitialized || w.ChainID != state.ChainID ||
+		w.Deployment != state.Deployment || w.Block != state.Block || w.Generation != state.Generation ||
+		w.Operator == (common.Address{}) || w.Pool != common.HexToAddress(p.Address) ||
+		w.TickSpacing <= 0 || w.TickSpacing > 500 || p.TickState == nil || p.TickState.Spacing != 1 {
+		return nil, ErrAlgebraFeeState
+	}
+	zto, otz, index, err := algebraFees(w)
+	if err != nil {
+		return nil, err
+	}
+	state.Pool.Fee = uint32(zto)
+	engine, err := newOfflinePool(state, true)
+	if err != nil {
+		return nil, err
+	}
+	engine.algebra, engine.reverseFee = true, otz
+	return &LocalAlgebra{engine: engine, feeZto: zto, feeOtz: otz, index: index}, nil
+}
+
+func algebraFees(w AlgebraFeeWitness) (uint16, uint16, uint16, error) {
+	if w.Timestamp == w.LastTimestamp {
+		return w.FeeZto, w.FeeOtz, w.TimepointIndex, nil
+	}
+	u := w.Update
+	if u == nil || !u.Verified || u.Block != w.Block || u.Pool != w.Pool || u.Operator != w.Operator ||
+		u.Index != w.TimepointIndex+1 || u.EndTimestamp != w.Timestamp {
+		return 0, 0, 0, ErrAlgebraFeeState
+	}
+	duration := u.EndTimestamp - u.StartTimestamp
+	if duration == 0 || duration > 86400 || duration < 86400 && !u.StartIsOldest {
+		return 0, 0, 0, ErrAlgebraFeeState
+	}
+	for _, c := range []dex.AlgebraV19FeeConfig{u.ConfigZto, u.ConfigOtz} {
+		if c.Gamma1 == 0 || c.Gamma2 == 0 || c.VolumeGamma == 0 {
+			return 0, 0, 0, ErrAlgebraFeeState
+		}
+	}
+	volatility, ok := algebraCumulativeDelta(u.StartVolatility, u.EndVolatility, 88)
+	if !ok {
+		return 0, 0, 0, ErrAlgebraFeeState
+	}
+	volume, ok := algebraCumulativeDelta(u.StartVolume, u.EndVolume, 144)
+	if !ok {
+		return 0, 0, 0, ErrAlgebraFeeState
+	}
+	volatility.Quo(volatility, new(big.Int).SetUint64(uint64(duration)))
+	volume.Rsh(volume, 57)
+	zto, err := dex.AlgebraV19Fee(volatility, volume, u.ConfigZto)
+	if err != nil {
+		return 0, 0, 0, ErrAlgebraFeeState
+	}
+	otz, err := dex.AlgebraV19Fee(volatility, volume, u.ConfigOtz)
+	if err != nil {
+		return 0, 0, 0, ErrAlgebraFeeState
+	}
+	return zto, otz, u.Index, nil
+}
+
+func algebraCumulativeDelta(start, end *big.Int, width int) (*big.Int, bool) {
+	if start == nil || end == nil || start.Sign() < 0 || end.Sign() < 0 || start.BitLen() > width || end.BitLen() > width {
+		return nil, false
+	}
+	result := new(big.Int).Sub(end, start)
+	if result.Sign() < 0 {
+		result.Add(result, new(big.Int).Lsh(big.NewInt(1), uint(width)))
+	}
+	return result, true
+}
+
+func (q LocalAlgebra) QuoteExactInput(ctx context.Context, req LocalRequest) (LocalResult, error) {
+	r, err := q.QuoteDetailed(ctx, req)
+	return r.LocalResult, err
+}
+
+func (q LocalAlgebra) QuoteDetailed(ctx context.Context, req LocalRequest) (AlgebraResult, error) {
+	if err := ctx.Err(); err != nil {
+		return AlgebraResult{}, err
+	}
+	if q.engine == nil {
+		return AlgebraResult{}, ErrLocalUnsupported
+	}
+	r, err := q.engine.QuoteExactInput(ctx, req)
+	if err != nil {
+		return AlgebraResult{}, err
+	}
+	applied := q.feeOtz
+	if strings.EqualFold(req.TokenIn, q.engine.pool.Token0) {
+		applied = q.feeZto
+	}
+	return AlgebraResult{LocalResult: r, AppliedFee: applied, FeeZto: q.feeZto, FeeOtz: q.feeOtz, TimepointIndex: q.index}, nil
+}

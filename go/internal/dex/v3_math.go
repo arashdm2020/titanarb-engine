@@ -124,6 +124,21 @@ func ComputeV3Step(price, target, liquidity, remaining *big.Int, fee uint32) (V3
 		return V3Step{}, ErrIntegerRange
 	}
 	zeroForOne := price.Cmp(target) >= 0
+	return computeExactInputStep(price, target, liquidity, remaining, fee, zeroForOne, false)
+}
+
+// ComputeAlgebraV19Step implements the exact-input branch of Directional
+// Fees PriceMovementMath. The token delta and input price primitives have the
+// same staged rounding as V3 in the verified valid-price domain.
+func ComputeAlgebraV19Step(price, target, liquidity, remaining *big.Int, fee uint16, zeroForOne bool) (V3Step, error) {
+	if !unsigned(remaining, 255) || !unsigned(price, 160) || !unsigned(target, 160) ||
+		zeroForOne && target.Cmp(price) > 0 || !zeroForOne && target.Cmp(price) < 0 {
+		return V3Step{}, ErrIntegerRange
+	}
+	return computeExactInputStep(price, target, liquidity, remaining, uint32(fee), zeroForOne, true)
+}
+
+func computeExactInputStep(price, target, liquidity, remaining *big.Int, fee uint32, zeroForOne, algebra bool) (V3Step, error) {
 	feeComplement := big.NewInt(int64(1_000_000 - fee))
 	net, err := MulDiv(remaining, feeComplement, big.NewInt(1_000_000), false)
 	if err != nil {
@@ -140,9 +155,13 @@ func ComputeV3Step(price, target, liquidity, remaining *big.Int, fee uint32) (V3
 		if err != nil {
 			return V3Step{}, err
 		}
-		input, err = AmountDelta(price, next, liquidity, zeroForOne, true)
-		if err != nil {
-			return V3Step{}, err
+		if algebra && next.Cmp(target) == 0 {
+			reached = true
+		} else {
+			input, err = AmountDelta(price, next, liquidity, zeroForOne, true)
+			if err != nil {
+				return V3Step{}, err
+			}
 		}
 	}
 	output, err := AmountDelta(price, next, liquidity, !zeroForOne, false)

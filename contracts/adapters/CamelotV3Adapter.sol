@@ -9,7 +9,7 @@ import {IAlgebraSwapRouter} from "../../interfaces/IAlgebraSwapRouter.sol";
 
 /**
  * @title CamelotV3Adapter
- * @notice Stateless adapter for Camelot V3, which is an Algebra Integral deployment and is NOT
+ * @notice Stateless adapter for Camelot V3, which uses Algebra V1.9 Directional Fees and is NOT
  *         ABI-compatible with Uniswap V3 (verified in Phase 0: no fee-tier parameter, single
  *         dynamic-fee pool per token pair, `limitSqrtPrice` field name instead of
  *         `sqrtPriceLimitX96`). This adapter exists specifically because a shared
@@ -24,7 +24,7 @@ import {IAlgebraSwapRouter} from "../../interfaces/IAlgebraSwapRouter.sol";
 contract CamelotV3Adapter is IArbitrageAdapter {
     using SafeERC20 for IERC20;
 
-    /// @notice Camelot V3 (Algebra Integral) SwapRouter.
+    /// @notice Camelot V3 (Algebra V1.9 Directional Fees) SwapRouter.
     IAlgebraSwapRouter public immutable ROUTER;
 
     error ZeroAddress();

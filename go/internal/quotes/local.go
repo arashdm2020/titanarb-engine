@@ -50,20 +50,11 @@ type LocalResult struct {
 // Local has no RPC dependency. Until a protocol reference is qualified it
 // explicitly rejects requests. Unsupported requests never populate a cache.
 type Local struct {
-	pool  pools.Pool
-	mu    sync.RWMutex
-	cache map[localKey]LocalResult
-}
-
-// LocalAlgebra is the separate Algebra version gate. A configured router ABI
-// alone cannot identify its pool math, directional fees or time dependencies.
-type LocalAlgebra struct{}
-
-func (LocalAlgebra) QuoteExactInput(ctx context.Context, _ LocalRequest) (LocalResult, error) {
-	if err := ctx.Err(); err != nil {
-		return LocalResult{}, err
-	}
-	return LocalResult{}, ErrLocalUnsupported
+	pool       pools.Pool
+	algebra    bool
+	reverseFee uint16
+	mu         sync.RWMutex
+	cache      map[localKey]LocalResult
 }
 
 type localKey struct {
@@ -96,6 +87,11 @@ func newOfflineV3(state LocalState, bounded bool) (*Local, error) {
 	if state.ProtocolVersion != UniswapV3CoreV100 || p.DEX != pools.UniswapV3 || state.ReferenceHash != UniswapV3ReferenceHash() {
 		return nil, ErrLocalUnsupported
 	}
+	return newOfflinePool(state, bounded)
+}
+
+func newOfflinePool(state LocalState, bounded bool) (*Local, error) {
+	p := state.Pool
 	if !common.IsHexAddress(p.Address) || !common.IsHexAddress(p.Token0) || !common.IsHexAddress(p.Token1) ||
 		common.HexToAddress(p.Address) == (common.Address{}) || common.HexToAddress(p.Token0) == (common.Address{}) ||
 		common.HexToAddress(p.Token1) == (common.Address{}) || strings.EqualFold(p.Token0, p.Token1) || p.Fee >= 1_000_000 {
@@ -174,7 +170,10 @@ func (q *Local) QuoteExactInput(ctx context.Context, req LocalRequest) (LocalRes
 	if ok {
 		return cached.clone(), nil
 	}
-	result, err := quoteV3(ctx, p, req.AmountIn, limit, zeroForOne)
+	if q.algebra && !zeroForOne {
+		p.Fee = uint32(q.reverseFee)
+	}
+	result, err := quoteConcentrated(ctx, p, req.AmountIn, limit, zeroForOne, q.algebra)
 	if err != nil {
 		return LocalResult{}, err
 	}
@@ -228,6 +227,10 @@ func nextV3Tick(s *pools.TickState, tick int, left bool) (int, bool, error) {
 }
 
 func quoteV3(ctx context.Context, p pools.Pool, amount, limit *big.Int, left bool) (LocalResult, error) {
+	return quoteConcentrated(ctx, p, amount, limit, left, false)
+}
+
+func quoteConcentrated(ctx context.Context, p pools.Pool, amount, limit *big.Int, left, algebra bool) (LocalResult, error) {
 	remaining := new(big.Int).Set(amount)
 	var delta big.Int
 	r := LocalResult{InputConsumed: new(big.Int), AmountOut: new(big.Int), FeeAmount: new(big.Int),
@@ -248,7 +251,12 @@ func quoteV3(ctx context.Context, p pools.Pool, amount, limit *big.Int, left boo
 		if left && target.Cmp(limit) < 0 || !left && target.Cmp(limit) > 0 {
 			target = limit
 		}
-		step, err := dex.ComputeV3Step(r.FinalPrice, target, r.FinalLiquidity, remaining, p.Fee)
+		var step dex.V3Step
+		if algebra {
+			step, err = dex.ComputeAlgebraV19Step(r.FinalPrice, target, r.FinalLiquidity, remaining, uint16(p.Fee), left)
+		} else {
+			step, err = dex.ComputeV3Step(r.FinalPrice, target, r.FinalLiquidity, remaining, p.Fee)
+		}
 		if err != nil {
 			return LocalResult{}, err
 		}

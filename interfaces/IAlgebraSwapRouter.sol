@@ -2,14 +2,13 @@
 pragma solidity 0.8.19;
 
 /**
- * @title IAlgebraSwapRouter (minimal Algebra Integral / Camelot V3 SwapRouter interface)
- * @notice Verified against the Camelot V3 (Algebra Integral) deployment on Arbitrum One:
+ * @title IAlgebraSwapRouter (minimal Camelot V3 router interface)
+ * @notice Camelot V3 is documented as Algebra V1.9 Directional Fees on Arbitrum One:
  *         SwapRouter: 0x1F721E2E82F6676FCE4eA07A5958cF098D339e18
  *
- * @dev IMPORTANT DIFFERENCES FROM UNISWAP V3's ISwapRouter (confirmed against Algebra Integral's
- *      periphery SwapRouter.sol source and Algebra's official ISwapRouter API docs):
+ * @dev The V1.9 direction-based-fee reference declares the following router parameters:
  *        - NO `fee` field. Algebra pools are single-pool-per-token-pair with a dynamic fee
- *          determined by the pool's plugin, so there is no fee-tier selection at the router
+ *          determined by the pool's DataStorageOperator, so there is no fee-tier selection at the router
  *          level (contrast with Uniswap V3, which requires selecting a fee tier per call).
  *        - The price-limit field is named `limitSqrtPrice`, not `sqrtPriceLimitX96`.
  *        - `deadline` IS present in this struct (unlike Uniswap's SwapRouter02, which removed

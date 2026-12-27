@@ -22,16 +22,34 @@ func (s MarketSnapshot) BoundedOfflineV3Quote(pool, protocol string, reference c
 }
 
 func (s MarketSnapshot) offlineQuote(pool, protocol string, reference common.Hash, build func(quotes.LocalState) (*quotes.Local, error)) (*quotes.Local, error) {
+	state, err := s.offlineQuoteState(pool, protocol, reference)
+	if err != nil {
+		return nil, err
+	}
+	return build(state)
+}
+
+// BoundedOfflineAlgebraQuote binds an Algebra fee witness to a verified
+// snapshot. This is an offline quote factory with no execution authority.
+func (s MarketSnapshot) BoundedOfflineAlgebraQuote(pool string, witness quotes.AlgebraFeeWitness) (*quotes.LocalAlgebra, error) {
+	state, err := s.offlineQuoteState(pool, quotes.AlgebraV19Directional, quotes.AlgebraV19ReferenceHash())
+	if err != nil {
+		return nil, err
+	}
+	return quotes.NewBoundedOfflineAlgebra(state, witness)
+}
+
+func (s MarketSnapshot) offlineQuoteState(pool, protocol string, reference common.Hash) (quotes.LocalState, error) {
 	if !s.Status.Verified || s.Status.Quarantined || s.Status.Applied.Hash != s.Status.Observed.Hash ||
 		s.Status.Applied.Number != s.Status.Observed.Number {
-		return nil, quotes.ErrLocalIncomplete
+		return quotes.LocalState{}, quotes.ErrLocalIncomplete
 	}
 	for _, p := range s.Pools {
 		if strings.EqualFold(p.Address, pool) && p.LastVerifiedBlock == s.Status.Applied.Number {
-			return build(quotes.LocalState{ChainID: s.ChainID, Deployment: s.Deployment,
+			return quotes.LocalState{ChainID: s.ChainID, Deployment: s.Deployment,
 				Block: s.Status.Applied.Hash, Generation: s.Generation, ProtocolVersion: protocol, ReferenceHash: reference,
-				Verified: s.Status.Verified, Pool: p})
+				Verified: s.Status.Verified, Pool: p}, nil
 		}
 	}
-	return nil, quotes.ErrLocalIncomplete
+	return quotes.LocalState{}, quotes.ErrLocalIncomplete
 }

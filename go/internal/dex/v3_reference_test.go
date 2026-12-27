@@ -28,6 +28,14 @@ func TestV3SolidityReference(t *testing.T) {
 			t.Fatal("invalid case count")
 		}
 	}
+	reversions := runSolidityReference(t, path, 164, func(visit referenceVisitor) { walkReference(n, visit) })
+	t.Logf("seed 60601 tested %d exact-input swap steps, %d matching reverts, 2055 tick ratios", n, reversions)
+}
+
+type referenceVisitor func(int, []byte, func() ([]*big.Int, error))
+
+func runSolidityReference(t *testing.T, path string, width int, walk func(referenceVisitor)) int {
+	t.Helper()
 	dir := t.TempDir()
 	input, err := os.Create(filepath.Join(dir, "input.bin"))
 	if err != nil {
@@ -39,12 +47,12 @@ func TestV3SolidityReference(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	walkReference(n, func(_ int, input []byte, _ func() ([]*big.Int, error)) { emit(input) })
+	walk(func(_ int, input []byte, _ func() ([]*big.Int, error)) { emit(input) })
 	if err := errors.Join(writer.Flush(), input.Close()); err != nil {
 		t.Fatal(err)
 	}
 	outPath := filepath.Join(dir, "output.bin")
-	cmd := exec.Command("node", filepath.Join("..", "..", "..", "docs", "v2", "evidence", "P06", "reference-runner.cjs"), path, input.Name(), outPath)
+	cmd := exec.Command("node", filepath.Join("..", "..", "..", "docs", "v2", "evidence", "P06", "reference-runner.cjs"), path, input.Name(), outPath, strconv.Itoa(width))
 	if detail, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Solidity EVM: %v %s", err, detail)
 	}
@@ -55,7 +63,7 @@ func TestV3SolidityReference(t *testing.T) {
 	defer out.Close()
 	reader := bufio.NewReaderSize(out, 1<<20)
 	var reversions int
-	walkReference(n, func(index int, input []byte, evaluate func() ([]*big.Int, error)) {
+	walk(func(index int, input []byte, evaluate func() ([]*big.Int, error)) {
 		var wire [129]byte
 		if _, err := io.ReadFull(reader, wire[:]); err != nil {
 			t.Fatalf("case %d: %v", index, err)
@@ -66,19 +74,19 @@ func TestV3SolidityReference(t *testing.T) {
 			return
 		}
 		if err != nil || wire[0] != 0 {
-			t.Fatalf("seed 60601 case=%d Go=%v EVM=%d inputs=%x", index, err, wire[0], input)
+			t.Fatalf("case=%d Go=%v EVM=%d inputs=%x", index, err, wire[0], input)
 		}
 		for i, value := range got {
 			want := wire[1+i*32 : 33+i*32]
 			if value.Cmp(new(big.Int).SetBytes(want)) != 0 {
-				t.Fatalf("seed 60601 case=%d field=%d Go=%s EVM=%x inputs=%x", index, i, value, want, input)
+				t.Fatalf("case=%d field=%d Go=%s EVM=%x inputs=%x", index, i, value, want, input)
 			}
 		}
 	})
 	if _, err := reader.ReadByte(); err != io.EOF {
 		t.Fatalf("extra EVM responses: %v", err)
 	}
-	t.Logf("seed 60601 tested %d exact-input swap steps, %d matching reverts, 2055 tick ratios", n, reversions)
+	return reversions
 }
 
 func walkReference(n int, visit func(int, []byte, func() ([]*big.Int, error))) {
