@@ -5,6 +5,8 @@
 
 ## Resume here
 
+**M05 post-implementation verification — BLOCKED; AM04 BLOCKED.** [M05 evidence](docs/v2/evidence/M05/REPORT.md) records durable revisions and stop latches, same-binary observation and remaining combined qualified-daemon and stage-performance gaps. Resume with the bounded offline witnesses listed there. AC09 remains BLOCKED; P10 has not started. M05 is verification of M01–M04, not a new normative development phase.
+
 **M04 offline implementation — AM04 BLOCKED.** [M04 evidence](docs/v2/evidence/M04/REPORT.md) records bounded orchestration and outstanding combined daemon, performance and portability witnesses. Complete those witnesses before AM04 closure. Remaining P09 production qualification requires separate authorization; AC09 remains BLOCKED. Do not start P10.
 
 **M03 offline closure — AM03 PASS:** [M03 evidence](docs/v2/evidence/M03/REPORT.md) records bounded routing, funding-aware selection and the executor compatibility boundary. M04 requires a separate assignment. AC09 and production qualification remain BLOCKED; Algebra tick/fee qualification remains unavailable. No live execution authority is granted.

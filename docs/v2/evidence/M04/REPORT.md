@@ -43,3 +43,7 @@ These component measurements do not measure end-to-end multi-chain overhead. Dif
 Complete the combined daemon fault/recovery witness, stage and memory measurements and static portability inventory before claiming AM04 PASS. Verify qualified economic, deployment and recovery sources and the external Algebra evidence under separately authorized P09 qualification. AC09 remains BLOCKED; P10 has not started.
 
 Revert the M04 implementation and its documentation commits on the feature branch if required. Stop only the affected daemon first, retain all chain journals, unresolved intents and exposure, and revalidate the prior startup configuration. Do not delete or reinterpret transaction recovery state.
+
+## Subsequent verification
+
+[M05](../M05/REPORT.md) adds durable configuration and stop revisions and a same-binary offline process witness. AM04 remains BLOCKED for the combined qualified-daemon recovery and full stage-performance evidence. The historical measurements and test outcomes above remain unchanged.
