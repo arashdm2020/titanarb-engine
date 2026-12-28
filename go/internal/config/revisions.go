@@ -10,18 +10,24 @@ import (
 )
 
 type ProviderProfile struct {
-	Name              string `json:"name"`
-	SecretRef         string `json:"secret_ref"`
-	ChainID           int64  `json:"chain_id"`
-	Priority          int    `json:"priority"`
-	RequestsPerSecond int    `json:"requests_per_second"`
-	TimeoutMillis     int    `json:"timeout_millis"`
-	Enabled           bool   `json:"enabled"`
+	QuotaGroup           string `json:"quota_group,omitempty"`
+	GroupItemsPerMinute  int    `json:"group_items_per_minute,omitempty"`
+	GroupCriticalReserve int    `json:"group_critical_reserve,omitempty"`
+	WebSocketRef         string `json:"websocket_ref,omitempty"`
+	Name                 string `json:"name"`
+	SecretRef            string `json:"secret_ref"`
+	ChainID              int64  `json:"chain_id"`
+	Priority             int    `json:"priority"`
+	RequestsPerSecond    int    `json:"requests_per_second"`
+	TimeoutMillis        int    `json:"timeout_millis"`
+	Enabled              bool   `json:"enabled"`
 }
 type RuntimeConfig struct {
-	Schema    int               `json:"schema"`
-	Chain     ChainProfile      `json:"chain"`
-	Providers []ProviderProfile `json:"providers"`
+	WitnessMaxAgeSeconds int               `json:"witness_max_age_seconds,omitempty"`
+	WitnessRef           string            `json:"witness_ref"`
+	Schema               int               `json:"schema"`
+	Chain                ChainProfile      `json:"chain"`
+	Providers            []ProviderProfile `json:"providers"`
 }
 
 func ParseRuntimeConfig(raw []byte) (RuntimeConfig, error) {
@@ -37,13 +43,22 @@ func ParseRuntimeConfig(raw []byte) (RuntimeConfig, error) {
 	if err := d.Decode(new(any)); err != io.EOF {
 		return c, fmt.Errorf("trailing configuration")
 	}
-	if c.Schema != 1 || c.Chain.Validate(c.Chain.ChainID) != nil || len(c.Providers) == 0 || len(c.Providers) > 64 {
+	if c.WitnessRef == "" || c.Schema != 1 || c.Chain.Validate(c.Chain.ChainID) != nil || len(c.Providers) == 0 || len(c.Providers) > 64 {
 		return c, fmt.Errorf("invalid configuration")
+	}
+	if c.WitnessMaxAgeSeconds < 0 || c.WitnessMaxAgeSeconds > 3600 {
+		return c, fmt.Errorf("invalid witness freshness bound")
 	}
 	seen := map[string]bool{}
 	for _, p := range c.Providers {
 		if p.Name == "" || p.SecretRef == "" || p.ChainID != c.Chain.ChainID || seen[p.Name] || p.RequestsPerSecond < 1 || p.RequestsPerSecond > 10000 || p.TimeoutMillis < 1 || p.TimeoutMillis > 120000 {
 			return c, fmt.Errorf("invalid provider profile")
+		}
+		if p.Priority < 0 || p.GroupItemsPerMinute < 0 || p.GroupCriticalReserve < 0 ||
+			p.GroupCriticalReserve > p.GroupItemsPerMinute ||
+			(p.QuotaGroup == "" && (p.GroupItemsPerMinute != 0 || p.GroupCriticalReserve != 0)) ||
+			(p.QuotaGroup != "" && p.GroupItemsPerMinute == 0) {
+			return c, fmt.Errorf("invalid provider quota")
 		}
 		seen[p.Name] = true
 	}

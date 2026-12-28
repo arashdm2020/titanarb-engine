@@ -52,6 +52,13 @@ import (
 )
 
 func main() {
+	if path := os.Getenv("TITANARB_RUNTIME_BUNDLE"); path != "" {
+		if err := runRuntimeBundle(path); err != nil {
+			fmt.Fprintln(os.Stderr, "runtime bundle failed")
+			os.Exit(1)
+		}
+		return
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "configuration error:", err)

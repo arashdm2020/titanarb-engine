@@ -226,6 +226,7 @@ func NewManagedWithBudgets(configs []ProviderConfig, readTargetRPS, premiumRPS, 
 }
 
 type ProviderConfig struct {
+	TimeoutMillis        int
 	Name                 string
 	HTTP                 string
 	MaxRPS               int
@@ -598,6 +599,11 @@ func (c *Client) callOnceNoFailover(ctx context.Context, method string, body []b
 }
 
 func (c *Client) callProvider(ctx context.Context, provider *providerState, body []byte, out any) error {
+	if provider.cfg.TimeoutMillis > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(provider.cfg.TimeoutMillis)*time.Millisecond)
+		defer cancel()
+	}
 	c.mu.Lock()
 	provider.inflight++
 	c.mu.Unlock()

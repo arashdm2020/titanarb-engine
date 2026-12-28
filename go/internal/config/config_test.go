@@ -237,7 +237,7 @@ func TestChainProfileIsolation(t *testing.T) {
 
 func TestRevisionRejectAndRollback(t *testing.T) {
 	var s RevisionStore
-	raw := []byte(`{"schema":1,"chain":{"Version":1,"ChainID":31337,"ReceiptFormat":"evm-receipts-v1"},"providers":[{"name":"mock","secret_ref":"env:MOCK","chain_id":31337,"priority":1,"requests_per_second":2,"timeout_millis":1000,"enabled":true}]}`)
+	raw := []byte(`{"schema":1,"witness_ref":"env:WITNESS","chain":{"Version":1,"ChainID":31337,"ReceiptFormat":"evm-receipts-v1"},"providers":[{"name":"mock","secret_ref":"env:MOCK","chain_id":31337,"priority":1,"requests_per_second":2,"timeout_millis":1000,"enabled":true}]}`)
 	if err := s.Activate(raw); err != nil {
 		t.Fatal(err)
 	}

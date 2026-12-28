@@ -3,8 +3,11 @@ package websocket
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"github.com/ethereum/go-ethereum/common"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -27,6 +30,7 @@ type Client struct {
 	active     int
 	log        *logger.Logger
 	metrics    *metrics.Metrics
+	validate   func(context.Context, *websocket.Conn) error
 	connected  atomic.Bool
 	observer   func(string, map[string]any)
 	observerMu sync.RWMutex
@@ -128,6 +132,17 @@ func (c *Client) Start(ctx context.Context) <-chan NewBlockEvent {
 				delay = next(delay)
 				reconnecting = true
 				continue
+			}
+			if c.validate != nil {
+				if err := c.validate(ctx, conn); err != nil {
+					_ = conn.Close()
+					c.markFailed("identity")
+					if !sleep(ctx, delay) {
+						return
+					}
+					delay = next(delay)
+					continue
+				}
 			}
 			subscription, err := subscribe(ctx, conn)
 			if err != nil {
@@ -269,6 +284,13 @@ func subscribe(ctx context.Context, conn *websocket.Conn) (string, error) {
 	_ = conn.SetReadDeadline(time.Time{})
 	return response.Result, nil
 }
+
+// CheckSubscription establishes that a replacement supports newHeads before
+// activation. Closing the probe connection releases the temporary subscription.
+func CheckSubscription(ctx context.Context, conn *websocket.Conn) error {
+	_, err := subscribe(ctx, conn)
+	return err
+}
 func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscription string, out chan<- NewBlockEvent) error {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
@@ -350,4 +372,103 @@ func next(d time.Duration) time.Duration {
 		return 30 * time.Second
 	}
 	return d * 2
+}
+
+// StartReloadable replaces subscriptions as a unit. The caller must reconcile
+// missed heads through canonical HTTP backfill after each replacement.
+func StartReloadable(ctx context.Context, endpoints func() []Endpoint, changes <-chan struct{}, log *logger.Logger, m *metrics.Metrics, validate func(context.Context, *websocket.Conn) error) <-chan NewBlockEvent {
+	out := make(chan NewBlockEvent, 16)
+	go func() {
+		defer close(out)
+		for ctx.Err() == nil {
+			run, cancel := context.WithCancel(ctx)
+			client := NewManaged(endpoints(), log, m)
+			client.validate = validate
+			events := client.Start(run)
+			restart := false
+			for !restart {
+				select {
+				case <-ctx.Done():
+					cancel()
+					if events != nil {
+						for range events {
+						}
+					}
+					return
+				case <-changes:
+					restart = true
+				case e, ok := <-events:
+					if !ok {
+						events = nil
+						continue
+					}
+					select {
+					case out <- e:
+					case <-run.Done():
+					case <-changes:
+						restart = true
+					}
+				}
+			}
+			cancel()
+			if events != nil {
+				for range events {
+				}
+			}
+		}
+	}()
+	return out
+}
+
+// CheckIdentity verifies the socket's chain and head against a trusted witness
+// before subscribing. The subscription's subsequent blocks still require
+// canonical HTTP verification and gap recovery by the consumer.
+func CheckIdentity(ctx context.Context, conn *websocket.Conn, chain int64, verify func(context.Context, uint64, common.Hash) error) error {
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	deadline := time.Now().Add(5 * time.Second)
+	_ = conn.SetReadDeadline(deadline)
+	_ = conn.SetWriteDeadline(deadline)
+	call := func(id int, method string, params []any, result any) error {
+		if err := conn.WriteJSON(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
+			return err
+		}
+		var reply struct {
+			ID     int             `json:"id"`
+			Result json.RawMessage `json:"result"`
+			Error  json.RawMessage `json:"error"`
+		}
+		if err := conn.ReadJSON(&reply); err != nil {
+			return err
+		}
+		if reply.ID != id || len(reply.Error) > 0 && string(reply.Error) != "null" {
+			return errors.New("invalid socket response")
+		}
+		return json.Unmarshal(reply.Result, result)
+	}
+	var id string
+	if err := call(1, "eth_chainId", []any{}, &id); err != nil {
+		return err
+	}
+	n, err := strconv.ParseUint(strings.TrimPrefix(id, "0x"), 16, 64)
+	if err != nil || n != uint64(chain) {
+		return errors.New("socket chain mismatch")
+	}
+	var block struct {
+		Number string `json:"number"`
+		Hash   string `json:"hash"`
+	}
+	if err := call(2, "eth_getBlockByNumber", []any{"latest", false}, &block); err != nil {
+		return err
+	}
+	height, err := strconv.ParseUint(strings.TrimPrefix(block.Number, "0x"), 16, 64)
+	if err != nil || !common.IsHexHash(block.Hash) || verify == nil {
+		return errors.New("invalid socket head")
+	}
+	if err = verify(ctx, height, common.HexToHash(block.Hash)); err != nil {
+		return err
+	}
+	_ = conn.SetReadDeadline(time.Time{})
+	_ = conn.SetWriteDeadline(time.Time{})
+	return nil
 }

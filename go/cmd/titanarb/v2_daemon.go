@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/gorilla/websocket"
 	"github.com/titanarb/titanarb-go/internal/config"
 	"github.com/titanarb/titanarb-go/internal/execution"
 	"github.com/titanarb/titanarb-go/internal/logger"
@@ -298,6 +299,10 @@ func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *
 	if err != nil {
 		return err
 	}
+	return runV2DaemonMarket(ctx, cfg, mc, client, m, log, dir, scoped)
+}
+
+func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketConfig, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, scoped *runtimev2.RuntimeContext) error {
 	services := v2Services{}
 	if scoped != nil {
 		services.State = scoped.State
@@ -309,7 +314,22 @@ func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	w := ws.NewManaged(wssEndpoints(cfg), log, m)
-	events := w.Start(ctx)
+	var events <-chan ws.NewBlockEvent
+	if scoped != nil {
+		go func() {
+			select {
+			case <-scoped.Done():
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+		events = ws.StartReloadable(ctx, scoped.WebSocketEndpoints, scoped.Changes(), log, m,
+			func(ctx context.Context, conn *websocket.Conn) error {
+				return ws.CheckIdentity(ctx, conn, scoped.Chain, scoped.ValidateHead)
+			})
+	} else {
+		events = w.Start(ctx)
+	}
 	wake := make(chan struct{}, 1)
 	done := make(chan struct{})
 	go func() {
