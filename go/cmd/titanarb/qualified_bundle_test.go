@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"math/big"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/config"
 	"github.com/titanarb/titanarb-go/internal/execution"
 	"github.com/titanarb/titanarb-go/internal/market"
+	"github.com/titanarb/titanarb-go/internal/orchestration"
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/quotes"
@@ -69,6 +71,115 @@ func testQualifiedBundle(t *testing.T, path string, entries []bundleEntry, profi
 	input, send := io.Pipe()
 	receive, output := io.Pipe()
 	done := make(chan error, 1)
+	services := qualifiedServices(t, ctx, entries, profiles, failed)
+	defer func() {
+		cancel()
+		_ = send.Close()
+		_ = receive.Close()
+		_ = input.Close()
+		_ = output.Close()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Error("qualified bundle did not stop")
+		}
+	}()
+	go func() {
+		defer output.Close()
+		done <- runRuntimeBundleControlled(ctx, path, input, output, services)
+	}()
+	enc, dec := json.NewEncoder(send), json.NewDecoder(receive)
+	waitChains := func(want map[int64]bool) {
+		t.Helper()
+		deadline := time.Now().Add(40 * time.Second)
+		for ctx.Err() == nil && time.Now().Before(deadline) {
+			if err := enc.Encode(map[string]any{"chain": 0, "operation": "global_inspect", "token": "fixture"}); err != nil {
+				t.Fatal(err)
+			}
+			var reply map[string]json.RawMessage
+			if err := dec.Decode(&reply); err != nil || string(reply["ok"]) != "true" {
+				t.Fatal("inspection failed", err)
+			}
+			var data struct{ Recommendations []struct{ Chain int64 } }
+			if json.Unmarshal(reply["config"], &data) != nil {
+				t.Fatal("invalid inspection")
+			}
+			got := map[int64]bool{}
+			for _, r := range data.Recommendations {
+				got[r.Chain] = true
+			}
+			match := len(got) == len(want)
+			for id := range want {
+				match = match && got[id]
+			}
+			if match {
+				return
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		t.Fatal("qualified daemon recommendations did not converge", ctx.Err())
+	}
+	waitChains(map[int64]bool{42161: true, 1: true, 8453: true})
+	var bundle struct {
+		Policy orchestration.Policy `json:"orchestration"`
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || json.Unmarshal(raw, &bundle) != nil {
+		t.Fatal("invalid fixture policy", err)
+	}
+	control := func(op string, policy *orchestration.Policy) json.RawMessage {
+		t.Helper()
+		req := map[string]any{"chain": 0, "operation": op, "token": "fixture"}
+		if policy != nil {
+			req["config"] = policy
+		}
+		if err := enc.Encode(req); err != nil {
+			t.Fatal(err)
+		}
+		var reply map[string]json.RawMessage
+		if err := dec.Decode(&reply); err != nil || string(reply["ok"]) != "true" {
+			t.Fatal("reporting control failed", op, err)
+		}
+		return reply["config"]
+	}
+	type view struct {
+		Recommendations []orchestration.Selection
+		Reports         []orchestration.ReportedSelection
+	}
+	var baseline view
+	if json.Unmarshal(control("global_inspect", nil), &baseline) != nil {
+		t.Fatal("invalid baseline")
+	}
+	for _, rate := range []struct {
+		currency, usd string
+		precision     int
+	}{
+		{"USD", "1", 2}, {"EUR", "5/4", 2}, {"IRR", "1/500000", 0},
+	} {
+		p := bundle.Policy
+		p.Reporting = &orchestration.ReportingPolicy{Currency: rate.currency, Precision: rate.precision,
+			USDPerUnit: rate.usd, Source: "fixture", Revision: fixtureHash(10), ObservedAt: time.Now().UTC(), MaxAgeSeconds: 3600}
+		control("global_update", &p)
+		var got view
+		if json.Unmarshal(control("global_inspect", nil), &got) != nil || len(got.Reports) != 3 ||
+			len(got.Recommendations) != len(baseline.Recommendations) {
+			t.Fatal("missing reports", rate.currency)
+		}
+		for i, r := range got.Reports {
+			if !r.Available || r.Currency != rate.currency || r.Precision != rate.precision ||
+				got.Recommendations[i] != baseline.Recommendations[i] {
+				t.Fatal("reporting changed allocation", rate.currency)
+			}
+		}
+	}
+	control("global_rollback", nil)
+	fail()
+	fail()
+	waitChains(map[int64]bool{1: true, 8453: true})
+}
+
+func qualifiedServices(t *testing.T, ctx context.Context, entries []bundleEntry, profiles []config.RuntimeConfig, failed func(int64) bool) func(int64) v2Services {
+	t.Helper()
 	type fixture struct {
 		state *market.CanonicalState
 		costs []common.Hash
@@ -112,88 +223,43 @@ func testQualifiedBundle(t *testing.T, path string, entries []bundleEntry, profi
 		}
 		fixtures[chain] = f
 	}
-	defer func() {
-		cancel()
-		_ = send.Close()
-		_ = receive.Close()
-		_ = input.Close()
-		_ = output.Close()
-		select {
-		case <-done:
-		case <-time.After(10 * time.Second):
-			t.Error("qualified bundle did not stop")
-		}
-	}()
-	go func() {
-		defer output.Close()
-		done <- runRuntimeBundleControlled(ctx, path, input, output, func(chain int64) v2Services {
-			f := fixtures[chain]
-			return v2Services{State: f.state, Evidence: orchestrationEvidence{chain},
-				OpenRecovery: func() (*runtimev2.ExecutionSession, error) {
-					l, err := execution.OpenLifecycle(f.path, chain, fixtureAddress(700), execution.RiskLimits{
-						Version: fixtureHash(1), MaxBorrow: map[common.Address]*big.Int{fixtureAddress(1): big.NewInt(1000000)},
-						MaxGas: big.NewInt(2000), MaxLoss: big.NewInt(5000), MaxInflight: 3, MaxFailures: 2})
-					if err != nil {
-						return nil, err
+	return func(chain int64) v2Services {
+		f := fixtures[chain]
+		return v2Services{State: f.state, Evidence: orchestrationEvidence{chain},
+			OpenRecovery: func() (*runtimev2.ExecutionSession, error) {
+				signer := fixtureAddress(700)
+				if raw, err := os.ReadFile(f.path + ".signer"); err == nil {
+					signer = common.HexToAddress(string(raw))
+				}
+				l, err := execution.OpenLifecycle(f.path, chain, signer, execution.RiskLimits{
+					Version: fixtureHash(1), MaxBorrow: map[common.Address]*big.Int{fixtureAddress(1): big.NewInt(1000000)},
+					MaxGas: big.NewInt(2000), MaxLoss: big.NewInt(5000), MaxInflight: 3, MaxFailures: 2})
+				if err != nil {
+					return nil, err
+				}
+				return &runtimev2.ExecutionSession{Lifecycle: l, Receipts: fixtureReceipt{path: f.path}}, nil
+			},
+			Economics: func(_ context.Context, h market.HeadObservation, _ []pools.Pool) (market.OfflineEconomics, error) {
+				if failed(chain) {
+					return market.OfflineEconomics{}, errors.New("fixture economics unavailable")
+				}
+				now := time.Now().UTC()
+				e := market.OfflineEconomics{Now: now, MaxPriceAge: time.Hour, Floor: 10, SlippageBPS: 50,
+					RiskVersion: fixtureHash(1), GasVersion: fixtureHash(2), Prices: map[common.Address]pricing.Rate{},
+					Funding: map[common.Address]market.OfflineFunding{}, Costs: map[common.Hash]market.OfflineCost{}}
+				for _, a := range []common.Address{{}, fixtureAddress(1)} {
+					dec := uint8(6)
+					if a == (common.Address{}) {
+						dec = 18
 					}
-					return &runtimev2.ExecutionSession{Lifecycle: l, Receipts: unavailableFixtureReceipt{}}, nil
-				},
-				Economics: func(_ context.Context, h market.HeadObservation, _ []pools.Pool) (market.OfflineEconomics, error) {
-					if failed(chain) {
-						return market.OfflineEconomics{}, errors.New("fixture economics unavailable")
-					}
-					now := time.Now().UTC()
-					e := market.OfflineEconomics{Now: now, MaxPriceAge: time.Hour, Floor: 10, SlippageBPS: 50,
-						RiskVersion: fixtureHash(1), GasVersion: fixtureHash(2), Prices: map[common.Address]pricing.Rate{},
-						Funding: map[common.Address]market.OfflineFunding{}, Costs: map[common.Hash]market.OfflineCost{}}
-					for _, a := range []common.Address{{}, fixtureAddress(1)} {
-						dec := uint8(6)
-						if a == (common.Address{}) {
-							dec = 18
-						}
-						e.Prices[a] = pricing.Rate{Asset: pricing.Asset{ChainID: chain, Address: a, Decimals: dec},
-							USDBound: big.NewRat(chain+1000, 1001), UpdatedAt: now, Source: "fixture"}
-					}
-					e.Funding[fixtureAddress(1)] = market.OfflineFunding{Amount: big.NewInt(10000), Available: big.NewInt(1000000), RiskCap: big.NewInt(1000000), PremiumBPS: 5}
-					for _, id := range f.costs {
-						e.Costs[id] = market.OfflineCost{L1: big.NewInt(1000000000000), L2: big.NewInt(2000000000000), Calibration: fixtureHash(1), Block: h.Hash}
-					}
-					return e, nil
-				}}
-		})
-	}()
-	enc, dec := json.NewEncoder(send), json.NewDecoder(receive)
-	waitChains := func(want map[int64]bool) {
-		t.Helper()
-		deadline := time.Now().Add(40 * time.Second)
-		for ctx.Err() == nil && time.Now().Before(deadline) {
-			if err := enc.Encode(map[string]any{"chain": 0, "operation": "global_inspect", "token": "fixture"}); err != nil {
-				t.Fatal(err)
-			}
-			var reply map[string]json.RawMessage
-			if err := dec.Decode(&reply); err != nil || string(reply["ok"]) != "true" {
-				t.Fatal("inspection failed", err)
-			}
-			var data struct{ Recommendations []struct{ Chain int64 } }
-			if json.Unmarshal(reply["config"], &data) != nil {
-				t.Fatal("invalid inspection")
-			}
-			got := map[int64]bool{}
-			for _, r := range data.Recommendations {
-				got[r.Chain] = true
-			}
-			match := len(got) == len(want)
-			for id := range want {
-				match = match && got[id]
-			}
-			if match {
-				return
-			}
-			time.Sleep(200 * time.Millisecond)
-		}
-		t.Fatal("qualified daemon recommendations did not converge", ctx.Err())
+					e.Prices[a] = pricing.Rate{Asset: pricing.Asset{ChainID: chain, Address: a, Decimals: dec},
+						USDBound: big.NewRat(chain+1000, 1001), UpdatedAt: now, Source: "fixture"}
+				}
+				e.Funding[fixtureAddress(1)] = market.OfflineFunding{Amount: big.NewInt(10000), Available: big.NewInt(1000000), RiskCap: big.NewInt(1000000), PremiumBPS: 5}
+				for _, id := range f.costs {
+					e.Costs[id] = market.OfflineCost{L1: big.NewInt(1000000000000), L2: big.NewInt(2000000000000), Calibration: fixtureHash(1), Block: h.Hash}
+				}
+				return e, nil
+			}}
 	}
-	waitChains(map[int64]bool{42161: true, 1: true, 8453: true})
-	fail()
-	waitChains(map[int64]bool{1: true, 8453: true})
 }

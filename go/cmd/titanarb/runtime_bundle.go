@@ -119,7 +119,9 @@ func (c *chainControls) serve(ctx context.Context, in io.Reader, out io.Writer) 
 				} else {
 					switch req.Operation {
 					case "global_inspect":
-						result, _ = json.Marshal(map[string]any{"inspection": c.coordinator.Inspect(), "recommendations": c.coordinator.Allocate(time.Now()), "audit": c.journal.State().Audit})
+						now := time.Now()
+						selections := c.coordinator.Allocate(now)
+						result, _ = json.Marshal(map[string]any{"inspection": c.coordinator.Inspect(), "recommendations": selections, "reports": c.coordinator.ReportSelections(selections, now), "audit": c.journal.State().Audit})
 					case "global_stop":
 						err = c.changeStop(0, true, func() error { c.coordinator.Stop(true); return nil })
 					case "global_resume":

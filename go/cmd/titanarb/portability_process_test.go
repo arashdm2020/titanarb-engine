@@ -270,6 +270,21 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 	t.Setenv("M05_GLOBAL", "fixture")
 	initialPolicy := orchestration.DefaultPolicy()
 	initialPolicy.RPCPerSecond, initialPolicy.ChainRPCPerSecond = 1000, 500
+	if os.Getenv("TITANARB_M05_RECOVERY_ONLY") == "1" {
+		for i := range stats {
+			stats[i].head.Store(10)
+			stats[i].qualified.Store(true)
+			profiles[i].Market.Assets[0].PriceSource = "fixture"
+			profiles[i].Market.Deployments[0].FeeTiers = []uint32{3000, 10000}
+			profiles[i].Market.Deployments[0].ExecutionEnabled = true
+			entries[i].Profile = write(fmt.Sprintf("qualified-profile-%d.json", i), profiles[i])
+			entries[i].Directory = filepath.Join(dir, fmt.Sprintf("recovery-state-%d", i))
+		}
+		bundle := write("recovery-bundle.json", map[string]any{"version": 1, "orchestration": initialPolicy,
+			"control_token_ref": "env:M05_GLOBAL", "chains": entries})
+		testRecoveryClosure(t, dir, bundle, entries, profiles, func() { stats[2].head.Store(11) })
+		return
+	}
 	bundle := write("bundle.json", map[string]any{"version": 1, "orchestration": initialPolicy, "control_token_ref": "env:M05_GLOBAL", "chains": entries})
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
@@ -346,6 +361,8 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 	p := initialPolicy
 	p.PlanningSlots = 1
 	p.PerChainSlots = 1
+	p.Reporting = &orchestration.ReportingPolicy{Currency: "EUR", Precision: 2, USDPerUnit: "5/4",
+		Source: "offline fixture", Revision: fixtureHash(10), ObservedAt: time.Now().UTC(), MaxAgeSeconds: 3600}
 	control(enc, dec, 0, "global_update", p)
 	control(enc, dec, 1, "pause", nil)
 	control(enc, dec, 0, "global_stop", nil)
@@ -434,7 +451,7 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 	_ = log.Close()
 	cmd, enc, dec, log = start()
 	reply := control(enc, dec, 0, "global_inspect", nil)
-	if !strings.Contains(string(reply["config"]), `"planning_slots":1`) {
+	if !strings.Contains(string(reply["config"]), `"planning_slots":1`) || !strings.Contains(string(reply["config"]), `"currency":"EUR"`) {
 		t.Fatal("persisted policy missing after restart")
 	}
 	var inspection struct {
@@ -452,6 +469,10 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 		t.Fatal("global resume cleared scoped stop")
 	}
 	control(enc, dec, 0, "global_rollback", nil)
+	reply = control(enc, dec, 0, "global_inspect", nil)
+	if strings.Contains(string(reply["config"]), `"currency":"EUR"`) {
+		t.Fatal("reporting rollback did not restore previous revision")
+	}
 	deadline = time.Now().Add(30 * time.Second)
 	for {
 		req := map[string]any{"chain": int64(1), "operation": "inspect", "token": "fixture"}
@@ -532,4 +553,12 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 		stats[1].head.Store(11)
 		stats[2].head.Store(11)
 	})
+	for i := range stats {
+		stats[i].failure.Store(0)
+		stats[i].head.Store(10)
+		entries[i].Directory = filepath.Join(dir, fmt.Sprintf("recovery-state-%d", i))
+	}
+	recoveryBundle := write("recovery-bundle.json", map[string]any{"version": 1, "orchestration": initialPolicy,
+		"control_token_ref": "env:M05_GLOBAL", "chains": entries})
+	testRecoveryClosure(t, dir, recoveryBundle, entries, profiles, func() { stats[2].head.Store(11) })
 }

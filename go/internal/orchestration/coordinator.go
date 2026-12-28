@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"math/big"
+	"reflect"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,25 +25,85 @@ var ErrStale = errors.New("superseded evidence")
 
 // Policy limits are operational bounds, not economic policy or signing authority.
 type Policy struct {
-	Version                int            `json:"version"`
-	MaxOpportunities       int            `json:"max_opportunities"`
-	PlanningSlots          int            `json:"planning_slots"`
-	PerChainSlots          int            `json:"per_chain_slots"`
-	RPCPerSecond           int            `json:"rpc_per_second"`
-	ChainRPCPerSecond      int            `json:"chain_rpc_per_second"`
-	GroupRPCPerSecond      map[string]int `json:"group_rpc_per_second"`
-	AllocationUnits        int            `json:"allocation_units"`
-	ChainAllocationUnits   int            `json:"chain_allocation_units"`
-	MemoryBudgetBytes      int64          `json:"memory_budget_bytes"`
-	ChainMemoryBudgetBytes int64          `json:"chain_memory_budget_bytes"`
-	PlanningBytesPerSlot   int64          `json:"planning_bytes_per_slot"`
-	PriorityBurst          int            `json:"priority_burst"`
+	Reporting              *ReportingPolicy `json:"reporting,omitempty"`
+	Version                int              `json:"version"`
+	MaxOpportunities       int              `json:"max_opportunities"`
+	PlanningSlots          int              `json:"planning_slots"`
+	PerChainSlots          int              `json:"per_chain_slots"`
+	RPCPerSecond           int              `json:"rpc_per_second"`
+	ChainRPCPerSecond      int              `json:"chain_rpc_per_second"`
+	GroupRPCPerSecond      map[string]int   `json:"group_rpc_per_second"`
+	AllocationUnits        int              `json:"allocation_units"`
+	ChainAllocationUnits   int              `json:"chain_allocation_units"`
+	MemoryBudgetBytes      int64            `json:"memory_budget_bytes"`
+	ChainMemoryBudgetBytes int64            `json:"chain_memory_budget_bytes"`
+	PlanningBytesPerSlot   int64            `json:"planning_bytes_per_slot"`
+	PriorityBurst          int              `json:"priority_burst"`
+}
+
+// ReportingPolicy is presentation-only. USDPerUnit is an exact rational
+// expressed as a decimal or fraction, with an independently supplied revision.
+type ReportingPolicy struct {
+	Currency      string      `json:"currency"`
+	Precision     int         `json:"precision"`
+	USDPerUnit    string      `json:"usd_per_unit"`
+	Source        string      `json:"source"`
+	Revision      common.Hash `json:"revision"`
+	ObservedAt    time.Time   `json:"observed_at"`
+	MaxAgeSeconds int64       `json:"max_age_seconds"`
+}
+
+func (r *ReportingPolicy) rate(now time.Time) (*big.Rat, bool) {
+	if r == nil || len(r.Currency) != 3 || strings.ToUpper(r.Currency) != r.Currency ||
+		r.Precision < 0 || r.Precision > 18 || len(r.USDPerUnit) > 160 ||
+		r.Source == "" || len(r.Source) > 128 || r.Revision == (common.Hash{}) ||
+		r.ObservedAt.IsZero() || r.MaxAgeSeconds < 1 || r.MaxAgeSeconds > 86400*30 {
+		return nil, false
+	}
+	for _, c := range r.Currency {
+		if c < 'A' || c > 'Z' {
+			return nil, false
+		}
+	}
+	// Restrict the grammar before big.Rat parsing. In particular, scientific
+	// notation can request an arbitrarily large exponent in a short string.
+	digits, separators := 0, 0
+	for _, c := range r.USDPerUnit {
+		switch {
+		case c >= '0' && c <= '9':
+			digits++
+		case c == '/' || c == '.':
+			separators++
+		default:
+			return nil, false
+		}
+	}
+	if digits == 0 || digits > 78 || separators > 1 {
+		return nil, false
+	}
+	v, ok := new(big.Rat).SetString(r.USDPerUnit)
+	if !ok || v.Sign() <= 0 || v.Num().BitLen() > 256 || v.Denom().BitLen() > 256 ||
+		now.Before(r.ObservedAt) || now.Sub(r.ObservedAt) > time.Duration(r.MaxAgeSeconds)*time.Second {
+		return nil, false
+	}
+	return v, true
+}
+
+func (r *ReportingPolicy) validConfig() bool {
+	if r == nil {
+		return true
+	}
+	_, ok := r.rate(r.ObservedAt)
+	return ok
 }
 
 func DefaultPolicy() Policy {
 	return Policy{Version: 1, MaxOpportunities: 4096, PlanningSlots: 2, PerChainSlots: 1, RPCPerSecond: 100, ChainRPCPerSecond: 20, GroupRPCPerSecond: map[string]int{}, AllocationUnits: 30000000, ChainAllocationUnits: 15000000, MemoryBudgetBytes: 256 << 20, ChainMemoryBudgetBytes: 128 << 20, PlanningBytesPerSlot: 64 << 20, PriorityBurst: 2}
 }
 func (p Policy) valid() bool {
+	if !p.Reporting.validConfig() {
+		return false
+	}
 	if p.AllocationUnits > 1<<40 {
 		return false
 	}
@@ -63,11 +125,53 @@ func (p Policy) valid() bool {
 }
 func ownPolicy(p Policy) Policy {
 	q := p
+	if p.Reporting != nil {
+		r := *p.Reporting
+		q.Reporting = &r
+	}
 	q.GroupRPCPerSecond = make(map[string]int, len(p.GroupRPCPerSecond))
 	for k, v := range p.GroupRPCPerSecond {
 		q.GroupRPCPerSecond[k] = v
 	}
 	return q
+}
+
+// A reporting revision must never invalidate or alter execution evidence.
+func sameOperationalPolicy(a, b Policy) bool {
+	a.Reporting, b.Reporting = nil, nil
+	return reflect.DeepEqual(a, b)
+}
+
+type ReportedSelection struct {
+	ID        common.Hash `json:"id"`
+	Chain     int64       `json:"chain"`
+	Currency  string      `json:"currency"`
+	Amount    string      `json:"amount,omitempty"`
+	Precision int         `json:"precision"`
+	Revision  common.Hash `json:"revision"`
+	Available bool        `json:"available"`
+}
+
+// ReportSelections converts already-ranked USD values for display. An expired
+// rate leaves the report unavailable and has no effect on allocation.
+func (c *Coordinator) ReportSelections(items []Selection, now time.Time) []ReportedSelection {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r := c.policy.Reporting
+	if r == nil {
+		return nil
+	}
+	rate, valid := r.rate(now)
+	out := make([]ReportedSelection, 0, len(items))
+	for _, item := range items {
+		v := ReportedSelection{ID: item.ID, Chain: item.Chain, Currency: r.Currency, Precision: r.Precision, Revision: r.Revision}
+		if usd, ok := new(big.Rat).SetString(item.USD); ok && valid {
+			amount, _ := Report(usd, rate)
+			v.Amount, v.Available = amount.FloatString(r.Precision), true
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 // Evidence describes a conservative USD valuation of already net-of-cost
@@ -699,10 +803,14 @@ func (c *Coordinator) Update(p Policy) error {
 		return errors.New("RPC budget smaller than configured chain count")
 	}
 	old := c.policy
+	operationalChange := !sameOperationalPolicy(old, p)
 	c.previous = &old
 	c.policy = ownPolicy(p)
 	c.revision++
 	c.record("update")
+	if !operationalChange {
+		return nil
+	}
 	for id, s := range c.chains {
 		resetWork(s)
 		s.serial++
@@ -747,6 +855,9 @@ func (c *Coordinator) Rollback() error {
 	c.previous = &old
 	c.revision++
 	c.record("rollback")
+	if sameOperationalPolicy(old, c.policy) {
+		return nil
+	}
 	for id, s := range c.chains {
 		resetWork(s)
 		s.serial++

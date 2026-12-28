@@ -230,6 +230,8 @@ func (f *offlineFrame) evaluate(ctx context.Context, c routes.Candidate) Discove
 			return fail(decisiontrace.LocalQuoteFailure)
 		}
 	}
+	endEconomics := decisiontrace.Start(ctx, "economic_evaluation", "offline")
+	defer endEconomics()
 	expected, err := terms.Evaluate(amount, out, premium)
 	if err != nil {
 		return fail(decisiontrace.UnknownEconomics)

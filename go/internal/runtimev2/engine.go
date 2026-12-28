@@ -96,10 +96,12 @@ func (e *Engine) advanceObserved(ctx context.Context, h market.HeadObservation, 
 	clear(e.plans)
 	clear(e.issued)
 	e.mu.Unlock()
+	endState := decisiontrace.Start(ctx, "canonical_state", "local")
 	head, err := e.state.AdvanceAt(ctx, universe, h)
 	if errors.Is(err, market.ErrStateGap) {
 		err = e.state.Resynchronize(ctx, head, universe)
 	}
+	endState()
 	if err != nil {
 		return err
 	}
@@ -107,7 +109,9 @@ func (e *Engine) advanceObserved(ctx context.Context, h market.HeadObservation, 
 	if !status.Verified || status.Applied.Hash != h.Hash || status.Observed.Hash != h.Hash {
 		return errors.New("canonical publication superseded")
 	}
+	endIndex := decisiontrace.Start(ctx, "discovery_publication", "local")
 	_, err = e.discovery.Publish(ctx, policy, economics)
+	endIndex()
 	return err
 }
 
@@ -195,7 +199,9 @@ func (e *Engine) PlanCycle(ctx context.Context, maxCandidates int, cycle *optimi
 	if maxCandidates < 1 || maxCandidates > e.maxPlans || cycle == nil {
 		return out, errors.New("invalid planning budget")
 	}
+	endDiscovery := decisiontrace.Start(ctx, "discovery_evaluation", "local")
 	p, err := e.discovery.Run(ctx)
+	endDiscovery()
 	out.Discovery = p
 	if err != nil {
 		return out, err
@@ -297,7 +303,9 @@ func (e *Engine) PlanCycle(ctx context.Context, maxCandidates int, cycle *optimi
 				break
 			}
 			opts.Cycle = cycle
+			endSizing := decisiontrace.Start(ctx, "local_sizing", "local")
 			sized, err := e.discovery.SizeCandidate(ctx, r.Current.Candidate, opts)
+			endSizing()
 			if err != nil || sized.Reason == decisiontrace.OptimizationBudget {
 				complete = false
 				break
@@ -309,7 +317,9 @@ func (e *Engine) PlanCycle(ctx context.Context, maxCandidates int, cycle *optimi
 				complete = false
 				break
 			}
+			endQuote := decisiontrace.Start(ctx, "execution_quote", "local")
 			q, err := e.discovery.QuoteForExecution(ctx, sized, opts.Funding)
+			endQuote()
 			if err != nil {
 				complete = false
 				break
