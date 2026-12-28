@@ -1,5 +1,34 @@
 # AC09 — public RPC qualification continuation
 
+## Current continuation - provider capability review
+
+Checkpoint 6a77c7a394aa6b383cf57be5e651fb7471263b82. AC09, AM04 and M05 remain BLOCKED; P10 NOT STARTED. Public documentation was reviewed on 2026-12-28. No new blockchain RPC items were sent: 193/294 used, 101 remaining, USD 0. No source changes. The previous captures and validation below remain applicable.
+
+### Provider decision
+
+| Provider | Documented access and limitations | Qualification decision |
+|---|---|---|
+| [PublicNode Arbitrum](https://arbitrum.publicnode.com/) | Shared keyless RPC is free; historical state requires a free Allnodes token. The keyless request previously returned 403. No published guarantee found for historical proofs, EIP-1898 or prestateTracer on that token. | Conditional candidate only. Create an [Allnodes account](https://www.allnodes.com/), open PublicNode Tokens and generate a token. Confirm applicable limits and methods before use. |
+| [NodeFlare](https://nodeflare.app/chains/arbitrum) | Keyed Arbitrum endpoint lists proof and debug methods; [Free](https://nodeflare.app/pricing) advertises USD 0, 3M CU/month and 10 requests/s. [Method weights](https://nodeflare.app/docs/rate-limits) list proof 20 CU and debug 100 CU. Keyless historical proof failed; debug requires a key. Exact historical proof depth, EIP-1898 and prestateTracer on this chain are unverified. | Conditional candidate for proof and trace, not independently qualified. [Register](https://nodeflare.app/sign-up), select Free without payment or top-up, create an Arbitrum One endpoint using the [setup guide](https://nodeflare.app/docs/quick-start). Confirm remaining CU and hard quota behavior in the account. |
+| [SolidRPC](https://solidrpc.io/docs/chains/arbitrum-one) | Arbitrum docs limit proofs to 96 blocks behind head; historical calls and traces are listed. [Public access](https://solidrpc.io/docs/public-rpc) has separate restrictions; earlier public route hit 429. [Free plan](https://solidrpc.io/docs/pricing) advertises 10K responses/day, 10 calls/s, one unit per method. | No old proof at block 250000000 on documented route. Account registration cannot remove the documented proof window. Do not retry the rate-limited public route. |
+| [dRPC](https://drpc.org/docs/arbitrum-api) | Public historical block/receipt access succeeded, historical state/proof did not. Debug and trace are documented paid-tier only; [rate limits](https://drpc.org/docs/howitworks/ratelimiting) vary. | Retain existing evidence; paid tracing is outside budget. |
+| [BlockReq](https://blockreq.com/rpc) | Keyless public route covers only the latest 1024 blocks. [Free grant](https://blockreq.com/docs/pricing/plans/) advertises 3M requests/30 days and excludes debug/trace. [Proof docs](https://blockreq.com/docs/build/api-reference/arbitrum/eth_getProof/) recommend paid endpoints for old state. | No qualifying keyless historical proof or trace; no calls made. |
+
+For a keyed candidate, keep the full endpoint only in an untracked local secret store, never in chat or Git. Verify account-to-endpoint association, free balance, disabled PAYG/top-ups and method-specific limits before any request. Use the existing collector only after a separately reviewed secret-safe route is available; its allowlist currently permits keyless endpoints only. No account was created and no credentials were used. Provider independence remains unproven, including between public and keyed routes of one vendor.
+
+### Evidence still needed
+
+An independently trusted Arbitrum canonical root is required. Header hash agreement and a valid proof against an unanchored header do not establish L1 finality. Verify account/storage Merkle proofs against the trusted root and check runtime code hashes and immutable identities. Block-end proofs cannot establish transaction-index 29 pre-state. Obtain authenticated parent-state witnesses and replay all preceding Nitro transactions, including system effects, with the exact block context, checking commitments, or obtain independently verifiable equivalent transaction-index evidence. A prestateTracer response alone is not a proof.
+
+The 101 remaining items are conditional on verified free access and suitable capabilities. For NodeFlare, 101 calls at the largest listed debug weight would be at most 10,100 CU under the published weights, assuming one item per call and no paid extras. This is a unit estimate, not verified account capacity or a promise of complete qualification. Prioritize pinned proofs and the necessary replay witnesses; stop on missing capability or disagreement. No live request was made for this review.
+
+### Outstanding qualification and owner inputs
+
+Q01 remains complete. Q02 needs representative qualified workloads and a matched AP-11 baseline. Q03 retains the historical proof, deployment and Algebra tick/fee gaps despite the bounded parity evidence. Q04 needs authenticated executor/adapter identities, pinned fork checks and independent contract security review. Q05 needs qualified executor cost and realized calibration evidence. Q06 needs historical signer exposure and transaction-index/receipt reconciliation plus durable host recovery evidence. Q07 needs measured production resource, backup and provider-independence evidence. Q08 needs separately authorized no-send shadow evidence. No additional gate was closed in this documentation review.
+
+Minimum incremental RPC expenditure can be USD 0 only if a verified free account supports the required historical methods within its remaining quota. Independent review, representative workloads and durable production infrastructure have no verified price here; obtain quotes and authorization separately. No purchase or live execution is authorized. Roll back this documentation change by reverting its commit; preserve captures and ledger.
+
+
 **AC09 BLOCKED · AM04 BLOCKED · M05 BLOCKED · P10 NOT STARTED.**
 Baseline `de3115b7831988e922d582ba6cf56bbbfe60d2ff`, branch
 `feature/v2-modular-architecture`. The owner authorized keyless public RPC only.

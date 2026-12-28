@@ -13,6 +13,7 @@
     "expenditure_usd": "0",
     "automatic_retries": 0
   },
+  "provider_documentation_review": {"date":"2026-12-28","reviewed_checkpoint":"6a77c7a394aa6b383cf57be5e651fb7471263b82","new_rpc_items":0,"remaining_rpc_items":101,"expenditure_usd":"0","scope":"Official documentation review only; existing rpc_events unchanged","sources":["https://arbitrum.publicnode.com/","https://nodeflare.app/chains/arbitrum","https://nodeflare.app/pricing","https://nodeflare.app/docs/rate-limits","https://solidrpc.io/docs/chains/arbitrum-one","https://drpc.org/docs/arbitrum-api","https://blockreq.com/docs/pricing/plans/"]},
   "preflight": [
     {
       "provider": "SolidRPC",
