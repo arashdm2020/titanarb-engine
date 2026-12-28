@@ -40,7 +40,7 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 	type counters struct {
 		calls, slots, sockets, head, secondary atomic.Int64
 		failure                                atomic.Int32
-		fork                                   atomic.Bool
+		fork, qualified                        atomic.Bool
 		mu                                     sync.Mutex
 		connections                            map[*websocket.Conn]bool
 	}
@@ -164,6 +164,12 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 					if fee == 3000 {
 						pool = 101
 					}
+					if st.qualified.Load() {
+						pool = 100
+						if strings.HasSuffix(call.Data, fmt.Sprintf("%064x", 10000)) {
+							pool = 101
+						}
+					}
 					result = word(big.NewInt(pool))
 				case dex.StaticCall("token0()"):
 					result = word(big.NewInt(1))
@@ -180,6 +186,12 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 					if to == strings.ToLower(addr(101)) {
 						n = 3000
 					}
+					if st.qualified.Load() {
+						n = 3000
+						if to == strings.ToLower(addr(101)) {
+							n = 10000
+						}
+					}
 					result = word(big.NewInt(n))
 				case dex.StaticCall("liquidity()"):
 					result = word(big.NewInt(1000000000000))
@@ -187,7 +199,14 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 					st.slots.Add(1)
 					result = word(new(big.Int).Lsh(big.NewInt(1), 96)) + fmt.Sprintf("%064x", 0)
 				case dex.StaticCall("tickSpacing()"):
-					result = word(big.NewInt(10))
+					spacing := int64(10)
+					if st.qualified.Load() {
+						spacing = 60
+						if to == strings.ToLower(addr(101)) {
+							spacing = 200
+						}
+					}
+					result = word(big.NewInt(spacing))
 				case dex.StaticCall("tickBitmap(int16)"):
 					result = word(big.NewInt(0))
 				default:
@@ -482,4 +501,35 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 		!rolled.Market.Deployments[1].Enabled || rolled.Market.Pools[0].Quarantined {
 		t.Fatal("scoped rollback did not restore previous revision")
 	}
+	// Reuse the loopback providers with complete synthetic tick witnesses and
+	// no-send recovery sessions for the qualified daemon-path witness.
+	_ = cmd.Process.Kill()
+	_ = cmd.Wait()
+	_ = log.Close()
+	for i := range stats {
+		stats[i].head.Store(10)
+		stats[i].fork.Store(false)
+		stats[i].failure.Store(0)
+		stats[i].qualified.Store(true)
+		profiles[i].Market.Assets[0].PriceSource = "fixture"
+		profiles[i].Market.Deployments[0].FeeTiers = []uint32{3000, 10000}
+		profiles[i].Market.Deployments[0].ExecutionEnabled = true
+		entries[i].Profile = write(fmt.Sprintf("qualified-profile-%d.json", i), profiles[i])
+		entries[i].Directory = filepath.Join(dir, fmt.Sprintf("qualified-state-%d", i))
+	}
+	qualifiedBundle := write("qualified-bundle.json", map[string]any{"version": 1, "orchestration": initialPolicy,
+		"control_token_ref": "env:M05_GLOBAL", "chains": entries})
+	testQualifiedBundle(t, qualifiedBundle, entries, profiles, func(chain int64) bool {
+		for i, p := range profiles {
+			if p.Chain.ChainID == chain {
+				return stats[i].failure.Load() != 0
+			}
+		}
+		return true
+	}, func() {
+		stats[0].failure.Store(1)
+		stats[0].head.Store(11)
+		stats[1].head.Store(11)
+		stats[2].head.Store(11)
+	})
 }

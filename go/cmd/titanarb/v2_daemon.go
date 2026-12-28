@@ -585,7 +585,7 @@ func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketC
 }
 func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc config.MarketConfig, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, scoped *runtimev2.RuntimeContext, coordinator *orchestration.Coordinator, services v2Services) error {
 	var publicationMu sync.Mutex
-	if scoped != nil {
+	if scoped != nil && services.State == nil {
 		services.State = scoped.State
 	}
 	d, err := newV2Daemon(cfg, mc, client, dir, services)
