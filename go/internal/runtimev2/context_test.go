@@ -9,11 +9,73 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/market"
+	"github.com/titanarb/titanarb-go/internal/registry"
 )
 
 func mockRPC(t *testing.T, chain int64) *httptest.Server {
 	return mockRPCWithHash(t, chain, 100)
+}
+
+func TestMarketRegistryIsolationAndRetirement(t *testing.T) {
+	addr := func(n int) string { return fmt.Sprintf("0x%040x", n) }
+	servers := map[string]string{
+		"a": mockRPC(t, 31337).URL, "aw": mockRPC(t, 31337).URL,
+		"b": mockRPC(t, 31338).URL, "bw": mockRPC(t, 31338).URL,
+	}
+	resolve := func(ref string) (string, error) {
+		if u, ok := servers[ref]; ok {
+			return u, nil
+		}
+		return "", fmt.Errorf("unknown reference")
+	}
+	raw := func(chain int64, ref, witness string, enabled bool) []byte {
+		p, err := config.ResolveChainProfile(chain, "evm-receipts-v1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := registry.Market{Version: 1, Chain: chain, AavePool: addr(50),
+			Assets: []registry.Asset{
+				{Address: addr(1), Behavior: "erc20-standard-v1", Enabled: enabled, Observe: true, Route: true, Funding: true, Execution: true},
+				{Address: addr(2), Behavior: "erc20-standard-v1", Enabled: true, Observe: true, Route: true, Execution: true}},
+			Deployments: []registry.Deployment{{ID: "venue", Protocol: registry.UniswapV3, Factory: addr(10), Router: addr(11), Quoter: addr(12), ExecutionAdapter: addr(13), FeeTiers: []uint32{500}, Enabled: true, Discovery: true}}}
+		b, err := json.Marshal(config.RuntimeConfig{Schema: 1, Chain: p, Market: &m, WitnessRef: witness,
+			Providers: []config.ProviderProfile{{Name: "primary", SecretRef: ref, ChainID: chain, RequestsPerSecond: 100, TimeoutMillis: 1000, Enabled: true}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	ctx := context.Background()
+	dir := t.TempDir()
+	a, err := NewRuntimeContext(ctx, raw(31337, "a", "aw", true), dir, "market-a", "token", resolve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewRuntimeContext(ctx, raw(31338, "b", "bw", true), dir, "market-b", "token", resolve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, oldWork := a.MarketRevision()
+	_, otherWork := b.MarketRevision()
+	if err = a.Update(ctx, "token", raw(31337, "a", "aw", false)); err != nil {
+		t.Fatal(err)
+	}
+	if oldWork.Err() == nil || otherWork.Err() != nil ||
+		a.State.Observe(market.HeadObservation{Number: 1, Hash: common.Hash{1}}) ||
+		!b.State.Observe(market.HeadObservation{Number: 1, Hash: common.Hash{1}}) {
+		t.Fatal("registry retirement crossed chain boundary")
+	}
+	if err = a.Rollback(ctx, "token"); err != nil {
+		t.Fatal(err)
+	}
+	ma, _ := a.MarketRevision()
+	mb, _ := b.MarketRevision()
+	if !ma.Assets[0].Enabled || !mb.Assets[0].Enabled || ma.Chain == mb.Chain {
+		t.Fatal("rollback or isolation failed")
+	}
 }
 
 func mockRPCWithHash(t *testing.T, chain int64, hash int) *httptest.Server {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -20,6 +21,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/optimizer"
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/quotes"
+	"github.com/titanarb/titanarb-go/internal/registry"
 	"github.com/titanarb/titanarb-go/internal/routes"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 	"github.com/titanarb/titanarb-go/internal/runtimev2"
@@ -58,18 +60,31 @@ type v2Daemon struct {
 	cfg            config.Config
 	market         config.MarketConfig
 	state          *market.CanonicalState
-	discoverer     *pools.Discoverer
-	deployment     string
-	policy         common.Hash
-	engine         *runtimev2.Engine
-	topology       [32]byte
-	universe       []pools.Pool
-	discovered     market.HeadObservation
+	discoverer     interface {
+		DiscoverPairAt(context.Context, string, string, uint64) ([]pools.Pool, error)
+	}
+	deployment string
+	policy     common.Hash
+	engine     *runtimev2.Engine
+	topology   [32]byte
+	universe   []pools.Pool
+	discovered market.HeadObservation
 }
 
 func validateV2Configuration(cfg config.Config, mc config.MarketConfig) error {
 	if err := cfg.ChainProfile.Validate(cfg.ChainID); err != nil {
 		return err
+	}
+	if mc.Registry != nil {
+		if err := mc.Registry.Validate(cfg.ChainID); err != nil {
+			return err
+		}
+		for _, v := range []string{cfg.FlashExecutorAddress, mc.AavePool} {
+			if !common.IsHexAddress(v) || common.HexToAddress(v) == (common.Address{}) {
+				return errors.New("invalid execution or funding address")
+			}
+		}
+		return nil
 	}
 	for _, value := range []string{cfg.FlashExecutorAddress, cfg.UniswapV3Adapter, cfg.CamelotV3Adapter,
 		mc.AavePool, mc.UniswapFactory, mc.UniswapSwapRouter, mc.UniswapQuoterV2,
@@ -90,6 +105,18 @@ func validateV2Configuration(cfg config.Config, mc config.MarketConfig) error {
 	return nil
 }
 func v2Deployment(cfg config.Config, mc config.MarketConfig) (string, [32]byte, error) {
+	if mc.Registry != nil {
+		raw, err := json.Marshal(struct {
+			Chain    int64
+			Market   *registry.Market
+			Executor string
+		}{cfg.ChainID, mc.Registry, cfg.FlashExecutorAddress})
+		if err != nil {
+			return "", [32]byte{}, err
+		}
+		digest := sha256.Sum256(raw)
+		return fmt.Sprintf("%x", digest), digest, nil
+	}
 	identity, err := json.Marshal(struct {
 		Chain                  int64
 		Market                 config.MarketConfig
@@ -121,9 +148,20 @@ func newV2Daemon(cfg config.Config, mc config.MarketConfig, client *rpc.Client, 
 	if services.Evidence == nil {
 		services.Evidence = unavailableV2Evidence{}
 	}
+	var discoverer interface {
+		DiscoverPairAt(context.Context, string, string, uint64) ([]pools.Pool, error)
+	}
+	if mc.Registry != nil {
+		discoverer, err = pools.NewRegistryDiscoverer(client, *mc.Registry)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		discoverer = pools.NewDiscoverer(client, mc.UniswapFactory, mc.CamelotFactory, mc.UniswapFeeTiers)
+	}
 	return &v2Daemon{services: services, client: client, cfg: cfg, market: mc, state: state, deployment: deployment,
 		policy:     common.BytesToHash(digest[:]),
-		discoverer: pools.NewDiscoverer(client, mc.UniswapFactory, mc.CamelotFactory, mc.UniswapFeeTiers)}, nil
+		discoverer: discoverer}, nil
 }
 
 // Factory lookups are topology hints at a numeric height. Check canonical
@@ -134,6 +172,9 @@ func (d *v2Daemon) discover(ctx context.Context, h market.HeadObservation) ([]po
 		return nil, err
 	}
 	names := d.market.MarketAssets()
+	if d.market.Registry != nil {
+		names = d.market.DiscoveryAssets()
+	}
 	if len(names) < 2 || len(names) > 64 || len(d.market.UniswapFeeTiers) > 16 {
 		return nil, errors.New("invalid V2 discovery bounds")
 	}
@@ -153,10 +194,13 @@ func (d *v2Daemon) discover(ctx context.Context, h market.HeadObservation) ([]po
 				if key == (common.Address{}) || !p.Supports(ta.Address, tb.Address) {
 					return nil, errors.New("invalid discovered pool")
 				}
-				if old, ok := found[key]; ok && (old.DEX != p.DEX || old.Fee != p.Fee || old.Token0 != p.Token0 || old.Token1 != p.Token1) {
+				if old, ok := found[key]; ok && (old.DEX != p.DEX || old.DeploymentID != p.DeploymentID || old.Fee != p.Fee || old.Token0 != p.Token0 || old.Token1 != p.Token1) {
 					return nil, errors.New("conflicting discovered pool")
 				}
 				found[key] = p
+				if d.market.Registry != nil && len(found) > registry.MaxPools {
+					return nil, errors.New("market pool capacity exceeded")
+				}
 			}
 		}
 	}
@@ -179,10 +223,11 @@ func (d *v2Daemon) configure(ps []pools.Pool) error {
 		Address, Token0, Token1 string
 		Venue                   pools.DEX
 		Fee                     uint32
+		Deployment              string
 	}
 	ids := make([]identity, 0, len(ps))
 	for _, p := range ps {
-		ids = append(ids, identity{p.Address, p.Token0, p.Token1, p.DEX, p.Fee})
+		ids = append(ids, identity{p.Address, p.Token0, p.Token1, p.DEX, p.Fee, p.DeploymentID})
 	}
 	raw, err := json.Marshal(ids)
 	if err != nil {
@@ -194,6 +239,30 @@ func (d *v2Daemon) configure(ps []pools.Pool) error {
 	}
 	catalog := make(map[common.Address]routes.Deployment, len(ps))
 	for _, p := range ps {
+		if d.market.Registry != nil {
+			var found *registry.Deployment
+			for i := range d.market.Registry.Deployments {
+				x := &d.market.Registry.Deployments[i]
+				if x.ID == p.DeploymentID && x.Enabled {
+					found = x
+					break
+				}
+			}
+			if found == nil || found.Protocol != p.ProtocolVersion() || !strings.EqualFold(found.Factory, p.Factory) {
+				return errors.New("unresolved registered deployment")
+			}
+			dep := routes.Deployment{ID: found.ID, Factory: common.HexToAddress(found.Factory), Venue: p.DEX, Protocol: found.Protocol}
+			switch found.Protocol {
+			case registry.UniswapV3:
+				dep.Reference = quotes.UniswapV3ReferenceHash()
+			case registry.AlgebraV19:
+				dep.Reference = quotes.AlgebraV19ReferenceHash()
+			default:
+				return errors.New("unsupported protocol")
+			}
+			catalog[common.HexToAddress(p.Address)] = dep
+			continue
+		}
 		dep := routes.Deployment{Venue: p.DEX, Protocol: "deployment-unqualified"}
 		switch p.DEX {
 		case pools.UniswapV3:
@@ -216,6 +285,21 @@ func (d *v2Daemon) configure(ps []pools.Pool) error {
 	gl := routes.GraphLimits{MaxVertices: 1024, MaxEdges: 8192, ByteBudget: 64 << 20}
 	policy := routes.RoutePolicy{AavePool: common.HexToAddress(d.market.AavePool), Funding: funding, AllowedTokens: tokens,
 		MinHops: 2, MaxHops: 4, MaxCandidates: 4096, MaxWork: 200000, ByteBudget: 32 << 20}
+	if d.market.Registry != nil {
+		policy.FundingCaps = make(map[common.Address]string)
+		policy.PriceSources = make(map[common.Address]string)
+		policy.AssetDecimals = make(map[common.Address]uint8)
+		policy.ExecutionTokens = make(map[common.Address]bool)
+		for _, a := range d.market.Registry.Assets {
+			key := common.HexToAddress(a.Address)
+			policy.PriceSources[key] = a.PriceSource
+			policy.AssetDecimals[key] = a.Decimals
+			policy.ExecutionTokens[key] = a.Has("execution")
+			if a.Has("funding") && a.MaxFundingRaw != "" {
+				policy.FundingCaps[common.HexToAddress(a.Address)] = a.MaxFundingRaw
+			}
+		}
+	}
 	pub, err := market.NewRouteDiscovery(d.cfg.ChainID, d.deployment, catalog, gl, policy)
 	if err != nil {
 		return err
@@ -226,9 +310,17 @@ func (d *v2Daemon) configure(ps []pools.Pool) error {
 	if err != nil {
 		return err
 	}
-	engine, err := runtimev2.New(d.state, discovery, d.services.Evidence,
-		map[string]common.Address{string(pools.UniswapV3): common.HexToAddress(d.cfg.UniswapV3Adapter),
-			string(pools.CamelotV3): common.HexToAddress(d.cfg.CamelotV3Adapter)}, 16)
+	adapters := map[string]common.Address{string(pools.UniswapV3): common.HexToAddress(d.cfg.UniswapV3Adapter),
+		string(pools.CamelotV3): common.HexToAddress(d.cfg.CamelotV3Adapter)}
+	if d.market.Registry != nil {
+		adapters = make(map[string]common.Address)
+		for _, dep := range d.market.Registry.Deployments {
+			if dep.Enabled {
+				adapters[dep.ID] = common.HexToAddress(dep.ExecutionAdapter)
+			}
+		}
+	}
+	engine, err := runtimev2.New(d.state, discovery, d.services.Evidence, adapters, 16)
 	if err != nil {
 		return err
 	}
@@ -295,11 +387,62 @@ func (d *v2Daemon) process(ctx context.Context, h market.HeadObservation) (runti
 }
 
 func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, _ uint64, scoped *runtimev2.RuntimeContext) error {
-	mc, err := loadMarketConfig()
+	var mc config.MarketConfig
+	var err error
+	if scoped == nil {
+		mc, err = loadMarketConfig()
+	} else {
+		revision, _ := scoped.MarketRevision()
+		if revision == nil {
+			mc, err = loadMarketConfig()
+		}
+	}
 	if err != nil {
 		return err
 	}
+	if scoped != nil {
+		revision, _ := scoped.MarketRevision()
+		initial, err := config.WithMarketRegistry(mc, revision, cfg.ChainID)
+		if err != nil {
+			return err
+		}
+		if _, _, err = v2Deployment(cfg, initial); err != nil {
+			return err
+		}
+		return runScopedMarket(ctx, cfg, mc, scoped, m, log, dir)
+	}
 	return runV2DaemonMarket(ctx, cfg, mc, client, m, log, dir, scoped)
+}
+
+// Registry revisions retire the prior state before the old worker is joined.
+func runScopedMarket(ctx context.Context, cfg config.Config, base config.MarketConfig, scoped *runtimev2.RuntimeContext,
+	m *metrics.Metrics, log *logger.Logger, dir string) error {
+	for ctx.Err() == nil && !scoped.Stopped() {
+		revision, work := scoped.MarketRevision()
+		mc, err := config.WithMarketRegistry(base, revision, cfg.ChainID)
+		if err != nil {
+			return err
+		}
+		if err = validateV2Configuration(cfg, mc); err != nil {
+			return err
+		}
+		next, _, err := v2Deployment(cfg, mc)
+		if err != nil {
+			return err
+		}
+		if err = scoped.BindMarketState(next, work); err != nil {
+			if work.Err() != nil && ctx.Err() == nil && !scoped.Stopped() {
+				continue
+			}
+			return err
+		}
+		err = runV2DaemonMarket(work, cfg, mc, scoped.RPC, m, log, dir, scoped)
+		if work.Err() != nil && ctx.Err() == nil && !scoped.Stopped() {
+			continue
+		}
+		return err
+	}
+	return nil
 }
 
 func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketConfig, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, scoped *runtimev2.RuntimeContext) error {

@@ -84,7 +84,7 @@ func NewBoundedOfflineV3(state LocalState) (*Local, error) {
 
 func newOfflineV3(state LocalState, bounded bool) (*Local, error) {
 	p := state.Pool
-	if state.ProtocolVersion != UniswapV3CoreV100 || p.DEX != pools.UniswapV3 || state.ReferenceHash != UniswapV3ReferenceHash() {
+	if state.ProtocolVersion != UniswapV3CoreV100 || p.ProtocolVersion() != UniswapV3CoreV100 || state.ReferenceHash != UniswapV3ReferenceHash() {
 		return nil, ErrLocalUnsupported
 	}
 	return newOfflinePool(state, bounded)

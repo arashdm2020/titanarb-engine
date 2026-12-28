@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/titanarb/titanarb-go/internal/config"
 	"github.com/titanarb/titanarb-go/internal/market"
+	"github.com/titanarb/titanarb-go/internal/registry"
 	"github.com/titanarb/titanarb-go/internal/replay"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 	ws "github.com/titanarb/titanarb-go/internal/websocket"
@@ -27,30 +29,35 @@ import (
 // RuntimeContext owns one chain's state and control boundary. Secrets are
 // resolved by the host and never included in the effective configuration.
 type RuntimeContext struct {
-	Chain            int64
-	RPC              *rpc.Client
-	State            *market.CanonicalState
-	Namespace        string
-	mu               sync.Mutex
-	token            [32]byte
-	resolve          func(string) (string, error)
-	active, previous []byte
-	stopped          atomic.Bool
-	done             chan struct{}
-	changes          chan struct{}
-	lifetime         context.Context
-	cancel           context.CancelFunc
+	Chain             int64
+	RPC               *rpc.Client
+	State             *market.CanonicalState
+	Namespace         string
+	mu                sync.Mutex
+	token             [32]byte
+	resolve           func(string) (string, error)
+	active, previous  []byte
+	stopped           atomic.Bool
+	done              chan struct{}
+	changes           chan struct{}
+	lifetime          context.Context
+	cancel            context.CancelFunc
+	marketContext     context.Context
+	marketCancel      context.CancelFunc
+	allowLegacyMarket bool
 }
 
 func NewRuntimeContext(ctx context.Context, raw []byte, dir, deployment, token string, resolve func(string) (string, error)) (*RuntimeContext, error) {
 	c, err := config.ParseRuntimeConfig(raw)
-	if err != nil || token == "" || resolve == nil || dir == "" || deployment == "" {
+	if err != nil || token == "" || resolve == nil || dir == "" || !validMarketDirectory(deployment) {
 		return nil, errors.New("invalid runtime initialization")
 	}
 	ns := filepath.Join(dir, fmt.Sprintf("chain-%d", c.Chain.ChainID))
 	client := rpc.NewManagedWithBudgets(nil, 100, 100, 10000, 10000, 15*time.Second, 2, nil)
 	r := &RuntimeContext{Chain: c.Chain.ChainID, RPC: client, Namespace: ns, token: sha256.Sum256([]byte(token)), resolve: resolve, done: make(chan struct{}), changes: make(chan struct{}, 1)}
+	r.allowLegacyMarket = c.Market == nil
 	r.lifetime, r.cancel = context.WithCancel(ctx)
+	r.marketContext, r.marketCancel = context.WithCancel(r.lifetime)
 	if err = r.apply(ctx, raw); err != nil {
 		r.cancel()
 		return nil, err
@@ -61,7 +68,11 @@ func NewRuntimeContext(ctx context.Context, raw []byte, dir, deployment, token s
 	if format != replay.EVMReceipts && format != replay.NitroReceipts {
 		return nil, errors.New("unsupported receipt format")
 	}
-	r.State, err = market.OpenCanonicalState(filepath.Join(ns, "canonical.json"), r.Chain, deployment, market.RPCStateSource{Client: client, ChainID: r.Chain, ReceiptFormat: format})
+	statePath := filepath.Join(ns, "canonical.json")
+	if c.Market != nil {
+		statePath = filepath.Join(ns, "markets", deployment, "canonical.json")
+	}
+	r.State, err = market.OpenCanonicalState(statePath, r.Chain, deployment, market.RPCStateSource{Client: client, ChainID: r.Chain, ReceiptFormat: format})
 	if err != nil {
 		return nil, err
 	}
@@ -77,11 +88,16 @@ func (r *RuntimeContext) apply(ctx context.Context, raw []byte) error {
 	if err != nil || c.Chain.ChainID != r.Chain {
 		return errors.New("invalid or cross-chain configuration")
 	}
+	if c.Market == nil && !r.allowLegacyMarket {
+		return errors.New("legacy market fallback unavailable")
+	}
+	marketChanged := false
 	if len(r.active) > 0 {
 		old, _ := config.ParseRuntimeConfig(r.active)
 		if old.Chain != c.Chain {
 			return errors.New("chain mechanics change requires restart")
 		}
+		marketChanged = !reflect.DeepEqual(old.Market, c.Market)
 	}
 	var providers []rpc.ProviderConfig
 	sort.SliceStable(c.Providers, func(i, j int) bool { return c.Providers[i].Priority < c.Providers[j].Priority })
@@ -177,11 +193,60 @@ func (r *RuntimeContext) apply(ctx context.Context, raw []byte) error {
 	}
 	r.previous = r.active
 	r.active = append([]byte(nil), raw...)
+	if marketChanged {
+		if r.State != nil {
+			r.State.Retire()
+		}
+		r.marketCancel()
+		r.marketContext, r.marketCancel = context.WithCancel(r.lifetime)
+	}
 	select {
 	case r.changes <- struct{}{}:
 	default:
 	}
 	return nil
+}
+
+// MarketRevision returns an owned configuration and a cancellation context
+// invalidated synchronously when the registry changes.
+func (r *RuntimeContext) MarketRevision() (*registry.Market, context.Context) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, err := config.ParseRuntimeConfig(r.active)
+	if err != nil {
+		return nil, r.marketContext
+	}
+	return c.Market, r.marketContext
+}
+
+// BindMarketState is called by the chain supervisor only after the previous
+// market worker has joined. Separate journals preserve prior recovery data.
+func validMarketDirectory(deployment string) bool {
+	return deployment != "" && deployment != "." && deployment != ".." && filepath.Base(deployment) == deployment
+}
+
+func (r *RuntimeContext) BindMarketState(deployment string, revision context.Context) error {
+	if !validMarketDirectory(deployment) {
+		return errors.New("invalid market identity")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if revision != r.marketContext || revision.Err() != nil {
+		return context.Canceled
+	}
+	c, err := config.ParseRuntimeConfig(r.active)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(r.Namespace, "markets", deployment, "canonical.json")
+	if c.Market == nil {
+		path = filepath.Join(r.Namespace, "canonical.json")
+	}
+	state, err := market.OpenCanonicalState(path, r.Chain, deployment, market.RPCStateSource{Client: r.RPC, ChainID: r.Chain, ReceiptFormat: c.Chain.ReceiptFormat})
+	if err == nil {
+		r.State = state
+	}
+	return err
 }
 
 // Update and Rollback are local headless operations. Neither can authorize sends.

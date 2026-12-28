@@ -15,6 +15,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/dex"
+	"github.com/titanarb/titanarb-go/internal/registry"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 )
 
@@ -26,21 +27,54 @@ const (
 )
 
 type Pool struct {
-	Address           string
-	Token0            string
-	Token1            string
-	DEX               DEX
-	Fee               uint32 // Camelot Algebra fees are dynamic and represented as zero.
-	Liquidity         *big.Int
-	SqrtPriceX96      *big.Int
-	LastUpdatedBlock  uint64
-	LastChangedBlock  uint64
-	LastVerifiedBlock uint64
-	VerifiedHash      common.Hash
-	VerifiedAt        time.Time
-	ChainID           int64
-	TickState         *TickState
-	CurrentTick       *int32
+	// DEX identifies the legacy protocol family. DeploymentID identifies the
+	// configured instance independently of its brand or protocol.
+	DeploymentID        string `json:",omitempty"`
+	Protocol            string `json:",omitempty"`
+	Factory             string `json:",omitempty"`
+	MinLiquidityRaw     string `json:",omitempty"`
+	MetadataBound       bool   `json:",omitempty"`
+	ExecutionRestricted bool   `json:",omitempty"`
+	Token0Decimals      uint8  `json:",omitempty"`
+	Token1Decimals      uint8  `json:",omitempty"`
+	Address             string
+	Token0              string
+	Token1              string
+	DEX                 DEX
+	Fee                 uint32 // Camelot Algebra fees are dynamic and represented as zero.
+	Liquidity           *big.Int
+	SqrtPriceX96        *big.Int
+	LastUpdatedBlock    uint64
+	LastChangedBlock    uint64
+	LastVerifiedBlock   uint64
+	VerifiedHash        common.Hash
+	VerifiedAt          time.Time
+	ChainID             int64
+	TickState           *TickState
+	CurrentTick         *int32
+}
+
+func (p Pool) ProtocolVersion() string {
+	if p.Protocol != "" {
+		return p.Protocol
+	}
+	switch p.DEX {
+	case UniswapV3:
+		return registry.UniswapV3
+	case CamelotV3:
+		return registry.AlgebraV19
+	}
+	return ""
+}
+
+func ProtocolFamily(protocol string) DEX {
+	switch protocol {
+	case registry.UniswapV3:
+		return UniswapV3
+	case registry.AlgebraV19:
+		return CamelotV3
+	}
+	return ""
 }
 
 func (p Pool) Clone() Pool {
@@ -268,6 +302,49 @@ func ReadPinnedCore(ctx context.Context, c PinnedCaller, chainID int64, hash com
 		return c.EthCallPinned(ctx, chainID, hash, map[string]string{"to": pool.Address, "data": dex.StaticCall(signature)})
 	}
 	if first {
+		if pool.DeploymentID != "" {
+			if !pool.MetadataBound {
+				return Pool{}, errors.New("missing token metadata binding")
+			}
+			for _, token := range []struct {
+				address  string
+				decimals uint8
+			}{{pool.Token0, pool.Token0Decimals}, {pool.Token1, pool.Token1Decimals}} {
+				raw, err := c.EthCallPinned(ctx, chainID, hash, map[string]string{"to": token.address, "data": dex.StaticCall("decimals()")})
+				if err != nil {
+					return Pool{}, err
+				}
+				words, err := dex.DecodeWords(raw)
+				if err != nil || len(words) != 1 || dex.WordUint(words[0]).Cmp(new(big.Int).SetUint64(uint64(token.decimals))) != 0 {
+					return Pool{}, errors.New("pinned token decimals mismatch")
+				}
+			}
+			a, err := dex.AddressWord(pool.Token0)
+			if err != nil {
+				return Pool{}, err
+			}
+			b, err := dex.AddressWord(pool.Token1)
+			if err != nil {
+				return Pool{}, err
+			}
+			var data string
+			switch pool.ProtocolVersion() {
+			case registry.UniswapV3:
+				data = dex.StaticCall("getPool(address,address,uint24)", a, b, dex.Uint64Word(uint64(pool.Fee)))
+			case registry.AlgebraV19:
+				data = dex.StaticCall("poolByPair(address,address)", a, b)
+			default:
+				return Pool{}, errors.New("unsupported pool protocol")
+			}
+			raw, err := c.EthCallPinned(ctx, chainID, hash, map[string]string{"to": pool.Factory, "data": data})
+			if err != nil {
+				return Pool{}, err
+			}
+			words, err := dex.DecodeWords(raw)
+			if err != nil || len(words) != 1 || !strings.EqualFold(dex.WordAddress(words[0]), pool.Address) {
+				return Pool{}, errors.New("pinned factory association mismatch")
+			}
+		}
 		for _, token := range []struct{ signature, address string }{{"token0()", pool.Token0}, {"token1()", pool.Token1}} {
 			raw, err := call(token.signature)
 			if err != nil {

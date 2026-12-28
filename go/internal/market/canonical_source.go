@@ -11,6 +11,7 @@ import (
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/titanarb/titanarb-go/internal/pools"
+	"github.com/titanarb/titanarb-go/internal/registry"
 	"github.com/titanarb/titanarb-go/internal/replay"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 )
@@ -128,7 +129,7 @@ func (s RPCStateSource) Pool(ctx context.Context, anchor StateAnchor, pool pools
 // Ticks supplies only the verified Uniswap V3 storage interface. Algebra
 // requires its own qualified tick and fee witnesses and remains unavailable.
 func (s RPCStateSource) Ticks(ctx context.Context, anchor StateAnchor, pool pools.Pool) (*pools.TickState, error) {
-	if pool.DEX != pools.UniswapV3 {
+	if pool.ProtocolVersion() != registry.UniswapV3 {
 		return nil, nil
 	}
 	return pools.ReadPinnedV3Ticks(ctx, s.Client, s.ChainID, anchor.Hash, pool, 1, 128)
@@ -141,10 +142,20 @@ func normalizePoolIdentity(pool pools.Pool) (pools.Pool, error) {
 		(pool.DEX != pools.UniswapV3 && pool.DEX != pools.CamelotV3) {
 		return pools.Pool{}, errors.New("invalid canonical pool identity")
 	}
+	if pools.ProtocolFamily(pool.ProtocolVersion()) != pool.DEX ||
+		(pool.DeploymentID != "" && (!common.IsHexAddress(pool.Factory) || common.HexToAddress(pool.Factory) == (common.Address{}))) {
+		return pools.Pool{}, errors.New("invalid pool protocol identity")
+	}
 	return pools.Pool{Address: strings.ToLower(pool.Address), Token0: strings.ToLower(pool.Token0),
-		Token1: strings.ToLower(pool.Token1), DEX: pool.DEX, Fee: pool.Fee}, nil
+		Token1: strings.ToLower(pool.Token1), DEX: pool.DEX, Fee: pool.Fee, DeploymentID: pool.DeploymentID,
+		Protocol: pool.Protocol, Factory: strings.ToLower(pool.Factory), MinLiquidityRaw: pool.MinLiquidityRaw,
+		MetadataBound: pool.MetadataBound, ExecutionRestricted: pool.ExecutionRestricted,
+		Token0Decimals: pool.Token0Decimals, Token1Decimals: pool.Token1Decimals}, nil
 }
 
 func samePoolIdentity(a, b pools.Pool) bool {
-	return a.Address == b.Address && a.Token0 == b.Token0 && a.Token1 == b.Token1 && a.DEX == b.DEX && a.Fee == b.Fee
+	return a.Address == b.Address && a.Token0 == b.Token0 && a.Token1 == b.Token1 && a.DEX == b.DEX && a.Fee == b.Fee &&
+		a.DeploymentID == b.DeploymentID && a.Protocol == b.Protocol && strings.EqualFold(a.Factory, b.Factory) && a.MinLiquidityRaw == b.MinLiquidityRaw &&
+		a.MetadataBound == b.MetadataBound && a.Token0Decimals == b.Token0Decimals && a.Token1Decimals == b.Token1Decimals &&
+		a.ExecutionRestricted == b.ExecutionRestricted
 }

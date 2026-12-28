@@ -110,6 +110,18 @@ type CanonicalState struct {
 	generation  uint64
 	observation uint64
 	wake        chan struct{}
+	retired     bool
+}
+
+// Retire permanently invalidates publications from an obsolete registry.
+// The journal remains intact for recovery and audit.
+func (s *CanonicalState) Retire() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.retired = true
+	s.status.Verified = false
+	s.status.Quarantined = true
+	s.observation++
 }
 
 func OpenCanonicalState(path string, chainID int64, deployment string, source StateSource) (*CanonicalState, error) {
@@ -148,6 +160,9 @@ func (s *CanonicalState) Observe(head HeadObservation) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.retired {
+		return false
+	}
 	observed := s.status.Observed
 	if head.Number < observed.Number || head.Number == observed.Number && head.Hash == observed.Hash {
 		s.status.Duplicates++
@@ -249,7 +264,7 @@ func (s *CanonicalState) Resynchronize(ctx context.Context, head HeadObservation
 	defer s.writeMu.Unlock()
 	s.mu.Lock()
 	revision := s.observation
-	valid := s.status.Quarantined && s.status.Observed.Hash == head.Hash && s.status.Observed.Number == head.Number
+	valid := !s.retired && s.status.Quarantined && s.status.Observed.Hash == head.Hash && s.status.Observed.Number == head.Number
 	s.mu.Unlock()
 	if !valid || head.Hash == (common.Hash{}) {
 		return ErrStateInconsistent
@@ -266,6 +281,9 @@ func (s *CanonicalState) Resynchronize(ctx context.Context, head HeadObservation
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.retired {
+		return ErrStateInconsistent
+	}
 	s.history, s.current = history, current
 	last := history.Frames[len(history.Frames)-1]
 	s.status.Applied, s.status.VerifiedAt = last.Anchor, last.VerifiedAt
@@ -297,6 +315,10 @@ func (s *CanonicalState) advance(ctx context.Context, universe []pools.Pool, exp
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	s.mu.Lock()
+	if s.retired {
+		s.mu.Unlock()
+		return HeadObservation{}, ErrStateInconsistent
+	}
 	head, revision := s.status.Observed, s.observation
 	if expected != nil && (head.Number != expected.Number || head.Hash != expected.Hash) {
 		s.mu.Unlock()
@@ -319,6 +341,9 @@ func (s *CanonicalState) advance(ctx context.Context, universe []pools.Pool, exp
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.retired {
+		return head, ErrStateInconsistent
+	}
 	if err != nil {
 		s.status.Quarantined = true
 		s.status.Verified = false

@@ -221,3 +221,5 @@ Each phase must record targeted differential/regression tests and, for code chan
 | 2026-12-27 | MIAP-01 1.0.0 | Remove hardcoded market coupling and single-network failure dependency; preserve validated P05–P09 while adding proven portable runtime, configurable registries, autonomous economic selection and isolated operation | Specification created; M01–M04 pending assignment |
 
 **M01 offline closure:** AM01 synthetic compatibility evidence is recorded in [M01](docs/v2/evidence/M01/REPORT.md). M02 is next only when separately assigned. Production qualification and live authorization remain separate.
+
+**M02 offline closure:** AM02 synthetic registry evidence and the Algebra capability exclusion are recorded in [M02](docs/v2/evidence/M02/REPORT.md). M03 requires a separate assignment. Production qualification and live authorization remain separate.

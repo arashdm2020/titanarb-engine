@@ -15,6 +15,7 @@ import (
 type QuotedHop struct {
 	Pool, From, To  common.Address
 	Venue, Protocol string
+	Deployment      string `json:",omitempty"`
 	Fee             uint32
 	Output, Minimum *big.Int
 }
@@ -69,6 +70,10 @@ func (d *IncrementalDiscovery) QuoteForExecution(ctx context.Context, sized Sizi
 		return out, errOfflineSuperseded
 	}
 	c := d.slots[index].c
+	if f.view.Conditions(c)&(DiscoveryAssetExecutionRestricted|DiscoveryPoolExecutionRestricted|DiscoveryLiquidityRestricted) != 0 {
+		d.mu.Unlock()
+		return out, errors.New("market registry restricts execution")
+	}
 	d.mu.Unlock()
 	out.ID, out.Route, out.Asset = checked.ID, c.RouteID, c.Funding
 	out.RiskVersion, out.GasVersion = f.economics.RiskVersion, f.economics.GasVersion
@@ -105,7 +110,7 @@ func (d *IncrementalDiscovery) QuoteForExecution(ctx context.Context, sized Sizi
 			return ExecutionQuote{}, errors.New("zero hop minimum")
 		}
 		out.Hops = append(out.Hops, QuotedHop{Pool: edge.Pool.Address, From: edge.From, To: edge.To, Venue: string(edge.Pool.Deployment.Venue),
-			Protocol: edge.Pool.Deployment.Protocol, Fee: edge.Pool.FixedFee, Output: new(big.Int).Set(v.AmountOut), Minimum: minimum})
+			Protocol: edge.Pool.Deployment.Protocol, Deployment: edge.Pool.Deployment.ID, Fee: edge.Pool.FixedFee, Output: new(big.Int).Set(v.AmountOut), Minimum: minimum})
 		amount = new(big.Int).Set(v.AmountOut)
 	}
 	if !d.SizingCurrent(out.ID) {

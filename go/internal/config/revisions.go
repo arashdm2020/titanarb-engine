@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"sync"
+
+	"github.com/titanarb/titanarb-go/internal/registry"
 )
 
 type ProviderProfile struct {
@@ -23,6 +25,7 @@ type ProviderProfile struct {
 	Enabled              bool   `json:"enabled"`
 }
 type RuntimeConfig struct {
+	Market               *registry.Market  `json:"market,omitempty"`
 	WitnessMaxAgeSeconds int               `json:"witness_max_age_seconds,omitempty"`
 	WitnessRef           string            `json:"witness_ref"`
 	Schema               int               `json:"schema"`
@@ -48,6 +51,11 @@ func ParseRuntimeConfig(raw []byte) (RuntimeConfig, error) {
 	}
 	if c.WitnessMaxAgeSeconds < 0 || c.WitnessMaxAgeSeconds > 3600 {
 		return c, fmt.Errorf("invalid witness freshness bound")
+	}
+	if c.Market != nil {
+		if err := c.Market.Validate(c.Chain.ChainID); err != nil {
+			return c, err
+		}
 	}
 	seen := map[string]bool{}
 	for _, p := range c.Providers {

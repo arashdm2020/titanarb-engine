@@ -16,6 +16,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/market"
 	"github.com/titanarb/titanarb-go/internal/optimizer"
 	"github.com/titanarb/titanarb-go/internal/pools"
+	"github.com/titanarb/titanarb-go/internal/quotes"
 )
 
 // EvidenceSource is the qualification boundary. No default implementation
@@ -301,18 +302,22 @@ func (e *Engine) makePlan(q market.ExecutionQuote, f market.SizingFunding, t Ter
 	}
 	req := execution.Request{Asset: q.Asset, Amount: q.Amount, Deadline: big.NewInt(expires.Unix()), MinProfit: q.ContractFloor}
 	for _, h := range q.Hops {
-		a := e.adapters[h.Venue]
+		key := h.Deployment
+		if key == "" {
+			key = h.Venue
+		}
+		a := e.adapters[key]
 		if a == (common.Address{}) {
 			return nil, errors.New("unsupported adapter")
 		}
 		step := execution.SwapStep{Adapter: a, TokenIn: h.From, TokenOut: h.To, AmountOutMinimum: h.Minimum}
-		if h.Venue == string(pools.UniswapV3) {
+		if h.Protocol == quotes.UniswapV3CoreV100 {
 			var err error
 			step.Data, err = execution.EncodeUniswapFee(h.Fee)
 			if err != nil {
 				return nil, err
 			}
-		} else if h.Venue != string(pools.CamelotV3) {
+		} else if h.Protocol != quotes.AlgebraV19Directional {
 			return nil, errors.New("unsupported venue")
 		}
 		req.Steps = append(req.Steps, step)

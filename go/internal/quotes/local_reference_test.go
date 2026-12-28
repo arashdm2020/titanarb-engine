@@ -127,6 +127,12 @@ func TestBoundedV3PoolReferences(t *testing.T) {
 		t.Run(strconv.Itoa(tier.spacing), func(t *testing.T) {
 			state := localFixture()
 			state.Pool.Fee = tier.fee
+			// Exercise the registry's explicit protocol identity against the
+			// same independently executed Solidity pool reference.
+			state.Pool.DeploymentID = "fixture-v3"
+			state.Pool.Protocol = UniswapV3CoreV100
+			state.Pool.Factory = "0x0000000000000000000000000000000000000010"
+			state.Pool.MetadataBound = true
 			s := tier.spacing
 			ticks := []int{-3 * s, -2 * s, -s, s, 2 * s, 3 * s}
 			var swaps [][]any

@@ -9,7 +9,6 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/optimizer"
-	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/quotes"
 )
@@ -223,6 +222,16 @@ func (d *IncrementalDiscovery) SizeCandidate(ctx context.Context, id common.Hash
 			hi.Set(cap)
 		}
 	}
+	if raw, ok := f.view.policy.FundingCaps[c.Funding]; ok {
+		cap, valid := new(big.Int).SetString(raw, 10)
+		if !valid || cap.Sign() <= 0 {
+			result.Reason = decisiontrace.Funding
+			return result, errors.New("asset funding cap unavailable")
+		}
+		if hi.Cmp(cap) > 0 {
+			hi.Set(cap)
+		}
+	}
 	result.Min, result.Max = lo, hi
 	if hi.Cmp(lo) < 0 {
 		result.Reason = decisiontrace.Funding
@@ -234,12 +243,13 @@ func (d *IncrementalDiscovery) SizeCandidate(ctx context.Context, id common.Hash
 	if !f.snapshot.Status.Verified || f.snapshot.Status.Quarantined ||
 		f.snapshot.Status.Observed.Hash != f.snapshot.Status.Applied.Hash ||
 		f.snapshot.Status.Observed.Number != f.snapshot.Status.Applied.Number || f.view.Conditions(c)&
-		(DiscoveryPoolStateMissing|DiscoveryMathUnsupported) != 0 {
+		(DiscoveryPoolStateMissing|DiscoveryMathUnsupported|DiscoveryLiquidityRestricted) != 0 {
 		result.Reason = decisiontrace.Incomplete
 		return result, quotes.ErrLocalIncomplete
 	}
 	price, native := e.Prices[c.Funding], e.Prices[common.Address{}]
 	if e.Now.IsZero() || e.Floor <= 0 || e.SlippageBPS >= 10000 || e.RiskVersion == (common.Hash{}) ||
+		!f.view.registeredPrice(c.Funding, price) ||
 		price.Asset.Address != c.Funding || price.Asset.ChainID != f.view.ref.Chain ||
 		native.Asset != (pricing.Asset{ChainID: f.view.ref.Chain, Decimals: 18}) ||
 		!price.Valid(e.Now, e.MaxPriceAge) || !native.Valid(e.Now, e.MaxPriceAge) {
@@ -282,7 +292,7 @@ func (d *IncrementalDiscovery) SizeCandidate(ctx context.Context, id common.Hash
 		seen[edge.Pool.Address] = true
 		token = edge.To
 		q, err := f.quoter(edge)
-		if err != nil && edge.Pool.Deployment.Venue == pools.UniswapV3 {
+		if err != nil && edge.Pool.Deployment.Protocol == quotes.UniswapV3CoreV100 {
 			// A bounded witness is sufficient only for the words actually
 			// traversed. The local quote fails if any dependency is absent.
 			q, err = f.snapshot.BoundedOfflineV3Quote(edge.Pool.Address.Hex(), edge.Pool.Deployment.Protocol, edge.Pool.Deployment.Reference)
@@ -294,7 +304,7 @@ func (d *IncrementalDiscovery) SizeCandidate(ctx context.Context, id common.Hash
 		sf.hops = append(sf.hops, sizingHop{q, edge.From.Hex(), edge.To.Hex()})
 		i := f.pools[edge.Pool.Address]
 		p := f.snapshot.Pools[i]
-		if p.DEX != pools.UniswapV3 || p.SqrtPriceX96 == nil || p.SqrtPriceX96.Sign() <= 0 ||
+		if p.ProtocolVersion() != quotes.UniswapV3CoreV100 || p.SqrtPriceX96 == nil || p.SqrtPriceX96.Sign() <= 0 ||
 			p.SqrtPriceX96.BitLen() > 160 || p.Fee != edge.Pool.FixedFee {
 			spot = false
 			continue

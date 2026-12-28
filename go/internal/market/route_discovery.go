@@ -4,13 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/ethereum/go-ethereum/common"
-	"github.com/titanarb/titanarb-go/internal/pools"
+	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/quotes"
+	"github.com/titanarb/titanarb-go/internal/registry"
 	"github.com/titanarb/titanarb-go/internal/routes"
 )
 
@@ -43,6 +45,9 @@ const (
 	DiscoveryDeploymentUnqualified
 	DiscoveryEconomicsUnevaluated
 	DiscoveryExecutionUnauthorized
+	DiscoveryLiquidityRestricted
+	DiscoveryAssetExecutionRestricted
+	DiscoveryPoolExecutionRestricted
 )
 
 // RouteDiscovery publishes read-only structural views. Its pool catalog
@@ -88,6 +93,37 @@ func NewRouteDiscovery(chain int64, deployment string, catalog map[common.Addres
 	}
 	policy.Funding = slices.Clone(policy.Funding)
 	policy.AllowedTokens = slices.Clone(policy.AllowedTokens)
+	if policy.FundingCaps != nil {
+		caps := make(map[common.Address]string, len(policy.FundingCaps))
+		for a, v := range policy.FundingCaps {
+			if a == (common.Address{}) || !registry.RawLimit(v) {
+				return nil, ErrDiscoverySnapshot
+			}
+			caps[a] = v
+		}
+		policy.FundingCaps = caps
+	}
+	if policy.PriceSources != nil {
+		sources := make(map[common.Address]string, len(policy.PriceSources))
+		for a, v := range policy.PriceSources {
+			sources[a] = v
+		}
+		policy.PriceSources = sources
+	}
+	if policy.AssetDecimals != nil {
+		decimals := make(map[common.Address]uint8, len(policy.AssetDecimals))
+		for a, v := range policy.AssetDecimals {
+			decimals[a] = v
+		}
+		policy.AssetDecimals = decimals
+	}
+	if policy.ExecutionTokens != nil {
+		exec := make(map[common.Address]bool, len(policy.ExecutionTokens))
+		for a, v := range policy.ExecutionTokens {
+			exec[a] = v
+		}
+		policy.ExecutionTokens = exec
+	}
 	return &RouteDiscovery{chain: chain, deployment: strings.Clone(deployment), catalog: owned, graphLimits: limits, policy: policy}, nil
 }
 
@@ -131,19 +167,29 @@ func (d *RouteDiscovery) Publish(ctx context.Context, s MarketSnapshot, policyVe
 		}
 		a := common.HexToAddress(p.Address)
 		venue, ok := d.catalog[a]
-		if !ok || venue.Venue != p.DEX {
+		if !ok || venue.Venue != p.DEX || venue.ID != p.DeploymentID ||
+			(p.DeploymentID != "" && (!strings.EqualFold(venue.Factory.Hex(), p.Factory) || venue.Protocol != p.ProtocolVersion())) {
 			return nil, fmt.Errorf("%w: unresolved deployment for %s", ErrDiscoverySnapshot, a)
 		}
 		if _, ok := flags[a]; ok {
 			return nil, fmt.Errorf("%w: duplicate snapshot pool %s", ErrDiscoverySnapshot, a)
 		}
 		fee := p.Fee
-		if p.DEX == pools.CamelotV3 {
+		if p.ProtocolVersion() == registry.AlgebraV19 {
 			fee = 0
 		}
 		input = append(input, routes.PoolTopology{Address: a, Token0: common.HexToAddress(p.Token0),
 			Token1: common.HexToAddress(p.Token1), Deployment: venue, FixedFee: fee})
 		var f DiscoveryConditions
+		if p.ExecutionRestricted {
+			f |= DiscoveryPoolExecutionRestricted
+		}
+		if p.MinLiquidityRaw != "" {
+			minimum, ok := new(big.Int).SetString(p.MinLiquidityRaw, 10)
+			if !ok || p.Liquidity == nil || p.Liquidity.Cmp(minimum) < 0 {
+				f |= DiscoveryLiquidityRestricted
+			}
+		}
 		if p.LastVerifiedBlock != s.Status.Applied.Number || p.VerifiedHash != ref.Block || p.VerifiedAt.IsZero() ||
 			p.Liquidity == nil || p.Liquidity.Sign() < 0 || p.Liquidity.BitLen() > 128 || p.SqrtPriceX96 == nil ||
 			p.SqrtPriceX96.Sign() <= 0 || p.SqrtPriceX96.BitLen() > 160 || p.CurrentTick == nil {
@@ -152,8 +198,8 @@ func (d *RouteDiscovery) Publish(ctx context.Context, s MarketSnapshot, policyVe
 		if p.TickState == nil || p.TickState.Hash != ref.Block || !p.TickState.CompleteDomain() {
 			f |= DiscoveryTicksIncomplete
 		}
-		if !(venue.Venue == pools.UniswapV3 && venue.Protocol == quotes.UniswapV3CoreV100 && venue.Reference == quotes.UniswapV3ReferenceHash()) &&
-			!(venue.Venue == pools.CamelotV3 && venue.Protocol == quotes.AlgebraV19Directional && venue.Reference == quotes.AlgebraV19ReferenceHash()) {
+		if !(venue.Protocol == quotes.UniswapV3CoreV100 && venue.Reference == quotes.UniswapV3ReferenceHash()) &&
+			!(venue.Protocol == quotes.AlgebraV19Directional && venue.Reference == quotes.AlgebraV19ReferenceHash()) {
 			f |= DiscoveryMathUnsupported
 		}
 		flags[a] = f
@@ -180,6 +226,14 @@ func (d *RouteDiscovery) Publish(ctx context.Context, s MarketSnapshot, policyVe
 }
 
 func (v *DiscoveryView) Reference() DiscoveryRef { return v.ref }
+func (v *DiscoveryView) registeredPrice(a common.Address, rate pricing.Rate) bool {
+	if v.policy.PriceSources == nil {
+		return true
+	}
+	source, ok := v.policy.PriceSources[a]
+	dec, found := v.policy.AssetDecimals[a]
+	return ok && found && source != "" && rate.Source == source && rate.Asset.Decimals == dec
+}
 func (v *DiscoveryView) Graph() *routes.Topology { return v.topology }
 func (v *DiscoveryView) Scan(ctx context.Context) (routes.Scan, error) {
 	return v.topology.Enumerate(ctx, v.policy)
@@ -199,6 +253,9 @@ func (v *DiscoveryView) Conditions(c routes.Candidate) DiscoveryConditions {
 			continue
 		}
 		flags |= v.poolFlags[edge.Pool.Address]
+		if v.policy.ExecutionTokens != nil && (!v.policy.ExecutionTokens[edge.From] || !v.policy.ExecutionTokens[edge.To]) {
+			flags |= DiscoveryAssetExecutionRestricted
+		}
 	}
 	return flags
 }

@@ -102,9 +102,22 @@ func main() {
 			fmt.Fprintln(os.Stderr, "runtime profile unavailable")
 			return
 		}
-		mc, err := loadMarketConfig()
+		rc, err := config.ParseRuntimeConfig(raw)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "market configuration unavailable")
+			fmt.Fprintln(os.Stderr, "runtime profile rejected")
+			return
+		}
+		var mc config.MarketConfig
+		if rc.Market == nil {
+			mc, err = loadMarketConfig()
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "market configuration unavailable")
+				return
+			}
+		}
+		mc, err = config.WithMarketRegistry(mc, rc.Market, cfg.ChainID)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "market registry rejected")
 			return
 		}
 		deployment, _, err := v2Deployment(cfg, mc)

@@ -125,6 +125,10 @@ func TestAlgebraV19PoolReference(t *testing.T) {
 	state := localFixture()
 	state.ProtocolVersion, state.ReferenceHash = AlgebraV19Directional, AlgebraV19ReferenceHash()
 	state.Pool.DEX, state.Pool.Address = pools.CamelotV3, snap.Pool
+	state.Pool.DeploymentID = "fixture-algebra"
+	state.Pool.Protocol = AlgebraV19Directional
+	state.Pool.Factory = "0x0000000000000000000000000000000000000020"
+	state.Pool.MetadataBound = true
 	state.Pool.SqrtPriceX96, state.Pool.Liquidity = u(snap.Pre[0]), u(snap.Liquidity)
 	tick := int32(signed(snap.Pre[1]).Int64())
 	state.Pool.CurrentTick = &tick

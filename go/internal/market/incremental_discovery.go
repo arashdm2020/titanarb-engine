@@ -12,7 +12,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/decisiontrace"
-	"github.com/titanarb/titanarb-go/internal/pools"
+	"github.com/titanarb/titanarb-go/internal/quotes"
 	"github.com/titanarb/titanarb-go/internal/routes"
 )
 
@@ -315,7 +315,7 @@ func (d *IncrementalDiscovery) Publish(ctx context.Context, policy common.Hash, 
 		f.pools[common.HexToAddress(p.Address)] = i
 	}
 	for a, w := range e.Algebra {
-		if i, ok := f.pools[a]; ok && s.Pools[i].DEX == pools.CamelotV3 {
+		if i, ok := f.pools[a]; ok && s.Pools[i].ProtocolVersion() == quotes.AlgebraV19Directional {
 			q, err := s.BoundedOfflineAlgebraQuote(a.Hex(), w)
 			if err == nil {
 				f.local[a] = q
@@ -391,7 +391,7 @@ func (d *IncrementalDiscovery) invalidate(old, next *offlineFrame) {
 		}
 		// Prepared dynamic fee evidence is opaque and can incorporate older
 		// observations. A fresh publication always invalidates its fan-out.
-		if p.DEX == pools.CamelotV3 {
+		if p.ProtocolVersion() == quotes.AlgebraV19Directional {
 			mark(ObservationDependency, d.pools[key])
 		}
 	}

@@ -8,7 +8,6 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/dex"
-	"github.com/titanarb/titanarb-go/internal/pools"
 )
 
 const AlgebraV19Directional = "algebra-v1.9-directional-fee@a45417ed"
@@ -103,7 +102,7 @@ func NewProofBackedOfflineAlgebra(state LocalState, w AlgebraFeeWitness, input d
 func NewBoundedOfflineAlgebra(state LocalState, w AlgebraFeeWitness) (*LocalAlgebra, error) {
 	p := state.Pool
 	if state.ProtocolVersion != AlgebraV19Directional || state.ReferenceHash != AlgebraV19ReferenceHash() ||
-		p.DEX != pools.CamelotV3 || w.ActiveIncentive != (common.Address{}) {
+		p.ProtocolVersion() != AlgebraV19Directional || w.ActiveIncentive != (common.Address{}) {
 		return nil, ErrLocalUnsupported
 	}
 	if !w.Verified || !w.Unlocked || !w.LastInitialized || w.ChainID != state.ChainID ||

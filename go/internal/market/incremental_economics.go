@@ -109,7 +109,7 @@ func (f *offlineFrame) quoter(edge routes.EdgeID) (localDiscoveryQuoter, error) 
 		return q, nil
 	}
 	i, ok := f.pools[addr]
-	if !ok || edge.Pool.Deployment.Venue != pools.UniswapV3 {
+	if !ok || edge.Pool.Deployment.Protocol != quotes.UniswapV3CoreV100 {
 		return nil, quotes.ErrLocalIncomplete
 	}
 	state := quotes.LocalState{ChainID: f.view.ref.Chain, Deployment: f.view.ref.Deployment, Block: f.view.ref.Block,
@@ -129,7 +129,7 @@ func (f *offlineFrame) evaluate(ctx context.Context, c routes.Candidate) Discove
 	if r.Conditions&DiscoveryMathUnsupported != 0 {
 		return fail(decisiontrace.UnsupportedMath)
 	}
-	if !f.snapshot.Status.Verified || f.snapshot.Status.Quarantined || r.Conditions&DiscoveryPoolStateMissing != 0 {
+	if !f.snapshot.Status.Verified || f.snapshot.Status.Quarantined || r.Conditions&(DiscoveryPoolStateMissing|DiscoveryLiquidityRestricted) != 0 {
 		return fail(decisiontrace.Incomplete)
 	}
 	e := f.economics
@@ -138,6 +138,12 @@ func (f *offlineFrame) evaluate(ctx context.Context, c routes.Candidate) Discove
 	}
 	funding := e.Funding[c.Funding]
 	amount := funding.Amount
+	if raw, ok := f.view.policy.FundingCaps[c.Funding]; ok {
+		cap, valid := new(big.Int).SetString(raw, 10)
+		if !valid || amount == nil || amount.Cmp(cap) > 0 {
+			return fail(decisiontrace.Funding)
+		}
+	}
 	if amount == nil || amount.Sign() <= 0 || amount.BitLen() > 255 || funding.Available == nil || funding.RiskCap == nil ||
 		amount.Cmp(funding.Available) > 0 || amount.Cmp(funding.RiskCap) > 0 {
 		return fail(decisiontrace.Funding)
@@ -148,7 +154,7 @@ func (f *offlineFrame) evaluate(ctx context.Context, c routes.Candidate) Discove
 	}
 	native, price := e.Prices[common.Address{}], e.Prices[c.Funding]
 	if native.Asset != (pricing.Asset{ChainID: f.view.ref.Chain, Decimals: 18}) || price.Asset.Address != c.Funding ||
-		price.Asset.ChainID != f.view.ref.Chain || price.Asset.Decimals > 77 ||
+		price.Asset.ChainID != f.view.ref.Chain || price.Asset.Decimals > 77 || !f.view.registeredPrice(c.Funding, price) ||
 		!native.Valid(e.Now, e.MaxPriceAge) || !price.Valid(e.Now, e.MaxPriceAge) {
 		return fail(decisiontrace.UnknownPrice)
 	}

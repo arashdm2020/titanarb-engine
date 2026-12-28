@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/joho/godotenv"
+	"github.com/titanarb/titanarb-go/internal/registry"
 )
 
 const ArbitrumOneChainID int64 = 42161
@@ -71,6 +73,7 @@ type Token struct {
 
 // MarketConfig contains the read-only protocol metadata used by Phase 2.
 type MarketConfig struct {
+	Registry            *registry.Market `json:"-"`
 	AavePool            string
 	UniswapFactory      string
 	UniswapSwapRouter   string
@@ -94,6 +97,16 @@ type MarketConfig struct {
 // never used for ranking or as a preferred route start. BaseAsset is retained
 // only as a compatibility fallback for older configuration files.
 func (m MarketConfig) ExecutionAssets() []string {
+	if m.Registry != nil {
+		var out []string
+		for _, a := range m.Registry.Assets {
+			if a.Has("funding") {
+				out = append(out, strings.ToLower(common.HexToAddress(a.Address).Hex()))
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
 	seen := make(map[string]struct{})
 	configured := m.ExecutionAssetNames
 	if len(configured) == 0 {
@@ -116,6 +129,16 @@ func (m MarketConfig) ExecutionAssets() []string {
 // operator-approved intermediate assets, but never grants flash-loan/start or
 // execution eligibility. When unset it is exactly ExecutionAssets.
 func (m MarketConfig) MarketAssets() []string {
+	if m.Registry != nil {
+		var out []string
+		for _, a := range m.Registry.Assets {
+			if a.Has("route") {
+				out = append(out, strings.ToLower(common.HexToAddress(a.Address).Hex()))
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
 	configured := m.MarketAssetNames
 	if len(configured) == 0 {
 		return m.ExecutionAssets()
@@ -141,6 +164,16 @@ func (m MarketConfig) MarketAssets() []string {
 // ExecutionAssets may be inspected but cannot be sent to the deployed
 // executor until its on-chain allow-list is explicitly updated.
 func (m MarketConfig) DiscoveryAssets() []string {
+	if m.Registry != nil {
+		var out []string
+		for _, a := range m.Registry.Assets {
+			if a.Has("observe") {
+				out = append(out, strings.ToLower(common.HexToAddress(a.Address).Hex()))
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
 	assets := make([]string, 0, len(m.Tokens))
 	for symbol := range m.Tokens {
 		assets = append(assets, symbol)

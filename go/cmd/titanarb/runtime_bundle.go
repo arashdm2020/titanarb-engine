@@ -173,7 +173,15 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 				fail()
 				return
 			}
-			mc, err := config.LoadMarketConfig(e.Market)
+			var baseMarket config.MarketConfig
+			if rc.Market == nil {
+				baseMarket, err = config.LoadMarketConfig(e.Market)
+				if err != nil {
+					fail()
+					return
+				}
+			}
+			mc, err := config.WithMarketRegistry(baseMarket, rc.Market, rc.Chain.ChainID)
 			if err != nil {
 				fail()
 				return
@@ -213,8 +221,7 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 				delete(controls.runtimes, scoped.Chain)
 				controls.mu.Unlock()
 			}()
-			// Metrics are owned by the chain worker, like its state and RPC budgets.
-			if err = runV2DaemonMarket(ctx, cfg, mc, scoped.RPC, metrics.New(), log, dir, scoped); err != nil && ctx.Err() == nil {
+			if err = runScopedMarket(ctx, cfg, baseMarket, scoped, metrics.New(), log, dir); err != nil && ctx.Err() == nil {
 				fail()
 			}
 		}(entry)

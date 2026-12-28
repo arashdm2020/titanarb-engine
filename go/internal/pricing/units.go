@@ -36,6 +36,7 @@ type Rate struct {
 	Asset     Asset
 	USDBound  *big.Rat
 	UpdatedAt time.Time
+	Source    string `json:",omitempty"`
 }
 
 func (r Rate) Valid(now time.Time, maxAge time.Duration) bool {

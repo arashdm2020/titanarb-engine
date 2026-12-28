@@ -13,6 +13,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/pools"
+	"github.com/titanarb/titanarb-go/internal/registry"
 )
 
 var (
@@ -21,6 +22,7 @@ var (
 )
 
 type Deployment struct {
+	ID        string `json:",omitempty"`
 	Factory   common.Address
 	Venue     pools.DEX
 	Protocol  string
@@ -135,8 +137,10 @@ func BuildTopology(ctx context.Context, chain int64, source []PoolTopology, limi
 		}
 		if p.Address == (common.Address{}) || p.Token0 == (common.Address{}) || bytes.Compare(p.Token0[:], p.Token1[:]) >= 0 ||
 			p.Deployment.Factory == (common.Address{}) || len(p.Deployment.Protocol) == 0 || len(p.Deployment.Protocol) > 96 ||
+			(p.Deployment.ID != "" && !registry.Supported(p.Deployment.Protocol)) ||
+			(p.Deployment.Venue != pools.ProtocolFamily(p.Deployment.Protocol) && registry.Supported(p.Deployment.Protocol)) ||
 			(p.Deployment.Venue != pools.UniswapV3 && p.Deployment.Venue != pools.CamelotV3) ||
-			(p.Deployment.Venue == pools.CamelotV3 && p.FixedFee != 0) || p.FixedFee >= 1_000_000 {
+			(p.Deployment.Protocol == registry.AlgebraV19 && p.FixedFee != 0) || p.FixedFee >= 1_000_000 {
 			return nil, fmt.Errorf("%w: pool %s", ErrTopologyInput, p.Address)
 		}
 		if i > 0 && ordered[i-1].Address == p.Address {
@@ -202,6 +206,10 @@ func hashPool(h hash.Hash, p PoolTopology) {
 	h.Write(p.Token0[:])
 	h.Write(p.Token1[:])
 	h.Write(p.Deployment.Factory[:])
+	if p.Deployment.ID != "" {
+		writeUint(h, uint64(len(p.Deployment.ID)))
+		h.Write([]byte(p.Deployment.ID))
+	}
 	writeUint(h, uint64(len(p.Deployment.Venue)))
 	h.Write([]byte(p.Deployment.Venue))
 	writeUint(h, uint64(len(p.Deployment.Protocol)))
@@ -231,6 +239,10 @@ type Candidate struct {
 type RoutePolicy struct {
 	AavePool               common.Address
 	Funding, AllowedTokens []common.Address
+	FundingCaps            map[common.Address]string
+	PriceSources           map[common.Address]string
+	AssetDecimals          map[common.Address]uint8
+	ExecutionTokens        map[common.Address]bool
 	MinHops, MaxHops       int
 	MaxCandidates, MaxWork int
 	ByteBudget             int64
