@@ -405,6 +405,8 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 		t.Fatal("invalid configuration accepted", err)
 	}
 	control(enc, dec, 8453, "inspect", nil)
+	control(enc, dec, 8453, "stop", nil)
+	control(enc, dec, 0, "global_stop", nil)
 	// Terminate only the test-owned child and restart with the same binary.
 	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
@@ -415,6 +417,20 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 	reply := control(enc, dec, 0, "global_inspect", nil)
 	if !strings.Contains(string(reply["config"]), `"planning_slots":1`) {
 		t.Fatal("persisted policy missing after restart")
+	}
+	var inspection struct {
+		Inspection struct {
+			Status struct{ Stopped bool }
+			Chains map[int64]struct{ Paused bool }
+		}
+	}
+	if json.Unmarshal(reply["config"], &inspection) != nil || !inspection.Inspection.Status.Stopped || !inspection.Inspection.Chains[8453].Paused {
+		t.Fatal("stop latches not restored")
+	}
+	control(enc, dec, 0, "global_resume", nil)
+	reply = control(enc, dec, 0, "global_inspect", nil)
+	if json.Unmarshal(reply["config"], &inspection) != nil || inspection.Inspection.Status.Stopped || !inspection.Inspection.Chains[8453].Paused {
+		t.Fatal("global resume cleared scoped stop")
 	}
 	control(enc, dec, 0, "global_rollback", nil)
 	deadline = time.Now().Add(30 * time.Second)
@@ -441,6 +457,24 @@ func TestDaemonSameBinaryPortability(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	deadline = time.Now().Add(30 * time.Second)
+	for {
+		if err := enc.Encode(map[string]any{"chain": int64(8453), "operation": "inspect", "token": "fixture"}); err != nil {
+			t.Fatal(err)
+		}
+		var reply map[string]json.RawMessage
+		if err := dec.Decode(&reply); err != nil {
+			t.Fatal(err)
+		}
+		if string(reply["ok"]) == "true" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("stopped chain recovery runtime did not start")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	control(enc, dec, 8453, "resume", nil)
 	control(enc, dec, 1, "rollback", nil)
 	reply = control(enc, dec, 1, "inspect", nil)
 	var rolled config.RuntimeConfig

@@ -13,8 +13,10 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -69,9 +71,12 @@ func runRuntimeBundleContext(ctx context.Context, path string) error {
 type chainControls struct {
 	mu          sync.Mutex
 	globalMu    sync.Mutex
+	stopMu      sync.Mutex
 	runtimes    map[int64]*runtimev2.RuntimeContext
 	coordinator *orchestration.Coordinator
 	journal     *config.RevisionJournal
+	stopJournal *config.RevisionJournal
+	latches     stopLatches
 	globalToken [32]byte
 	supervisor  *supervisor
 }
@@ -116,9 +121,9 @@ func (c *chainControls) serve(ctx context.Context, in io.Reader, out io.Writer) 
 					case "global_inspect":
 						result, _ = json.Marshal(map[string]any{"inspection": c.coordinator.Inspect(), "recommendations": c.coordinator.Allocate(time.Now()), "audit": c.journal.State().Audit})
 					case "global_stop":
-						c.coordinator.Stop(true)
+						err = c.changeStop(0, true, func() error { c.coordinator.Stop(true); return nil })
 					case "global_resume":
-						c.coordinator.Stop(false)
+						err = c.changeStop(0, false, func() error { c.coordinator.Stop(false); return nil })
 					case "global_update":
 						c.globalMu.Lock()
 						defer c.globalMu.Unlock()
@@ -154,7 +159,7 @@ func (c *chainControls) serve(ctx context.Context, in io.Reader, out io.Writer) 
 							err = errors.New("unavailable")
 						} else {
 							var ready <-chan bool
-							ready, err = c.supervisor.start(req.Chain)
+							ready, err = c.startHeld(c.supervisor, req.Chain)
 							if err == nil {
 								select {
 								case ok := <-ready:
@@ -193,14 +198,24 @@ func (c *chainControls) serve(ctx context.Context, in io.Reader, out io.Writer) 
 				case "rollback":
 					err = r.Rollback(ctx, req.Token)
 				case "stop":
-					err = r.Stop(req.Token)
-					if err == nil && c.coordinator != nil {
-						_ = c.coordinator.Pause(req.Chain, true)
-					}
+					err = c.changeStop(req.Chain, true, func() error {
+						if err := r.Stop(req.Token); err != nil {
+							return err
+						}
+						return c.coordinator.Pause(req.Chain, true)
+					})
 				case "pause", "resume":
 					_, err = r.Inspect(req.Token)
 					if err == nil && c.coordinator != nil {
-						err = c.coordinator.Pause(req.Chain, req.Operation == "pause")
+						if req.Operation == "resume" {
+							if r.Stopped() {
+								err = errors.New("recover stopped runtime first")
+							} else {
+								err = c.changeStop(req.Chain, false, func() error { return c.coordinator.Pause(req.Chain, false) })
+							}
+						} else {
+							err = c.coordinator.Pause(req.Chain, true)
+						}
 					}
 				default:
 					err = errors.New("unsupported operation")
@@ -286,7 +301,14 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 		return errors.New("orchestration journal unavailable")
 	}
 	log := logger.New(true, os.Stderr)
-	controls := &chainControls{runtimes: make(map[int64]*runtimev2.RuntimeContext), coordinator: coordinator, journal: journal}
+	stopJournal, latches, err := openStopLatches(path + ".stops.json")
+	if err != nil {
+		return errors.New("stop journal unavailable")
+	}
+	if latches.Global {
+		coordinator.Stop(true)
+	}
+	controls := &chainControls{runtimes: make(map[int64]*runtimev2.RuntimeContext), coordinator: coordinator, journal: journal, stopJournal: stopJournal, latches: latches}
 	if globalToken != "" {
 		controls.globalToken = sha256.Sum256([]byte(globalToken))
 	}
@@ -305,6 +327,9 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 		}
 		if coordinator.Register(rc.Chain.ChainID) != nil {
 			return errors.New("invalid chain")
+		}
+		if latches.Chains[strconv.FormatInt(rc.Chain.ChainID, 10)] {
+			_ = coordinator.Pause(rc.Chain.ChainID, true)
 		}
 		entriesByID[rc.Chain.ChainID] = e
 	}
@@ -345,8 +370,13 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 			fail()
 			return
 		}
+		// Identity preflight must remain available while stopped so recovery
+		// can initialize. It shares the same quotas and loses this exception
+		// before the runtime is published.
+		var initializing atomic.Bool
+		initializing.Store(true)
 		guard := func(ctx context.Context, group string) error {
-			return coordinator.AllowRPCFor(rc.Chain.ChainID, group, rpc.IsRecovery(ctx))
+			return coordinator.AllowRPCFor(rc.Chain.ChainID, group, rpc.IsRecovery(ctx) || initializing.Load())
 		}
 		chainCtx := rpc.WithDispatchGuard(ctx, guard)
 		var baseMarket config.MarketConfig
@@ -379,6 +409,7 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 			return
 		}
 		scoped, err := runtimev2.NewRuntimeContext(chainCtx, data, dir, deployment, token, resolveEnv)
+		initializing.Store(false)
 		if err != nil {
 			fail()
 			return
@@ -417,7 +448,7 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 	}
 	var pending []<-chan bool
 	for id := range entriesByID {
-		ready, startErr := sup.start(id)
+		ready, startErr := controls.startHeld(sup, id)
 		if startErr == nil {
 			pending = append(pending, ready)
 		}

@@ -24,14 +24,15 @@ type supervisor struct {
 	run         func(context.Context, int64, bundleEntry, chan<- bool)
 }
 
-func (s *supervisor) start(id int64) (<-chan bool, error) {
+func (s *supervisor) start(id int64, hold ...bool) (<-chan bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e, ok := s.entries[id]
 	if !ok || s.workers[id] != nil || s.ctx.Err() != nil {
 		return nil, errors.New("chain unavailable or already running")
 	}
-	if err := s.coordinator.Pause(id, false); err != nil {
+	paused := len(hold) > 0 && hold[0]
+	if err := s.coordinator.Pause(id, paused); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
