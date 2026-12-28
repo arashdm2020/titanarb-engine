@@ -35,3 +35,22 @@ func WithMarketRegistry(base MarketConfig, m *registry.Market, chain int64) (Mar
 	}
 	return base, nil
 }
+
+func WithTradingRegistry(base MarketConfig, m *registry.Market, f *registry.FundingConfig, r *registry.RoutingConfig, chain int64) (MarketConfig, error) {
+	mc, err := WithMarketRegistry(base, m, chain)
+	if err != nil {
+		return MarketConfig{}, err
+	}
+	if f != nil {
+		if err = f.Validate(chain, m); err != nil {
+			return MarketConfig{}, err
+		}
+	}
+	if r != nil {
+		if err = r.Validate(chain, m); err != nil {
+			return MarketConfig{}, err
+		}
+	}
+	mc.Funding, mc.Routing = f, r
+	return mc, nil
+}

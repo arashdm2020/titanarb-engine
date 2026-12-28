@@ -13,6 +13,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/decisiontrace"
 	"github.com/titanarb/titanarb-go/internal/execution"
 	"github.com/titanarb/titanarb-go/internal/fees"
+	"github.com/titanarb/titanarb-go/internal/funding"
 	"github.com/titanarb/titanarb-go/internal/market"
 	"github.com/titanarb/titanarb-go/internal/optimizer"
 	"github.com/titanarb/titanarb-go/internal/pools"
@@ -23,13 +24,16 @@ import (
 // grants execution. Implementations must verify deployment, funding, price,
 // fee calibration, risk, ordering policy and current canonical identity.
 type EvidenceSource interface {
-	Sizing(context.Context, market.RouteEvaluationID, common.Address) (market.SizingOptions, error)
+	Sizing(context.Context, market.RouteEvaluationID, funding.Source) (market.SizingOptions, error)
 	Qualify(context.Context, market.ExecutionQuote, market.SizingFunding) (Terms, error)
 	Revalidate(context.Context, execution.PlanSpec, string) error
 }
 type Terms struct {
 	Signer, Destination                 common.Address
 	Deployment, RiskVersion, GasVersion common.Hash
+	FundingProvider                     common.Hash
+	FundingDeployment                   common.Address
+	FundingAdapter                      string
 	Gas                                 uint64
 	FeeCap, TipCap, MaxLoss             *big.Int
 	Ordering                            fees.OrderingPolicy
@@ -210,66 +214,125 @@ func (e *Engine) PlanCycle(ctx context.Context, maxCandidates int, cycle *optimi
 		e.frame = p.EconomicFrame
 		e.cursor = 0
 	}
-	if e.cursor >= len(results) {
+	// Compare sources on the same route and immutable frame. An incomplete
+	// comparison cannot authorize a plan. Group order follows discovery order.
+	type alternative struct {
+		result market.DiscoveryResult
+		source funding.Source
+	}
+	var groups [][]alternative
+	byRoute := make(map[common.Hash]int)
+	for _, r := range results {
+		route, source, ok := e.discovery.CandidateIdentity(r.Current)
+		if !ok {
+			out.Deferred++
+			continue
+		}
+		i, found := byRoute[route]
+		if !found {
+			i = len(groups)
+			byRoute[route] = i
+			groups = append(groups, nil)
+		}
+		groups[i] = append(groups[i], alternative{r, source})
+	}
+	if len(groups) == 0 {
+		return out, nil
+	}
+	if e.cursor >= len(groups) {
 		e.cursor = 0
 	}
-	n := min(maxCandidates, len(results))
-	for range n {
+	work := 0
+	for range len(groups) {
 		if err := ctx.Err(); err != nil {
 			return out, err
 		}
 		if cycle.Used() >= cycle.Limit() {
 			break
 		}
-		r := results[e.cursor]
-		if r.Sample.Expected == "" {
-			out.Deferred++
-			e.cursor = (e.cursor + 1) % len(results)
+		group := groups[e.cursor]
+		if len(group) > maxCandidates-work {
+			if work != 0 {
+				break
+			}
+			out.Deferred += len(group)
+			e.cursor = (e.cursor + 1) % len(groups)
+			continue
+		}
+		e.cursor = (e.cursor + 1) % len(groups)
+		work += len(group)
+		if len(group) != e.discovery.FundingAlternatives(group[0].result.Current) {
+			out.Deferred += len(group)
 			continue
 		}
 		e.mu.Lock()
-		_, issued := e.issued[r.Current]
+		issued := false
+		for _, a := range group {
+			_, exists := e.issued[a.result.Current]
+			issued = issued || exists
+		}
 		e.mu.Unlock()
 		if issued {
-			e.cursor = (e.cursor + 1) % len(results)
 			continue
 		}
-		asset, ok := e.discovery.CandidateFunding(r.Current)
-		if !ok {
-			out.Deferred++
-			e.cursor = (e.cursor + 1) % len(results)
+		var plan *execution.Plan
+		var best *big.Int
+		var bestID common.Hash
+		var current market.RouteEvaluationID
+		complete := true
+		for _, a := range group {
+			model, supported := funding.Model(a.source.Adapter)
+			// Analysis-only mechanisms cannot produce execution plans.
+			if !supported || !a.source.Execution || !model.Capabilities().Execution {
+				continue
+			}
+			r := a.result
+			if r.Sample.Expected == "" {
+				complete = false
+				break
+			}
+			opts, err := e.evidence.Sizing(ctx, r.Current, a.source)
+			if err != nil {
+				complete = false
+				break
+			}
+			opts.Cycle = cycle
+			sized, err := e.discovery.SizeCandidate(ctx, r.Current.Candidate, opts)
+			if err != nil || sized.Reason == decisiontrace.OptimizationBudget {
+				complete = false
+				break
+			}
+			if sized.Reason == decisiontrace.NoFeasibleSize {
+				continue
+			}
+			if sized.Reason != decisiontrace.AnalysisOnly || sized.Search.Best == nil {
+				complete = false
+				break
+			}
+			q, err := e.discovery.QuoteForExecution(ctx, sized, opts.Funding)
+			if err != nil {
+				complete = false
+				break
+			}
+			terms, err := e.evidence.Qualify(ctx, q, opts.Funding)
+			if err != nil {
+				complete = false
+				break
+			}
+			p, err := e.makePlan(q, opts.Funding, terms)
+			if err != nil {
+				complete = false
+				break
+			}
+			if funding.Prefer(q.Conservative, q.ID.Candidate, best, bestID) {
+				plan, best, bestID, current = p, q.Conservative, q.ID.Candidate, q.ID
+			}
+		}
+		if !complete || (plan != nil && !e.discovery.SizingCurrent(current)) {
+			out.Deferred += len(group)
 			continue
 		}
-		opts, err := e.evidence.Sizing(ctx, r.Current, asset)
-		if err != nil {
-			out.Deferred++
-			e.cursor = (e.cursor + 1) % len(results)
-			continue
-		}
-		opts.Cycle = cycle
-		sized, err := e.discovery.SizeCandidate(ctx, r.Current.Candidate, opts)
-		e.cursor = (e.cursor + 1) % len(results)
-		if err != nil || sized.Reason != decisiontrace.AnalysisOnly || sized.Search.Best == nil {
-			out.Deferred++
-			continue
-		}
-		q, err := e.discovery.QuoteForExecution(ctx, sized, opts.Funding)
-		if err != nil {
-			out.Rejected++
-			continue
-		}
-		terms, err := e.evidence.Qualify(ctx, q, opts.Funding)
-		if err != nil {
-			out.Deferred++
-			continue
-		}
-		plan, err := e.makePlan(q, opts.Funding, terms)
-		if err != nil {
-			out.Rejected++
-			continue
-		}
-		if !e.discovery.SizingCurrent(q.ID) {
-			out.Deferred++
+		if plan == nil {
 			continue
 		}
 		e.mu.Lock()
@@ -278,18 +341,23 @@ func (e *Engine) PlanCycle(ctx context.Context, maxCandidates int, cycle *optimi
 			out.Deferred++
 			continue
 		}
-		e.plans[plan.ID()] = q.ID
-		e.issued[q.ID] = plan.ID()
+		e.plans[plan.ID()] = current
+		e.issued[current] = plan.ID()
 		e.mu.Unlock()
 		out.Plans = append(out.Plans, plan)
 	}
-	out.Deferred += len(results) - n + p.Pending + p.Unresolved
+	out.Deferred += len(results) - work + p.Pending + p.Unresolved
 	return out, nil
 }
 func (e *Engine) makePlan(q market.ExecutionQuote, f market.SizingFunding, t Terms) (*execution.Plan, error) {
+	if err := funding.Validate(q.FundingSource, f, q.ID.Snapshot.Chain, q.ID.Snapshot.Block, q.RiskVersion, time.Now()); err != nil {
+		return nil, err
+	}
 	if t.Expires.IsZero() || !time.Now().Before(t.Expires) || t.RiskVersion != f.Policy ||
 		t.RiskVersion != q.RiskVersion || t.GasVersion != q.GasVersion ||
-		t.Deployment == (common.Hash{}) || t.GasVersion == (common.Hash{}) {
+		t.Deployment == (common.Hash{}) || t.GasVersion == (common.Hash{}) ||
+		t.FundingProvider != q.FundingSource.ID || t.FundingDeployment != q.FundingSource.Deployment ||
+		t.FundingAdapter != q.FundingSource.Adapter || f.Provider != t.FundingDeployment {
 		return nil, errors.New("unqualified execution terms")
 	}
 	bid, err := t.Ordering.Bid(q.ID.Snapshot.Chain, t.BaseFee, t.FeeCap, t.TipCap)
@@ -322,12 +390,19 @@ func (e *Engine) makePlan(q market.ExecutionQuote, f market.SizingFunding, t Ter
 		}
 		req.Steps = append(req.Steps, step)
 	}
-	s := execution.PlanSpec{Chain: q.ID.Snapshot.Chain, Signer: t.Signer, Destination: t.Destination, Funding: q.Asset, Aave: f.Provider,
+	revision := q.FundingSource.Revision
+	if revision == (common.Hash{}) {
+		revision = q.ID.Snapshot.Policy
+	}
+	s := execution.PlanSpec{Chain: q.ID.Snapshot.Chain, Signer: t.Signer, Destination: t.Destination, Funding: q.Asset,
 		Candidate: q.ID.Candidate, Route: q.Route, Block: q.ID.Snapshot.Block, BlockNumber: e.state.Status().Applied.Number,
 		Generation: q.ID.Snapshot.Generation, Deployment: t.Deployment, EconomicFrame: q.FrameProof,
 		RiskVersion: t.RiskVersion, GasVersion: t.GasVersion, FundingProof: f.Provenance, QuoteProof: q.Proof,
 		Created: time.Now().UTC(), Expires: expires, Trace: q.Proof.Hex(), Request: req, Gas: t.Gas,
 		FeeCap: t.FeeCap, TipCap: t.TipCap, MaxLoss: t.MaxLoss, Expected: q.Expected, Conservative: q.Conservative, Required: q.Required}
+	if err := execution.BindFunding(&s, q.FundingSource, revision, q.ID.Snapshot.Policy, q.Repayment); err != nil {
+		return nil, err
+	}
 	return execution.NewPlan(s)
 }
 

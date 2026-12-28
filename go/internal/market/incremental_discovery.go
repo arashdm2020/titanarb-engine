@@ -215,8 +215,8 @@ func (d *IncrementalDiscovery) add(c routes.Candidate) bool {
 	if _, ok := d.byID[c.ID]; ok {
 		return false
 	}
-	var keys [4]common.Address
-	var addresses [4]common.Address
+	var keys [routes.MaxRouteHops]common.Address
+	var addresses [routes.MaxRouteHops]common.Address
 	n := 0
 	for j, edgeID := range c.Edges[:c.Hops] {
 		e, _ := d.frame.view.topology.Edge(edgeID)
@@ -291,7 +291,7 @@ func (d *IncrementalDiscovery) Publish(ctx context.Context, policy common.Hash, 
 	d.tick++
 	s := d.state.Snapshot()
 	n := len(s.Pools)
-	inputs := len(e.Prices) + len(e.Funding) + len(e.Costs) + len(e.Algebra)
+	inputs := len(e.Prices) + len(e.Funding) + len(e.FundingQuotes) + len(e.Costs) + len(e.Algebra)
 	if inputs > d.limits.MaxInputs || !d.fitsMemory(n, e) {
 		return DiscoveryProgress{CapacityBlocked: true, Obsoleted: d.abandon()}, ErrDiscoveryCapacity
 	}
@@ -347,6 +347,11 @@ func (d *IncrementalDiscovery) fitsMemory(n int, e OfflineEconomics) bool {
 	// pool, growth slack for slots/postings and temporary proof replay.
 	bound := int64(n)*512*1024 + (16 << 20)
 	bound += int64(d.limits.MaxCandidates)*1800 + int64(d.limits.MaxPostings)*32 + int64(d.limits.MaxInputs)*2048
+	for _, w := range e.FundingQuotes {
+		if len(w.DependentPools) > 64 {
+			return false
+		}
+	}
 	for _, w := range e.Algebra {
 		if w.History != nil {
 			bound += int64(len(w.History.Ring.Points)) * 512
@@ -377,6 +382,10 @@ func (d *IncrementalDiscovery) invalidate(old, next *offlineFrame) {
 	}
 	if a.GasVersion != b.GasVersion {
 		global(CostDependency)
+		full = true
+	}
+	if !reflect.DeepEqual(a.FundingQuotes, b.FundingQuotes) {
+		global(FundingDependency)
 		full = true
 	}
 	if rateChanged(a, b, common.Address{}) {

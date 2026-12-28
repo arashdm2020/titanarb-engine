@@ -22,6 +22,36 @@ import (
 
 type sizingLinearQuote struct{}
 
+func TestBoundedVariableHopEconomicQuotes(t *testing.T) {
+	asset := pricing.Asset{ChainID: 77, Address: discoveryAddress(1), Decimals: 6}
+	floor, _ := pricing.NewRawAmount(asset, big.NewInt(1))
+	cost, _ := pricing.NewRawAmount(asset, big.NewInt(3))
+	terms, err := pricing.NewTerms(floor, cost, time.Unix(1000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for hops := 2; hops <= 5; hops++ {
+		f := sizeFrame{terms: terms, premium: 5, slip: 50}
+		for range hops {
+			f.hops = append(f.hops, sizingHop{q: sizingLinearQuote{}})
+		}
+		got, err := f.EvaluateSize(context.Background(), big.NewInt(10000))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := big.NewInt(10000)
+		for range hops {
+			out.Mul(out, big.NewInt(11)).Quo(out, big.NewInt(10))
+		}
+		expected := new(big.Int).Sub(out, big.NewInt(10000+5+3))
+		lower := new(big.Int).Mul(out, big.NewInt(9950))
+		lower.Quo(lower, big.NewInt(10000)).Sub(lower, big.NewInt(10000+5+3))
+		if got.Expected.Cmp(expected) != 0 || got.Conservative.Cmp(lower) != 0 {
+			t.Fatalf("%d hops: expected %s/%s got %s/%s", hops, expected, lower, got.Expected, got.Conservative)
+		}
+	}
+}
+
 func (sizingLinearQuote) QuoteExactInput(_ context.Context, r quotes.LocalRequest) (quotes.LocalResult, error) {
 	out := new(big.Int).Mul(r.AmountIn, big.NewInt(11))
 	out.Quo(out, big.NewInt(10))

@@ -159,6 +159,7 @@ func (v RPCReceiptVerifier) VerifyReceipt(ctx context.Context, i Intent) (Settle
 				return Settlement{}, errors.New("execution settlement mismatch")
 			}
 			profit.Set(p)
+			out.Repaid = new(big.Int).Add(amount, premium)
 			eventOK = true
 		}
 		if !eventOK {

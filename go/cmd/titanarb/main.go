@@ -115,7 +115,7 @@ func main() {
 				return
 			}
 		}
-		mc, err = config.WithMarketRegistry(mc, rc.Market, cfg.ChainID)
+		mc, err = config.WithTradingRegistry(mc, rc.Market, rc.Funding, rc.Routing, cfg.ChainID)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "market registry rejected")
 			return

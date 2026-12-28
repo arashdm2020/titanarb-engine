@@ -4,26 +4,21 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"reflect"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/decisiontrace"
+	"github.com/titanarb/titanarb-go/internal/funding"
 	"github.com/titanarb/titanarb-go/internal/optimizer"
 	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/quotes"
+	"github.com/titanarb/titanarb-go/internal/registry"
 )
 
 // SizingFunding is independently supplied, block-bound Aave reserve and policy
 // evidence. Available is the verified borrowable amount, not the token balance.
-type SizingFunding struct {
-	Chain                                           int64
-	Provider, Asset                                 common.Address
-	Block, Policy, Provenance                       common.Hash
-	Expires                                         time.Time
-	Verified, Active, Paused, FlashEnabled, Allowed bool
-	Available, PolicyCap, RiskCap                   *big.Int
-	PremiumBPS                                      uint16
-}
+type SizingFunding = funding.Evidence
 
 type SizingOptions struct {
 	Min, Max, Seed *big.Int
@@ -91,6 +86,8 @@ type sizeFrame struct {
 	hops          []sizingHop
 	terms         pricing.Terms
 	premium, slip uint16
+	model         funding.Adapter
+	fund          funding.Evidence
 	failure       decisiontrace.Reason
 }
 
@@ -126,7 +123,14 @@ func (s *sizeFrame) EvaluateSize(ctx context.Context, amount *big.Int) (optimize
 		}
 		out = result.AmountOut
 	}
-	premium, err := pricing.FundingPremium(amount, big.NewInt(int64(s.premium)))
+	var premium *big.Int
+	var err error
+	if s.model != nil {
+		q, quoteErr := s.model.Quote(s.fund, amount)
+		premium, err = q.Fee, quoteErr
+	} else {
+		premium, err = pricing.FundingPremium(amount, big.NewInt(int64(s.premium)))
+	}
 	if err != nil {
 		return zero, err
 	}
@@ -196,17 +200,14 @@ func (d *IncrementalDiscovery) SizeCandidate(ctx context.Context, id common.Hash
 		return d.frame == f && d.current(f.view, nil)
 	}
 	e := f.economics
-	fund, ok := e.Funding[c.Funding]
 	w := opts.Funding
-	if !ok || !w.Verified || !w.Active || w.Paused || !w.FlashEnabled || !w.Allowed ||
-		w.Chain != f.view.ref.Chain || w.Asset != c.Funding || w.Provider == (common.Address{}) ||
-		w.Provider != f.view.policy.AavePool || w.Block != f.view.ref.Block || w.Policy != e.RiskVersion ||
-		w.Provenance == (common.Hash{}) || w.Expires.IsZero() || !e.Now.Before(w.Expires) ||
-		w.Available == nil || w.PolicyCap == nil || w.RiskCap == nil ||
-		fund.Available == nil || fund.RiskCap == nil || w.Available.Cmp(fund.Available) != 0 ||
-		w.RiskCap.Cmp(fund.RiskCap) != 0 || w.PremiumBPS != fund.PremiumBPS || w.PremiumBPS > 10000 {
+	source, fund, fundErr := f.fundingEvidence(c)
+	if fundErr != nil || funding.Validate(source, w, f.view.ref.Chain, f.view.ref.Block, e.RiskVersion, e.Now) != nil ||
+		!equalAmount(w.Available, fund.Available) || !equalAmount(w.RiskCap, fund.RiskCap) ||
+		w.PremiumBPS != fund.PremiumBPS ||
+		(f.view.policy.Sources != nil && !reflect.DeepEqual(w, fund)) {
 		result.Reason = decisiontrace.Funding
-		return result, errors.New("unverified or incompatible Aave funding evidence")
+		return result, errors.New("unverified or incompatible funding evidence")
 	}
 	lo, hi := boundedInt(opts.Min), boundedInt(opts.Max)
 	if lo == nil || hi == nil || lo.Sign() <= 0 || hi.Cmp(lo) < 0 {
@@ -221,6 +222,11 @@ func (d *IncrementalDiscovery) SizeCandidate(ctx context.Context, id common.Hash
 		if hi.Cmp(cap) > 0 {
 			hi.Set(cap)
 		}
+	}
+	lo, hi, err := funding.Bounds(source, w, lo, hi)
+	if err != nil {
+		result.Reason = decisiontrace.Funding
+		return result, err
 	}
 	if raw, ok := f.view.policy.FundingCaps[c.Funding]; ok {
 		cap, valid := new(big.Int).SetString(raw, 10)
@@ -278,14 +284,19 @@ func (d *IncrementalDiscovery) SizeCandidate(ctx context.Context, id common.Hash
 	if err != nil {
 		return result, err
 	}
-	sf := &sizeFrame{terms: terms, premium: w.PremiumBPS, slip: uint16(e.SlippageBPS)}
+	model, ok := funding.Model(source.Adapter)
+	if !ok {
+		result.Reason = decisiontrace.Funding
+		return result, errors.New("unsupported funding model")
+	}
+	sf := &sizeFrame{terms: terms, model: model, fund: w, slip: uint16(e.SlippageBPS)}
 	rate := big.NewRat(1, 1)
-	spot := true
+	spot := source.Adapter == registry.AaveV3
 	seen := make(map[common.Address]bool)
 	token := c.Funding
 	for _, idx := range c.Edges[:c.Hops] {
 		edge, exists := f.view.topology.Edge(idx)
-		if !exists || edge.From != token || seen[edge.Pool.Address] {
+		if !exists || edge.From != token || seen[edge.Pool.Address] || funding.Conflicts(source, w, edge.Pool.Address) {
 			result.Reason = decisiontrace.UnsupportedMath
 			return result, quotes.ErrLocalUnsupported
 		}

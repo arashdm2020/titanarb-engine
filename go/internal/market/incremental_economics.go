@@ -10,6 +10,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/decisiontrace"
+	"github.com/titanarb/titanarb-go/internal/funding"
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/quotes"
@@ -37,6 +38,7 @@ type OfflineEconomics struct {
 	RiskVersion, GasVersion common.Hash
 	Prices                  map[common.Address]pricing.Rate // zero address is the native asset
 	Funding                 map[common.Address]OfflineFunding
+	FundingQuotes           map[common.Hash]funding.Evidence            `json:",omitempty"`
 	Costs                   map[common.Hash]OfflineCost                 // funding-specific candidate ID
 	Algebra                 map[common.Address]quotes.AlgebraFeeWitness // consumed during publication
 }
@@ -94,6 +96,12 @@ func ownEconomics(in OfflineEconomics) OfflineEconomics {
 	for k, v := range in.Funding {
 		out.Funding[k] = OfflineFunding{boundedInt(v.Amount), boundedInt(v.Available), boundedInt(v.RiskCap), v.PremiumBPS}
 	}
+	if in.FundingQuotes != nil {
+		out.FundingQuotes = make(map[common.Hash]funding.Evidence, len(in.FundingQuotes))
+		for k, v := range in.FundingQuotes {
+			out.FundingQuotes[k] = ownFunding(v)
+		}
+	}
 	out.Costs = make(map[common.Hash]OfflineCost, len(in.Costs))
 	for k, v := range in.Costs {
 		out.Costs[k] = OfflineCost{boundedInt(v.L1), boundedInt(v.L2), v.Calibration, v.Block}
@@ -136,22 +144,33 @@ func (f *offlineFrame) evaluate(ctx context.Context, c routes.Candidate) Discove
 	if e.Floor <= 0 || e.SlippageBPS >= 10_000 || e.RiskVersion == (common.Hash{}) || e.Now.IsZero() {
 		return fail(decisiontrace.Policy)
 	}
-	funding := e.Funding[c.Funding]
-	amount := funding.Amount
+	source, evidence, err := f.fundingEvidence(c)
+	if err != nil {
+		return fail(decisiontrace.Funding)
+	}
+	amount := evidence.Amount
 	if raw, ok := f.view.policy.FundingCaps[c.Funding]; ok {
 		cap, valid := new(big.Int).SetString(raw, 10)
 		if !valid || amount == nil || amount.Cmp(cap) > 0 {
 			return fail(decisiontrace.Funding)
 		}
 	}
-	if amount == nil || amount.Sign() <= 0 || amount.BitLen() > 255 || funding.Available == nil || funding.RiskCap == nil ||
-		amount.Cmp(funding.Available) > 0 || amount.Cmp(funding.RiskCap) > 0 {
+	if amount == nil || amount.Sign() <= 0 || amount.BitLen() > 255 || evidence.Available == nil || evidence.RiskCap == nil ||
+		amount.Cmp(evidence.Available) > 0 || amount.Cmp(evidence.RiskCap) > 0 {
 		return fail(decisiontrace.Funding)
 	}
-	premium, err := pricing.FundingPremium(amount, big.NewInt(int64(funding.PremiumBPS)))
+	if _, _, err := funding.Bounds(source, evidence, amount, amount); err != nil {
+		return fail(decisiontrace.Funding)
+	}
+	model, ok := funding.Model(source.Adapter)
+	if !ok {
+		return fail(decisiontrace.Funding)
+	}
+	fq, err := model.Quote(evidence, amount)
 	if err != nil {
 		return fail(decisiontrace.Funding)
 	}
+	premium := fq.Fee
 	native, price := e.Prices[common.Address{}], e.Prices[c.Funding]
 	if native.Asset != (pricing.Asset{ChainID: f.view.ref.Chain, Decimals: 18}) || price.Asset.Address != c.Funding ||
 		price.Asset.ChainID != f.view.ref.Chain || price.Asset.Decimals > 77 || !f.view.registeredPrice(c.Funding, price) ||
@@ -183,6 +202,9 @@ func (f *offlineFrame) evaluate(ctx context.Context, c routes.Candidate) Discove
 	var minimum *big.Int
 	for _, i := range c.Edges[:c.Hops] {
 		edge, _ := f.view.topology.Edge(i)
+		if funding.Conflicts(source, evidence, edge.Pool.Address) {
+			return fail(decisiontrace.Funding)
+		}
 		q, err := f.quoter(edge)
 		if err != nil {
 			return fail(decisiontrace.Incomplete)

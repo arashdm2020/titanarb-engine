@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/titanarb/titanarb-go/internal/funding"
 	"hash"
 	"slices"
 	"strings"
@@ -232,11 +233,19 @@ func newTopologyEdge(index uint32, p PoolTopology, from, to common.Address) topo
 type Candidate struct {
 	RouteID, ID common.Hash
 	Funding     common.Address
+	// SourceIndex is local to the immutable policy view; ID binds the source hash.
+	SourceIndex uint32
 	Hops        uint8
-	Edges       [4]uint32
+	Edges       [MaxRouteHops]uint32
 }
 
+const MaxRouteHops = 8
+
 type RoutePolicy struct {
+	Sources                []funding.Source
+	ExecutorMaxHops        int
+	Intermediates          []common.Address
+	Protocols, Deployments []string
 	AavePool               common.Address
 	Funding, AllowedTokens []common.Address
 	FundingCaps            map[common.Address]string
@@ -265,7 +274,7 @@ type Scan struct {
 	// The unfinished prefix diagnoses the first deferred subtree. A later
 	// scheduler can rerun the scan or account for that subtree.
 	Funding common.Address
-	Prefix  [4]uint32
+	Prefix  [MaxRouteHops]uint32
 	Depth   int
 	Next    *RouteCursor
 }
@@ -277,7 +286,8 @@ func (s Scan) Complete() bool { return s.Stop == ScanComplete }
 type RouteCursor struct {
 	graph, policy common.Hash
 	start         common.Address
-	path          [4]uint32
+	source        common.Hash
+	path          [MaxRouteHops]uint32
 	depth         int
 }
 
@@ -290,12 +300,18 @@ func (g *Topology) Enumerate(ctx context.Context, p RoutePolicy) (Scan, error) {
 
 func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *RouteCursor) (Scan, error) {
 	var out Scan
-	if p.AavePool == (common.Address{}) || p.MinHops < 2 || p.MaxHops > 4 || p.MinHops > p.MaxHops ||
+	executorMax := p.ExecutorMaxHops
+	if executorMax == 0 {
+		executorMax = 4
+	}
+	if p.MinHops < 2 || p.MaxHops > MaxRouteHops || p.MaxHops > executorMax || p.MinHops > p.MaxHops ||
 		p.MaxCandidates < 1 || p.MaxCandidates > maxCandidates || p.MaxWork < 1 ||
-		len(p.AllowedTokens) > maxTopologyEdges || len(p.Funding) > maxTopologyEdges || len(p.Funding) == 0 {
+		len(p.AllowedTokens) > maxTopologyEdges || len(p.Funding) > maxTopologyEdges || len(p.Sources) > maxTopologyEdges ||
+		len(p.Intermediates) > maxTopologyEdges || len(p.Protocols) > 32 || len(p.Deployments) > 32 {
 		return out, ErrTopologyInput
 	}
-	required := g.bytes + 1024 + int64(len(p.AllowedTokens)+len(p.Funding))*128
+	required := g.bytes + 1024 + int64(len(p.AllowedTokens)+len(p.Funding)+len(p.Intermediates))*128 +
+		int64(len(p.Sources))*256 + int64(len(p.Protocols)+len(p.Deployments))*128
 	if p.ByteBudget < required {
 		out.Stop = ScanMemoryLimit
 		return out, nil
@@ -311,22 +327,51 @@ func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *Rou
 		}
 		allowed[a] = true
 	}
-	starts := slices.Clone(p.Funding)
-	slices.SortFunc(starts, func(a, b common.Address) int { return bytes.Compare(a[:], b[:]) })
-	starts = slices.Compact(starts)
-	for _, a := range starts {
-		if !allowed[a] {
+	starts := slices.Clone(p.Sources)
+	sourceIndices := make(map[common.Hash]uint32, len(p.Sources))
+	for i, s := range p.Sources {
+		sourceIndices[s.ID] = uint32(i)
+	}
+	if starts == nil {
+		if p.AavePool == (common.Address{}) {
+			return out, ErrTopologyInput
+		}
+		for _, a := range p.Funding {
+			starts = append(starts, funding.LegacySource(g.chain, p.AavePool, a))
+		}
+	}
+	slices.SortFunc(starts, func(a, b funding.Source) int {
+		if c := bytes.Compare(a.Asset[:], b.Asset[:]); c != 0 {
+			return c
+		}
+		return bytes.Compare(a.ID[:], b.ID[:])
+	})
+	if p.Sources == nil {
+		starts = slices.Compact(starts)
+	}
+	for i, s := range starts {
+		if !allowed[s.Asset] || s.ID == (common.Hash{}) || s.Chain != g.chain || (i > 0 && starts[i-1].ID == s.ID) {
 			return out, ErrTopologyInput
 		}
 	}
 	h := sha256.New()
-	h.Write(p.AavePool[:])
+	h.Write([]byte("titanarb/routing-policy/2"))
 	writeUint(h, uint64(p.MinHops))
 	writeUint(h, uint64(p.MaxHops))
-	for _, list := range [][]common.Address{p.Funding, p.AllowedTokens} {
+	for _, s := range starts {
+		h.Write(s.ID[:])
+	}
+	for _, list := range [][]common.Address{p.AllowedTokens, p.Intermediates} {
 		writeUint(h, uint64(len(list)))
 		for _, a := range list {
 			h.Write(a[:])
+		}
+	}
+	for _, list := range [][]string{p.Protocols, p.Deployments} {
+		writeUint(h, uint64(len(list)))
+		for _, s := range list {
+			writeUint(h, uint64(len(s)))
+			h.Write([]byte(s))
 		}
 	}
 	var policy common.Hash
@@ -337,9 +382,10 @@ func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *Rou
 	resuming := cursor != nil
 	// Reserve growth headroom for both the old and new backing arrays.
 	capacity := min(int64(p.MaxCandidates), (p.ByteBudget-required)/(2*candidateBudgetBytes))
-	var path [4]uint32
-	var visit func(common.Address, common.Address, int, bool, bool) bool
-	visit = func(start, token common.Address, depth int, repeated, eligible bool) bool {
+	var path [MaxRouteHops]uint32
+	var visit func(funding.Source, common.Address, int, bool, bool) bool
+	visit = func(source funding.Source, token common.Address, depth int, repeated, eligible bool) bool {
+		start := source.Asset
 		r := g.offsets[token]
 		if resuming {
 			r[0] = int(cursor.path[depth])
@@ -349,7 +395,7 @@ func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *Rou
 			stop := func(reason StopReason) bool {
 				out.Stop, out.Funding, out.Depth = reason, start, depth+1
 				copy(out.Prefix[:depth+1], path[:depth+1])
-				out.Next = &RouteCursor{g.id, policy, start, out.Prefix, depth + 1}
+				out.Next = &RouteCursor{g.id, policy, start, source.ID, out.Prefix, depth + 1}
 				return false
 			}
 			ancestor := resuming && depth+1 < cursor.depth
@@ -379,6 +425,16 @@ func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *Rou
 			}
 			hops := depth + 1
 			membership := eligible && allowed[e.to]
+			dep := g.pools[e.pool].Deployment
+			if len(p.Protocols) > 0 && !slices.Contains(p.Protocols, dep.Protocol) {
+				membership = false
+			}
+			if len(p.Deployments) > 0 && !slices.Contains(p.Deployments, dep.ID) {
+				membership = false
+			}
+			if len(p.Intermediates) > 0 && e.to != start && !slices.Contains(p.Intermediates, e.to) {
+				membership = false
+			}
 			if !ancestor && e.to == start && hops >= p.MinHops {
 				switch {
 				case reuses:
@@ -398,17 +454,18 @@ func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *Rou
 						copy(grown, out.Candidates)
 						out.Candidates = grown
 					}
-					out.Candidates = append(out.Candidates, g.candidate(start, p.AavePool, path, hops))
+					out.Candidates = append(out.Candidates, g.candidate(source, sourceIndices[source.ID], path, hops))
 				}
 			}
-			if hops < p.MaxHops && !visit(start, e.to, hops, reuses, membership) {
+			if hops < p.MaxHops && !visit(source, e.to, hops, reuses, membership) {
 				return false
 			}
 		}
 		return true
 	}
-	for _, a := range starts {
-		if resuming && a != cursor.start {
+	for _, source := range starts {
+		a := source.Asset
+		if resuming && source.ID != cursor.source {
 			continue
 		}
 		rangeForStart := g.offsets[a]
@@ -420,11 +477,11 @@ func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *Rou
 			if resuming {
 				out.Next = cursor
 			} else {
-				out.Next = &RouteCursor{g.id, policy, a, [4]uint32{uint32(rangeForStart[0])}, 1}
+				out.Next = &RouteCursor{g.id, policy, a, source.ID, [MaxRouteHops]uint32{uint32(rangeForStart[0])}, 1}
 			}
 			break
 		}
-		if !visit(a, a, 0, false, true) {
+		if !visit(source, a, 0, false, true) {
 			break
 		}
 	}
@@ -434,26 +491,31 @@ func (g *Topology) EnumeratePage(ctx context.Context, p RoutePolicy, cursor *Rou
 	return out, nil
 }
 
-func (g *Topology) candidate(start, provider common.Address, path [4]uint32, n int) Candidate {
+func FundingCandidateID(route, source common.Hash) common.Hash {
+	const domain = "titanarb/funding-candidate/2"
+	var data [len(domain) + 32 + 32]byte
+	offset := copy(data[:], domain)
+	offset += copy(data[offset:], route[:])
+	copy(data[offset:], source[:])
+	return sha256.Sum256(data[:])
+}
+
+func (g *Topology) candidate(source funding.Source, sourceIndex uint32, path [MaxRouteHops]uint32, n int) Candidate {
+	start := source.Asset
 	const routeDomain = "titanarb/route/1"
-	const candidateDomain = "titanarb/aave-v3-candidate/1"
-	var route [len(routeDomain) + 8 + 20 + 1 + 4*32]byte
+	var route [len(routeDomain) + 8 + 20 + 1 + MaxRouteHops*32]byte
 	offset := copy(route[:], routeDomain)
 	binary.BigEndian.PutUint64(route[offset:], uint64(g.chain))
 	offset += 8
 	offset += copy(route[offset:], start[:])
 	route[offset] = byte(n)
 	offset++
-	c := Candidate{Funding: start, Hops: uint8(n)}
+	c := Candidate{Funding: start, SourceIndex: sourceIndex, Hops: uint8(n)}
 	for i, index := range path[:n] {
 		c.Edges[i] = index
 		offset += copy(route[offset:], g.edges[index].key[:])
 	}
 	c.RouteID = sha256.Sum256(route[:offset])
-	var candidate [len(candidateDomain) + 32 + 20]byte
-	offset = copy(candidate[:], candidateDomain)
-	offset += copy(candidate[offset:], c.RouteID[:])
-	copy(candidate[offset:], provider[:])
-	c.ID = sha256.Sum256(candidate[:])
+	c.ID = FundingCandidateID(c.RouteID, source.ID)
 	return c
 }

@@ -97,7 +97,8 @@ func (r *RuntimeContext) apply(ctx context.Context, raw []byte) error {
 		if old.Chain != c.Chain {
 			return errors.New("chain mechanics change requires restart")
 		}
-		marketChanged = !reflect.DeepEqual(old.Market, c.Market)
+		marketChanged = !reflect.DeepEqual(old.Market, c.Market) ||
+			!reflect.DeepEqual(old.Funding, c.Funding) || !reflect.DeepEqual(old.Routing, c.Routing)
 	}
 	var providers []rpc.ProviderConfig
 	sort.SliceStable(c.Providers, func(i, j int) bool { return c.Providers[i].Priority < c.Providers[j].Priority })
@@ -217,6 +218,16 @@ func (r *RuntimeContext) MarketRevision() (*registry.Market, context.Context) {
 		return nil, r.marketContext
 	}
 	return c.Market, r.marketContext
+}
+
+func (r *RuntimeContext) TradingRevision() (*registry.Market, *registry.FundingConfig, *registry.RoutingConfig, context.Context) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, err := config.ParseRuntimeConfig(r.active)
+	if err != nil {
+		return nil, nil, nil, r.marketContext
+	}
+	return c.Market, c.Funding, c.Routing, r.marketContext
 }
 
 // BindMarketState is called by the chain supervisor only after the previous

@@ -181,7 +181,7 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 					return
 				}
 			}
-			mc, err := config.WithMarketRegistry(baseMarket, rc.Market, rc.Chain.ChainID)
+			mc, err := config.WithTradingRegistry(baseMarket, rc.Market, rc.Funding, rc.Routing, rc.Chain.ChainID)
 			if err != nil {
 				fail()
 				return

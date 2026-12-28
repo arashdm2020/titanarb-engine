@@ -20,11 +20,16 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/gofrs/flock"
 	"github.com/titanarb/titanarb-go/internal/decisiontrace"
+	"github.com/titanarb/titanarb-go/internal/funding"
 )
 
 // PlanSpec is copied on construction. All amounts are raw integer units;
 // loss and gas limits use native wei. No field grants signing authority.
 type PlanSpec struct {
+	FundingProvider, FundingRevision, RoutingPolicy                                                       common.Hash    `json:",omitzero"`
+	FundingDeployment                                                                                     common.Address `json:",omitzero"`
+	FundingAdapter                                                                                        string         `json:",omitempty"`
+	Repayment                                                                                             *big.Int       `json:",omitempty"`
 	Chain                                                                                                 int64
 	Signer, Destination, Funding, Aave                                                                    common.Address
 	Candidate, Route, Block, Deployment, EconomicFrame, RiskVersion, GasVersion, FundingProof, QuoteProof common.Hash
@@ -43,6 +48,9 @@ type Plan struct {
 }
 
 func NewPlan(s PlanSpec) (*Plan, error) {
+	if err := validateFundingBinding(s); err != nil {
+		return nil, err
+	}
 	if s.Chain <= 0 || s.Signer == (common.Address{}) || s.Destination == (common.Address{}) ||
 		s.Funding == (common.Address{}) || s.Aave == (common.Address{}) || s.Request.Asset != s.Funding ||
 		s.BlockNumber == 0 || s.Generation == 0 || s.Gas == 0 || s.Created.IsZero() ||
@@ -686,6 +694,7 @@ type Settlement struct {
 	Destination                                   common.Address
 	Canonical, Confirmed, Success, ExecutionEvent bool
 	NativeCost, RealizedProfit, LossWei           *big.Int
+	Repaid                                        *big.Int
 }
 
 // Reconcile remains available while stopped. An orphaned receipt restores the
@@ -727,6 +736,10 @@ func (l *Lifecycle) Reconcile(ctx context.Context, p *Plan, v ReceiptVerifier) (
 		n.StopReason = "receipt reorg requires operator review"
 		l.stopped.Store(true)
 	} else {
+		if e.Success && p.spec.FundingProvider != (common.Hash{}) &&
+			!funding.VerifySettlement(p.spec.FundingAdapter, p.spec.Request.Amount, p.spec.Repayment, e.Repaid) {
+			return i, errors.New("unverified funding settlement")
+		}
 		if e.Number == 0 || e.NativeCost == nil || e.LossWei == nil || e.RealizedProfit == nil ||
 			e.NativeCost.Sign() < 0 || e.LossWei.Sign() < 0 || e.RealizedProfit.Sign() < 0 ||
 			e.NativeCost.BitLen() > 256 || e.LossWei.BitLen() > 256 || e.RealizedProfit.BitLen() > 256 ||

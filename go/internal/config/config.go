@@ -73,7 +73,9 @@ type Token struct {
 
 // MarketConfig contains the read-only protocol metadata used by Phase 2.
 type MarketConfig struct {
-	Registry            *registry.Market `json:"-"`
+	Funding             *registry.FundingConfig `json:"-"`
+	Routing             *registry.RoutingConfig `json:"-"`
+	Registry            *registry.Market        `json:"-"`
 	AavePool            string
 	UniswapFactory      string
 	UniswapSwapRouter   string

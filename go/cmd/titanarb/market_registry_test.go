@@ -131,10 +131,20 @@ func TestDaemonMarketRegistryUpdateRollback(t *testing.T) {
 		}
 	}
 	next := m
+	next.AavePool = ""
 	next.Assets = append(append([]registry.Asset(nil), m.Assets...), registry.Asset{Address: addr(3), Symbol: "same", Decimals: 6, Behavior: "erc20-standard-v1", Enabled: true, Observe: true, Route: true, Execution: true})
 	next.Deployments = append(append([]registry.Deployment(nil), m.Deployments...), registry.Deployment{ID: "second", Protocol: registry.UniswapV3, Factory: addr(20), Router: addr(21), Quoter: addr(22), ExecutionAdapter: addr(23), FeeTiers: []uint32{500}, Enabled: true, Discovery: true})
 	updated := profile
 	updated.Market = &next
+	updated.Funding = &registry.FundingConfig{Version: 1, Chain: 31337, Providers: []registry.FundingProvider{
+		{ID: "credit", Deployment: addr(41), Adapter: registry.FixtureCredit, Enabled: true, Assets: []registry.FundingAsset{{Address: addr(1)}}},
+	}}
+	updated.Routing = &registry.RoutingConfig{Version: 1, Chain: 31337, MinHops: 2, MaxHops: 2, MaxCandidates: 100, MaxWork: 1000, ByteBudget: 32 << 20}
+	invalid := updated
+	bad := *updated.Routing
+	bad.MaxHops = 5
+	invalid.Routing = &bad
+	command("update", "fixture", &invalid, false)
 	command("update", "wrong", &updated, false)
 	command("update", "fixture", &updated, true)
 	waitCall(func(s string) bool {

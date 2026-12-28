@@ -25,12 +25,14 @@ type ProviderProfile struct {
 	Enabled              bool   `json:"enabled"`
 }
 type RuntimeConfig struct {
-	Market               *registry.Market  `json:"market,omitempty"`
-	WitnessMaxAgeSeconds int               `json:"witness_max_age_seconds,omitempty"`
-	WitnessRef           string            `json:"witness_ref"`
-	Schema               int               `json:"schema"`
-	Chain                ChainProfile      `json:"chain"`
-	Providers            []ProviderProfile `json:"providers"`
+	Funding              *registry.FundingConfig `json:"funding,omitempty"`
+	Routing              *registry.RoutingConfig `json:"routing,omitempty"`
+	Market               *registry.Market        `json:"market,omitempty"`
+	WitnessMaxAgeSeconds int                     `json:"witness_max_age_seconds,omitempty"`
+	WitnessRef           string                  `json:"witness_ref"`
+	Schema               int                     `json:"schema"`
+	Chain                ChainProfile            `json:"chain"`
+	Providers            []ProviderProfile       `json:"providers"`
 }
 
 func ParseRuntimeConfig(raw []byte) (RuntimeConfig, error) {
@@ -54,6 +56,18 @@ func ParseRuntimeConfig(raw []byte) (RuntimeConfig, error) {
 	}
 	if c.Market != nil {
 		if err := c.Market.Validate(c.Chain.ChainID); err != nil {
+			return c, err
+		}
+	}
+	if c.Funding != nil {
+		if err := c.Funding.Validate(c.Chain.ChainID, c.Market); err != nil {
+			return c, err
+		}
+	} else if c.Market != nil && c.Market.AavePool == "" {
+		return c, fmt.Errorf("funding registry or legacy Aave pool required")
+	}
+	if c.Routing != nil {
+		if err := c.Routing.Validate(c.Chain.ChainID, c.Market); err != nil {
 			return c, err
 		}
 	}

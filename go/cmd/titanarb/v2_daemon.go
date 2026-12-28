@@ -15,6 +15,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/titanarb/titanarb-go/internal/config"
 	"github.com/titanarb/titanarb-go/internal/execution"
+	fundingpkg "github.com/titanarb/titanarb-go/internal/funding"
 	"github.com/titanarb/titanarb-go/internal/logger"
 	"github.com/titanarb/titanarb-go/internal/market"
 	"github.com/titanarb/titanarb-go/internal/metrics"
@@ -33,7 +34,7 @@ import (
 // funding reserve, price, fee model, or signer.
 type unavailableV2Evidence struct{}
 
-func (unavailableV2Evidence) Sizing(context.Context, market.RouteEvaluationID, common.Address) (market.SizingOptions, error) {
+func (unavailableV2Evidence) Sizing(context.Context, market.RouteEvaluationID, fundingpkg.Source) (market.SizingOptions, error) {
 	return market.SizingOptions{}, errors.New("qualified sizing evidence unavailable")
 }
 func (unavailableV2Evidence) Qualify(context.Context, market.ExecutionQuote, market.SizingFunding) (runtimev2.Terms, error) {
@@ -79,7 +80,13 @@ func validateV2Configuration(cfg config.Config, mc config.MarketConfig) error {
 		if err := mc.Registry.Validate(cfg.ChainID); err != nil {
 			return err
 		}
-		for _, v := range []string{cfg.FlashExecutorAddress, mc.AavePool} {
+		values := []string{cfg.FlashExecutorAddress}
+		if mc.Funding == nil {
+			values = append(values, mc.AavePool)
+		} else if err := mc.Funding.Validate(cfg.ChainID, mc.Registry); err != nil {
+			return err
+		}
+		for _, v := range values {
 			if !common.IsHexAddress(v) || common.HexToAddress(v) == (common.Address{}) {
 				return errors.New("invalid execution or funding address")
 			}
@@ -110,7 +117,9 @@ func v2Deployment(cfg config.Config, mc config.MarketConfig) (string, [32]byte, 
 			Chain    int64
 			Market   *registry.Market
 			Executor string
-		}{cfg.ChainID, mc.Registry, cfg.FlashExecutorAddress})
+			Funding  *registry.FundingConfig `json:",omitempty"`
+			Routing  *registry.RoutingConfig `json:",omitempty"`
+		}{cfg.ChainID, mc.Registry, cfg.FlashExecutorAddress, mc.Funding, mc.Routing})
 		if err != nil {
 			return "", [32]byte{}, err
 		}
@@ -285,6 +294,45 @@ func (d *v2Daemon) configure(ps []pools.Pool) error {
 	gl := routes.GraphLimits{MaxVertices: 1024, MaxEdges: 8192, ByteBudget: 64 << 20}
 	policy := routes.RoutePolicy{AavePool: common.HexToAddress(d.market.AavePool), Funding: funding, AllowedTokens: tokens,
 		MinHops: 2, MaxHops: 4, MaxCandidates: 4096, MaxWork: 200000, ByteBudget: 32 << 20}
+	if d.market.Routing != nil {
+		r := d.market.Routing
+		policy.MinHops, policy.MaxHops, policy.MaxCandidates, policy.MaxWork, policy.ByteBudget = r.MinHops, r.MaxHops, r.MaxCandidates, r.MaxWork, r.ByteBudget
+		policy.ExecutorMaxHops = registry.ExecutorV1MaxHops
+		policy.Protocols, policy.Deployments = r.Protocols, r.Deployments
+		if len(r.Assets) > 0 {
+			allow := map[common.Address]bool{}
+			for _, a := range r.Assets {
+				allow[common.HexToAddress(a)] = true
+			}
+			filter := func(in []common.Address) []common.Address {
+				out := make([]common.Address, 0, len(in))
+				for _, a := range in {
+					if allow[a] {
+						out = append(out, a)
+					}
+				}
+				return out
+			}
+			policy.AllowedTokens = filter(tokens)
+			funding = filter(funding)
+			policy.Funding = funding
+		}
+		for _, a := range r.Intermediates {
+			policy.Intermediates = append(policy.Intermediates, common.HexToAddress(a))
+		}
+	}
+	if d.market.Funding != nil {
+		policy.Sources = make([]fundingpkg.Source, 0)
+		allowed := map[common.Address]bool{}
+		for _, a := range funding {
+			allowed[a] = true
+		}
+		for _, s := range fundingpkg.Sources(*d.market.Funding) {
+			if allowed[s.Asset] {
+				policy.Sources = append(policy.Sources, s)
+			}
+		}
+	}
 	if d.market.Registry != nil {
 		policy.FundingCaps = make(map[common.Address]string)
 		policy.PriceSources = make(map[common.Address]string)
@@ -418,8 +466,8 @@ func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *
 func runScopedMarket(ctx context.Context, cfg config.Config, base config.MarketConfig, scoped *runtimev2.RuntimeContext,
 	m *metrics.Metrics, log *logger.Logger, dir string) error {
 	for ctx.Err() == nil && !scoped.Stopped() {
-		revision, work := scoped.MarketRevision()
-		mc, err := config.WithMarketRegistry(base, revision, cfg.ChainID)
+		revision, funds, routing, work := scoped.TradingRevision()
+		mc, err := config.WithTradingRegistry(base, revision, funds, routing, cfg.ChainID)
 		if err != nil {
 			return err
 		}

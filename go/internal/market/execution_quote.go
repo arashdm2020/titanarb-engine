@@ -8,6 +8,7 @@ import (
 	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/titanarb/titanarb-go/internal/funding"
 	"github.com/titanarb/titanarb-go/internal/optimizer"
 	"github.com/titanarb/titanarb-go/internal/quotes"
 )
@@ -25,6 +26,8 @@ type ExecutionQuote struct {
 	ID                                                      RouteEvaluationID
 	Route, Proof, FrameProof, RiskVersion, GasVersion       common.Hash
 	Asset                                                   common.Address
+	FundingSource                                           funding.Source
+	Repayment                                               *big.Int
 	Amount, Expected, Conservative, Required, ContractFloor *big.Int
 	Hops                                                    []QuotedHop
 }
@@ -47,9 +50,49 @@ func (d *IncrementalDiscovery) CandidateFunding(id RouteEvaluationID) (common.Ad
 	return d.slots[i].c.Funding, true
 }
 
+// CandidateFundingSource resolves structural funding identity without requiring
+// a quote, so the evidence source can fetch the correct provider's witness.
+func (d *IncrementalDiscovery) CandidateFundingSource(id RouteEvaluationID) (funding.Source, bool) {
+	_, s, ok := d.CandidateIdentity(id)
+	return s, ok
+}
+
+func (d *IncrementalDiscovery) CandidateIdentity(id RouteEvaluationID) (common.Hash, funding.Source, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	i, ok := d.byID[id.Candidate]
+	if !ok || d.frame == nil || d.frame.sequence != id.EconomicFrame || !d.current(d.frame.view, nil) {
+		return common.Hash{}, funding.Source{}, false
+	}
+	c := d.slots[i].c
+	s, valid := d.frame.view.fundingSource(c)
+	return c.RouteID, s, valid
+}
+
+// FundingAlternatives is the structural source count for this route's asset.
+// It lets the planner defer a partially enumerated funding comparison.
+func (d *IncrementalDiscovery) FundingAlternatives(id RouteEvaluationID) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	i, ok := d.byID[id.Candidate]
+	if !ok || d.frame == nil || d.frame.sequence != id.EconomicFrame || !d.current(d.frame.view, nil) {
+		return 0
+	}
+	if d.frame.view.policy.Sources == nil {
+		return 1
+	}
+	n := 0
+	for _, s := range d.frame.view.policy.Sources {
+		if s.Asset == d.slots[i].c.Funding {
+			n++
+		}
+	}
+	return n
+}
+
 // QuoteForExecution re-evaluates the selected integer amount on the exact
 // published frame. A stale sizing result, partial hop or zero minimum fails.
-func (d *IncrementalDiscovery) QuoteForExecution(ctx context.Context, sized SizingResult, funding SizingFunding) (ExecutionQuote, error) {
+func (d *IncrementalDiscovery) QuoteForExecution(ctx context.Context, sized SizingResult, w SizingFunding) (ExecutionQuote, error) {
 	var out ExecutionQuote
 	if sized.Search.Best == nil || !sized.Search.Best.Feasible || !d.SizingCurrent(sized.ID) {
 		return out, errOfflineSuperseded
@@ -58,7 +101,7 @@ func (d *IncrementalDiscovery) QuoteForExecution(ctx context.Context, sized Sizi
 	if x == nil || x.Sign() <= 0 {
 		return out, errors.New("invalid sized amount")
 	}
-	checked, err := d.SizeCandidate(ctx, sized.ID.Candidate, SizingOptions{Min: x, Max: x, MaxEvaluations: 2, Cycle: optimizer.NewSizeBudget(2), Funding: funding})
+	checked, err := d.SizeCandidate(ctx, sized.ID.Candidate, SizingOptions{Min: x, Max: x, MaxEvaluations: 2, Cycle: optimizer.NewSizeBudget(2), Funding: w})
 	if err != nil || checked.ID != sized.ID || checked.Search.Best == nil || !checked.Search.Best.Feasible {
 		return out, errors.Join(errors.New("sizing revalidation failed"), err)
 	}
@@ -75,6 +118,16 @@ func (d *IncrementalDiscovery) QuoteForExecution(ctx context.Context, sized Sizi
 		return out, errors.New("market registry restricts execution")
 	}
 	d.mu.Unlock()
+	source, _, err := f.fundingEvidence(c)
+	if err != nil {
+		return out, err
+	}
+	// Revalidation above has checked the supplied evidence against this frame.
+	fq, err := funding.Prepare(source, w, x, f.view.ref.Chain, f.view.ref.Block, f.economics.RiskVersion, f.economics.Now)
+	if err != nil {
+		return out, err
+	}
+	out.FundingSource, out.Repayment = source, fq.Repayment
 	out.ID, out.Route, out.Asset = checked.ID, c.RouteID, c.Funding
 	out.RiskVersion, out.GasVersion = f.economics.RiskVersion, f.economics.GasVersion
 	out.FrameProof = f.proof

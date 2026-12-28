@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/funding"
 	"github.com/titanarb/titanarb-go/internal/market"
 	"github.com/titanarb/titanarb-go/internal/pools"
 )
@@ -41,7 +41,7 @@ func TestV2DaemonUnqualifiedAndTopologyReuse(t *testing.T) {
 	if d.session != nil {
 		t.Fatal("unexpected execution session")
 	}
-	if _, err = (unavailableV2Evidence{}).Sizing(context.Background(), market.RouteEvaluationID{}, common.Address{}); err == nil {
+	if _, err = (unavailableV2Evidence{}).Sizing(context.Background(), market.RouteEvaluationID{}, funding.Source{}); err == nil {
 		t.Fatal("unqualified sizing accepted")
 	}
 }

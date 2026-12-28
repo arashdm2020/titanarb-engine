@@ -93,6 +93,10 @@ func NewRouteDiscovery(chain int64, deployment string, catalog map[common.Addres
 	}
 	policy.Funding = slices.Clone(policy.Funding)
 	policy.AllowedTokens = slices.Clone(policy.AllowedTokens)
+	policy.Sources = slices.Clone(policy.Sources)
+	policy.Intermediates = slices.Clone(policy.Intermediates)
+	policy.Protocols = slices.Clone(policy.Protocols)
+	policy.Deployments = slices.Clone(policy.Deployments)
 	if policy.FundingCaps != nil {
 		caps := make(map[common.Address]string, len(policy.FundingCaps))
 		for a, v := range policy.FundingCaps {
@@ -243,7 +247,7 @@ func (v *DiscoveryView) EvaluationID(c routes.Candidate) RouteEvaluationID {
 }
 func (v *DiscoveryView) Conditions(c routes.Candidate) DiscoveryConditions {
 	flags := v.flags
-	if c.Hops < 2 || c.Hops > 4 {
+	if c.Hops < 2 || int(c.Hops) > routes.MaxRouteHops {
 		return flags | DiscoveryPoolStateMissing
 	}
 	for _, id := range c.Edges[:c.Hops] {

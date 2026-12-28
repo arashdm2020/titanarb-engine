@@ -106,7 +106,7 @@ func (m Market) Validate(chain int64) error {
 		len(m.Deployments) < 1 || len(m.Deployments) > 32 || len(m.Pools) > MaxPools {
 		return errors.New("invalid market registry bounds or identity")
 	}
-	if _, ok := address(m.AavePool); !ok {
+	if _, ok := address(m.AavePool); m.AavePool != "" && !ok {
 		return errors.New("invalid Aave pool identity")
 	}
 	assets := map[common.Address]Asset{}

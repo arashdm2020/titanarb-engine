@@ -16,11 +16,13 @@ import (
 	"github.com/titanarb/titanarb-go/internal/dex"
 	"github.com/titanarb/titanarb-go/internal/execution"
 	"github.com/titanarb/titanarb-go/internal/fees"
+	"github.com/titanarb/titanarb-go/internal/funding"
 	"github.com/titanarb/titanarb-go/internal/market"
 	"github.com/titanarb/titanarb-go/internal/optimizer"
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/quotes"
+	"github.com/titanarb/titanarb-go/internal/registry"
 	"github.com/titanarb/titanarb-go/internal/routes"
 )
 
@@ -65,18 +67,27 @@ type evidence struct {
 	unavailable bool
 	signer      common.Address
 	stages      []string
+	funds       map[common.Hash]market.SizingFunding
 }
 
-func (f *evidence) Sizing(_ context.Context, id market.RouteEvaluationID, a common.Address) (market.SizingOptions, error) {
+func (f *evidence) Sizing(_ context.Context, id market.RouteEvaluationID, s funding.Source) (market.SizingOptions, error) {
+	if f.funds != nil {
+		w, ok := f.funds[s.ID]
+		if !ok {
+			return market.SizingOptions{}, errors.New("missing source")
+		}
+		return market.SizingOptions{Min: big.NewInt(10000), Max: big.NewInt(10006), MaxEvaluations: 8, Funding: w}, nil
+	}
 	return market.SizingOptions{Min: big.NewInt(10000), Max: big.NewInt(10006), MaxEvaluations: 8,
-		Funding: market.SizingFunding{Chain: 998, Provider: addr(501), Asset: a, Block: id.Snapshot.Block, Policy: hash(1), Provenance: hash(9),
+		Funding: market.SizingFunding{Chain: 998, Provider: s.Deployment, Asset: s.Asset, Block: id.Snapshot.Block, Policy: hash(1), Provenance: hash(9),
 			Expires: time.Now().Add(time.Hour), Verified: true, Active: true, FlashEnabled: true, Allowed: true, Available: big.NewInt(1000000), PolicyCap: big.NewInt(1000000), RiskCap: big.NewInt(1000000), PremiumBPS: 5}}, nil
 }
-func (f *evidence) Qualify(_ context.Context, _ market.ExecutionQuote, _ market.SizingFunding) (Terms, error) {
+func (f *evidence) Qualify(_ context.Context, q market.ExecutionQuote, _ market.SizingFunding) (Terms, error) {
 	if f.unavailable {
 		return Terms{}, errors.New("uncalibrated")
 	}
 	return Terms{Signer: f.signer, Destination: addr(700), Deployment: hash(3), RiskVersion: hash(1), GasVersion: hash(2), Gas: 100,
+		FundingProvider: q.FundingSource.ID, FundingDeployment: q.FundingSource.Deployment, FundingAdapter: q.FundingSource.Adapter,
 		FeeCap: big.NewInt(10), TipCap: big.NewInt(1), MaxLoss: big.NewInt(1000), Expires: time.Now().Add(time.Minute),
 		Ordering: fees.OrderingPolicy{Chain: 998, Regime: "pga", MaxPriority: big.NewInt(2)}, BaseFee: big.NewInt(5)}, nil
 }
@@ -109,10 +120,10 @@ type receipt struct{}
 func (receipt) VerifyReceipt(_ context.Context, i execution.Intent) (execution.Settlement, error) {
 	return execution.Settlement{Hash: i.Hash, Block: hash(11), Candidate: i.Candidate, Chain: i.Spec.Chain, Nonce: i.Nonce,
 		Number: 11, Destination: i.Spec.Destination, Canonical: true, Confirmed: true, Success: true, ExecutionEvent: true,
-		NativeCost: big.NewInt(100), RealizedProfit: big.NewInt(50), LossWei: big.NewInt(100)}, nil
+		NativeCost: big.NewInt(100), RealizedProfit: big.NewInt(50), LossWei: big.NewInt(100), Repaid: i.Spec.Repayment}, nil
 }
 
-func fixture(t testing.TB) (*Engine, *evidence, Publication, mockExecution) {
+func fixture(t testing.TB, config ...registry.FundingConfig) (*Engine, *evidence, Publication, mockExecution) {
 	t.Helper()
 	key, err := crypto.HexToECDSA("0000000000000000000000000000000000000000000000000000000000000001")
 	if err != nil {
@@ -133,6 +144,9 @@ func fixture(t testing.TB) (*Engine, *evidence, Publication, mockExecution) {
 	gl := routes.GraphLimits{MaxVertices: 1024, MaxEdges: 4096, ByteBudget: 32 << 20}
 	policy := routes.RoutePolicy{AavePool: addr(501), Funding: []common.Address{addr(1)}, AllowedTokens: []common.Address{addr(1), addr(2)},
 		MinHops: 2, MaxHops: 2, MaxCandidates: 100, MaxWork: 1000, ByteBudget: 16 << 20}
+	if len(config) > 0 {
+		policy.Sources = funding.Sources(config[0])
+	}
 	graph, err := routes.BuildTopology(context.Background(), 998, topology, gl)
 	if err != nil {
 		t.Fatal(err)
@@ -155,6 +169,21 @@ func fixture(t testing.TB) (*Engine, *evidence, Publication, mockExecution) {
 	for _, c := range scan.Candidates {
 		economics.Costs[c.ID] = market.OfflineCost{L1: big.NewInt(1000000000000), L2: big.NewInt(2000000000000), Calibration: hash(1), Block: hash(10)}
 	}
+	var funds map[common.Hash]market.SizingFunding
+	if len(config) > 0 {
+		funds = make(map[common.Hash]market.SizingFunding)
+		economics.FundingQuotes = make(map[common.Hash]funding.Evidence)
+		for i, s := range policy.Sources {
+			w := funding.Evidence{Chain: 998, Provider: s.Deployment, Asset: s.Asset, Source: s.ID, Revision: s.Revision,
+				Block: hash(10), Policy: hash(1), Provenance: hash(9), Expires: now.Add(time.Hour), Verified: true,
+				DependenciesVerified: true, Active: true, FlashEnabled: true, Allowed: true, Amount: big.NewInt(10000), Available: big.NewInt(1000000),
+				PolicyCap: big.NewInt(1000000), RiskCap: big.NewInt(1000000), PremiumBPS: uint16(5 + i*100)}
+			if s.Adapter == registry.FixtureCredit {
+				w.FlashEnabled, w.CreditEnabled, w.FlatFee = false, true, big.NewInt(2)
+			}
+			funds[s.ID], economics.FundingQuotes[s.ID] = w, w
+		}
+	}
 	state, err := market.OpenCanonicalState(filepath.Join(t.TempDir(), "state.json"), 998, "fixture-deployment", source{})
 	if err != nil {
 		t.Fatal(err)
@@ -167,12 +196,131 @@ func fixture(t testing.TB) (*Engine, *evidence, Publication, mockExecution) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &evidence{signer: crypto.PubkeyToAddress(key.PublicKey)}
+	ev := &evidence{signer: crypto.PubkeyToAddress(key.PublicKey), funds: funds}
 	e, err := New(state, d, ev, map[string]common.Address{string(pools.UniswapV3): addr(600)}, 16)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return e, ev, Publication{Head: market.HeadObservation{Number: 10, Hash: hash(10)}, Pools: ps, Policy: hash(1), Economics: economics}, mockExecution{key}
+}
+
+func TestFundingSelectionAndRevision(t *testing.T) {
+	cfg := registry.FundingConfig{Version: 1, Chain: 998, Providers: []registry.FundingProvider{
+		{ID: "one", Deployment: addr(501).Hex(), Adapter: registry.AaveV3, Enabled: true, ExecutionEnabled: true, Assets: []registry.FundingAsset{{Address: addr(1).Hex()}}},
+		{ID: "two", Deployment: addr(502).Hex(), Adapter: registry.AaveV3, Enabled: true, ExecutionEnabled: true, Assets: []registry.FundingAsset{{Address: addr(1).Hex()}}},
+		{ID: "credit", Deployment: addr(503).Hex(), Adapter: registry.FixtureCredit, Enabled: true, Assets: []registry.FundingAsset{{Address: addr(1).Hex()}}},
+	}}
+	e, ev, p, _ := fixture(t, cfg)
+	ctx := context.Background()
+	if err := e.Ingest(ctx, p.Head, p.Pools, p.Policy, p.Economics); err != nil {
+		t.Fatal(err)
+	}
+	choose := func(want common.Address) {
+		t.Helper()
+		for i := 0; i < 20; i++ {
+			c, err := e.PlanCycle(ctx, 16, optimizer.NewSizeBudget(256))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, plan := range c.Plans {
+				s := plan.Spec()
+				if s.FundingDeployment != want || s.Aave != want || s.FundingProvider == (common.Hash{}) ||
+					s.Repayment == nil || s.FundingRevision == (common.Hash{}) {
+					t.Fatalf("wrong funding: %+v", s)
+				}
+			}
+			if len(c.Plans) > 0 {
+				return
+			}
+		}
+		t.Fatal("no qualified plan")
+	}
+	choose(addr(501))
+	results, _ := e.discovery.Results()
+	routesSeen := make(map[common.Hash]map[common.Hash]bool)
+	for _, r := range results {
+		route, src, ok := e.discovery.CandidateIdentity(r.Current)
+		if !ok {
+			t.Fatal("missing source")
+		}
+		if routesSeen[route] == nil {
+			routesSeen[route] = map[common.Hash]bool{}
+		}
+		routesSeen[route][src.ID] = true
+	}
+	for _, sources := range routesSeen {
+		if len(sources) != 3 {
+			t.Fatal("route/source separation", sources)
+		}
+	}
+	analysisWinner := func() common.Address {
+		t.Helper()
+		for i := 0; i < 100; i++ {
+			p, err := e.discovery.Run(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p.Pending == 0 && p.EnumerationComplete {
+				break
+			}
+		}
+		rs, _ := e.discovery.Results()
+		byRoute := make(map[common.Hash][]market.RouteEvaluationID)
+		for _, r := range rs {
+			route, _, ok := e.discovery.CandidateIdentity(r.Current)
+			if ok {
+				byRoute[route] = append(byRoute[route], r.Current)
+			}
+		}
+		for _, ids := range byRoute {
+			if len(ids) != 3 {
+				continue
+			}
+			var best *big.Int
+			var bestID common.Hash
+			var winner common.Address
+			for _, id := range ids {
+				src, _ := e.discovery.CandidateFundingSource(id)
+				w := ev.funds[src.ID]
+				s, err := e.discovery.SizeCandidate(ctx, id.Candidate, market.SizingOptions{
+					Min: big.NewInt(10000), Max: big.NewInt(10006), MaxEvaluations: 32, Cycle: optimizer.NewSizeBudget(32), Funding: w})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if s.Search.Best != nil && funding.Prefer(s.Search.Best.Conservative, id.Candidate, best, bestID) {
+					best, bestID, winner = s.Search.Best.Conservative, id.Candidate, src.Deployment
+				}
+			}
+			if best != nil {
+				return winner
+			}
+		}
+		t.Fatal("no complete profitable comparison")
+		return common.Address{}
+	}
+	if got := analysisWinner(); got != addr(501) {
+		t.Fatal("initial economic winner", got)
+	}
+	for id, w := range ev.funds {
+		if w.Provider == addr(501) {
+			w.PremiumBPS = 205
+		}
+		if w.Provider == addr(502) {
+			w.PremiumBPS = 5
+		}
+		if w.Provider == addr(503) {
+			w.PremiumBPS = 0
+			w.FlatFee = big.NewInt(0)
+		}
+		ev.funds[id], p.Economics.FundingQuotes[id] = w, w
+	}
+	if err := e.PublishEconomics(ctx, p.Policy, p.Economics); err != nil {
+		t.Fatal(err)
+	}
+	if got := analysisWinner(); got != addr(503) {
+		t.Fatal("credit should win analysis", got)
+	}
+	choose(addr(502))
 }
 func TestP09OfflineLifecycle(t *testing.T) {
 	e, ev, p, m := fixture(t)

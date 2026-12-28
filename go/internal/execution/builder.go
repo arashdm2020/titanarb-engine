@@ -5,6 +5,7 @@ import (
 	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/titanarb/titanarb-go/internal/registry"
 )
 
 // SwapStep maps 1:1 to FlashArbitrageExecutor.SwapStep. Field names are ABI
@@ -29,7 +30,7 @@ func (r Request) Validate() error {
 	if r.Asset == (common.Address{}) || r.Amount == nil || r.Amount.Sign() <= 0 {
 		return fmt.Errorf("asset and amount are required")
 	}
-	if len(r.Steps) < 2 || len(r.Steps) > 4 {
+	if len(r.Steps) < registry.ExecutorV1MinHops || len(r.Steps) > registry.ExecutorV1MaxHops {
 		return fmt.Errorf("route requires 2 to 4 hops")
 	}
 	if r.Deadline == nil || r.Deadline.Sign() <= 0 || r.MinProfit == nil || r.MinProfit.Sign() <= 0 {
