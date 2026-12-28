@@ -1,3 +1,51 @@
+# AC09 - qualification continuation
+
+**AC09 BLOCKED; AM04 BLOCKED; M05 BLOCKED; P10 NOT STARTED.** The owner approved up to 294 read-only items conditional on verified free allowances. No blockchain RPC was sent. The configured endpoints are present in the existing untracked dotenv file, but current account association, free balance and hard zero-charge enforcement could not be established. Public documentation does not satisfy this account gate. No source or execution policy changed.
+
+Starting HEAD `badd00d0ea49519226b9864b30ec94c525537c23`; clean worktree and expected branch verified. [RPC consumption ledger](RPC_LEDGER.json) records the preflight and zero actual items. The prior qualification matrix and offline validation remain below.
+
+## Provider preflight
+
+The provider sign-in pages required authentication in the available browser session. No account changes or credential entry were made. The December 27 owner dashboard observations in [P06.3-SW](../P06.3-SW/REPORT.md) are historical and do not establish current usage, endpoint association or spend controls.
+
+| Provider | Public evidence | Account-specific result |
+|---|---|---|
+| SolidRPC | [Pricing](https://solidrpc.io/docs/pricing) states 1 response unit per billable method, including batch members and node errors; public Free is 10K/day. [Arbitrum capabilities](https://solidrpc.io/docs/chains/arbitrum-one) lists archive calls but limits eth_getProof to the most recent 96 blocks. | UNVERIFIED. No current authenticated plan, remaining shared quota or disabled overage/PAYG proof. No historical proof capability inferred. |
+| Ankr | [Pricing](https://www.ankr.com/docs/rpc-service/pricing/) lists 200 credits per EVM HTTPS method, 600 for verifiable RPC. [Charging policy](https://www.ankr.com/docs/rpc-service/charging-policy/) describes 200M monthly Freemium credits and different Premium/Enterprise overage behavior. | UNVERIFIED. No current account plan, endpoint association, remaining free credits, rate limits or hard no-charge control established. |
+
+Public documentation was checked on 2026-12-28. It does not prove that the configured credentials use these plans or that provider backends are independent. Previous historical provider agreement establishes matching recorded responses only. No test RPC was used to discover billing.
+
+The approved 294-item non-observation envelope covers 10 chain/header, 12 code, 16 association, 32 core/config, 128 tick and 96 Quoter items. The prior AC09 proposed provider caps are 244/50. The older [DQ stage table](../P06.3-DQ/REPORT.md) minus observation rows sums to 245/49, a one-item split discrepancy. The total agrees. Do not silently exceed the 244 primary cap or reassign work without reconciling the exact stage allocation. No observation proofs, historical receipt acquisition, broad replay or shadow calls are included in this envelope. The older [IV](../P06.3-IV/REPORT.md) 452-item conditional envelope is not authorized.
+
+At published standard HTTPS weights, 244 SolidRPC items would consume at most 244 response units and 50 ordinary Ankr EVM items would consume 10,000 credits. Verifiable RPC has a different published weight. These are planning estimates, not verified account limits or cost guarantees. At the published Ankr PAYG rate, 10,000 credits have a USD 0.001 equivalent, which is not authorized. Actual usage and expenditure are zero.
+
+## Current qualification matrix
+
+| Work | Result | New evidence and remaining dependency |
+|---|---|---|
+| Q01 | COMPLETE | Existing inventory reused; no gate waived |
+| Q02 | BLOCKED | No new representative qualified replay or independent transaction-index witness; prior six local samples cover zero complete days |
+| Q03 | BLOCKED | Public capability limits identified; no authenticated roots, deployment runtime, pinned tick or Quoter evidence acquired |
+| Q04 | BLOCKED | Offline contract tests retained; deployed funding/executor identity, pinned fork and independent security review missing |
+| Q05 | BLOCKED | No candidate-specific calibrated costs or qualified fresh valuations acquired |
+| Q06 | BLOCKED | M05 synthetic recovery remains valid; historical signer exposure and independent receipt/finality evidence unavailable |
+| Q07 | PREPARED / BLOCKED | Public provider terms and local resource observations recorded; production capacity and account-specific limits unverified |
+| Q08 | PREPARED / BLOCKED | Existing no-send shadow boundary retained; live shadow and qualified evidence not authorized |
+
+No new qualification gate closed. AP-11, AM04 and M05 require matched representative evidence; synthetic performance cannot close them. No production execution authority is enabled.
+
+## Consolidated external prerequisite
+
+To resume the approved tranche, supply redacted authenticated dashboard/provider evidence for each configured endpoint: account association without keys, active plan, timestamp, free balance after shared consumers, reset, method and batch billing rules including failures, rate limits, overage/PAYG disabled and a hard USD 0 stop. Confirm provider independence with operator evidence or use an independently authenticated chain checkpoint. Reconcile the one-item provider split above within the approved 294 total. Freeze the pool list and exact hash, then use zero retries and 2 items/s/provider; stop on mismatch, unsupported required method or exhausted budget.
+
+Separately supply trusted origin/anchor and transition evidence, canonical transaction-index balances/storage, representative replay and reference baseline, deployed identities and independently reviewed executor/adapter code, qualified price/funding/cost evidence and historical signer exposure records. No private keys are requested. Additional proof, receipt, fork and representative/shadow work may require more items or infrastructure; no amount beyond 294 or any expenditure is authorized. Exact additional counts depend on the supplied scope and must be itemized before requesting approval.
+
+## Validation
+
+No source changes were made. The prior checkpoint's full Go build, uncached unit/race, vet and offline Foundry checks passed, with 42 Foundry passes and two fork/integration skips. They were not repeated for this documentation-only preflight. Local link and diff checks were run. Live blockchain RPC items 0/294; actual expenditure USD 0. Roll back by reverting this documentation commit without altering journals or runtime state.
+
+## Previous qualification checkpoint
+
 # AC09 - production qualification checkpoint
 
 **AC09 BLOCKED. AM04 BLOCKED. M05 BLOCKED. P10 NOT STARTED.** This is an offline qualification preparation checkpoint. No production authorization, live shadow, signing, deployment or submission is enabled.

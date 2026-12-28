@@ -5,6 +5,8 @@
 
 ## Resume here
 
+**AC09 qualification continuation - BLOCKED.** [Current qualification matrix](docs/v2/evidence/AC09/REPORT.md) records the conditional 294-item approval, public provider limits and unverified account-specific free allowances. No blockchain RPC was sent (0/294). Obtain redacted account billing/endpoint evidence and reconcile the one-item provider split before the bounded tranche. AM04 and M05 remain BLOCKED; P10 NOT STARTED. Earlier checkpoints below are historical.
+
 **AC09 qualification preparation Q01-Q08 - BLOCKED.** [Qualification matrix](docs/v2/evidence/AC09/REPORT.md) records offline verification of retained samples, remaining external evidence and a conditional zero-cost request plan. Q01 inventory is complete; Q02 representative AP-11 and Q03-Q06 independent qualification remain blocked. Q07/Q08 are prepared for offline scope only. AM04 and M05 remain BLOCKED, AC09 BLOCKED, P10 NOT STARTED. Next obtain qualified representative replay, authenticated deployment and exposure records and verified free allowances before any separately authorized bounded acquisition. No live RPC or execution is authorized. Earlier checkpoints below are historical.
 
 **M05 final closure - BLOCKED; AM04 BLOCKED.** C01 combined durable recovery and C03 reporting integration pass offline. C02 synthetic stage measurements are complete; the AP-11 representative qualified-market comparison remains unverified. See [final M05 evidence](docs/v2/evidence/M05/REPORT.md). Next eligible action is the matched representative offline comparison when independently qualified evidence is available. AC09 remains BLOCKED and P10 NOT STARTED. No live acquisition or execution is authorized. Earlier checkpoints below are historical.

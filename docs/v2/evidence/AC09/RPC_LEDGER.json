@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "badd00d0ea49519226b9864b30ec94c525537c23",
+  "authorization": {
+    "max_rpc_items": 294,
+    "max_expenditure_usd": "0",
+    "automatic_retries": 0,
+    "max_items_per_second_per_provider": 2
+  },
+  "actual": {
+    "rpc_items": 0,
+    "http_exchanges": 0,
+    "expenditure_usd": "0"
+  },
+  "preflight": [
+    {
+      "provider": "SolidRPC",
+      "chain_id": 42161,
+      "rpc_method": null,
+      "block_reference": {
+        "number": 250000000,
+        "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5"
+      },
+      "purpose": "account and capability preflight",
+      "result": "NOT_SENT_ACCOUNT_ALLOWANCE_UNVERIFIED",
+      "rpc_items": 0,
+      "cumulative_rpc_items": 0
+    },
+    {
+      "provider": "Ankr",
+      "chain_id": 42161,
+      "rpc_method": null,
+      "block_reference": {
+        "number": 250000000,
+        "hash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5"
+      },
+      "purpose": "account and capability preflight",
+      "result": "NOT_SENT_ACCOUNT_ALLOWANCE_UNVERIFIED",
+      "rpc_items": 0,
+      "cumulative_rpc_items": 0
+    }
+  ],
+  "rpc_events": []
+}
