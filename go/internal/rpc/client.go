@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/titanarb/titanarb-go/internal/decisiontrace"
@@ -90,6 +91,8 @@ func (e *Error) Error() string { return e.Err.Error() }
 func (e *Error) Unwrap() error { return e.Err }
 
 type Client struct {
+	registry        atomic.Pointer[Client]
+	reloadMu        sync.Mutex
 	endpoint        string
 	http            *http.Client
 	retries         int
@@ -343,12 +346,24 @@ func newManaged(configs []ProviderConfig, timeout time.Duration, retries int, m 
 }
 
 func (c *Client) SetObserver(observer func(Event)) {
+	c.reloadMu.Lock()
+	defer c.reloadMu.Unlock()
+	if active := c.registry.Load(); active != nil {
+		active.SetObserver(observer)
+		return
+	}
 	c.mu.Lock()
 	c.observer = observer
 	c.mu.Unlock()
 }
 
 func (c *Client) SetFailureObserver(observer func(FailureEvent)) {
+	c.reloadMu.Lock()
+	defer c.reloadMu.Unlock()
+	if active := c.registry.Load(); active != nil {
+		active.SetFailureObserver(observer)
+		return
+	}
 	c.mu.Lock()
 	c.failureObserver = observer
 	c.mu.Unlock()
@@ -392,6 +407,12 @@ type Log struct {
 }
 
 func (c *Client) Call(ctx context.Context, method string, params any, out any) error {
+	if active := c.registry.Load(); active != nil {
+		if method == "eth_sendRawTransaction" {
+			return errors.New("registry is read-only")
+		}
+		return active.Call(ctx, method, params, out)
+	}
 	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 	if err != nil {
 		return err

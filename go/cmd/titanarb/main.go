@@ -43,6 +43,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/quotes"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
+	"github.com/titanarb/titanarb-go/internal/runtimev2"
 	"github.com/titanarb/titanarb-go/internal/safety"
 	"github.com/titanarb/titanarb-go/internal/scheduler"
 	"github.com/titanarb/titanarb-go/internal/telegram"
@@ -86,7 +87,40 @@ func main() {
 	if riskErr == nil {
 		economicPolicy = runtimeRisk.Snapshot
 	}
+	var scoped *runtimev2.RuntimeContext
 	rpcClient := rpc.NewManagedWithBudgets(rpcProviderConfigs(cfg), cfg.RPCReadTargetRPS, cfg.RPCPremiumAggregateRPS, cfg.RPCMaxEthCallsPerMinute, cfg.RPCMaxHotCallsPerMinute, 15*time.Second, 2, m)
+	if path := os.Getenv("TITANARB_RUNTIME_PROFILE"); path != "" {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "runtime profile unavailable")
+			return
+		}
+		mc, err := loadMarketConfig()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "market configuration unavailable")
+			return
+		}
+		deployment, _, err := v2Deployment(cfg, mc)
+		if err != nil {
+			return
+		}
+		scoped, err = runtimev2.NewRuntimeContext(context.Background(), raw, operationsDir, deployment,
+			os.Getenv("TITANARB_CONTROL_TOKEN"), func(ref string) (string, error) {
+				if !strings.HasPrefix(ref, "env:") {
+					return "", errors.New("unsupported secret reference")
+				}
+				value := os.Getenv(strings.TrimPrefix(ref, "env:"))
+				if value == "" {
+					return "", errors.New("secret unavailable")
+				}
+				return value, nil
+			})
+		if err != nil || scoped.Chain != cfg.ChainID {
+			fmt.Fprintln(os.Stderr, "runtime profile rejected")
+			return
+		}
+		rpcClient = scoped.RPC
+	}
 	rpcClient.SetObserver(func(event rpc.Event) {
 		log.Event(logger.Warn, event.Name, "rpc", "RPC provider changed", map[string]any{"from": event.From, "to": event.To, "transport": event.Transport, "reason": event.Reason})
 		alert(operationSink, observability.Server, event.Name, telegram.Warning, "RPC provider changed", map[string]any{"from": event.From, "to": event.To, "transport": event.Transport, "reason": event.Reason})
@@ -125,7 +159,7 @@ func main() {
 	// V2 owns the default daemon path. Legacy observation can be requested
 	// explicitly, but neither path may construct the legacy execution pipeline.
 	if os.Getenv("TITANARB_LEGACY_OBSERVATION") != "true" {
-		if err := runV2Daemon(ctx, cfg, rpcClient, m, log, operationsDir, block); err != nil && ctx.Err() == nil {
+		if err := runV2Daemon(ctx, cfg, rpcClient, m, log, operationsDir, block, scoped); err != nil && ctx.Err() == nil {
 			log.Event(logger.Error, "v2_runtime_stopped", "runtime", "V2 runtime stopped", map[string]any{"error_type": fmt.Sprintf("%T", err)})
 		}
 		return

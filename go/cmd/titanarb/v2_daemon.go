@@ -43,6 +43,7 @@ func (unavailableV2Evidence) Revalidate(context.Context, execution.PlanSpec, str
 // Services are installed only after independent qualification. The default
 // daemon has no qualified economics, signer, or submission authority.
 type v2Services struct {
+	State        *market.CanonicalState
 	Evidence     runtimev2.EvidenceSource
 	Economics    func(context.Context, market.HeadObservation, []pools.Pool) (market.OfflineEconomics, error)
 	OpenRecovery func(*runtimev2.Engine) (*runtimev2.ExecutionSession, error)
@@ -87,23 +88,32 @@ func validateV2Configuration(cfg config.Config, mc config.MarketConfig) error {
 	}
 	return nil
 }
-func newV2Daemon(cfg config.Config, mc config.MarketConfig, client *rpc.Client, dir string, services v2Services) (*v2Daemon, error) {
-	if err := validateV2Configuration(cfg, mc); err != nil {
-		return nil, err
-	}
-	// Scope state to public deployment metadata. Never include credentials.
+func v2Deployment(cfg config.Config, mc config.MarketConfig) (string, [32]byte, error) {
 	identity, err := json.Marshal(struct {
 		Chain                  int64
 		Market                 config.MarketConfig
 		Executor, Uni, Camelot string
 	}{cfg.ChainID, mc, cfg.FlashExecutorAddress, cfg.UniswapV3Adapter, cfg.CamelotV3Adapter})
 	if err != nil {
-		return nil, err
+		return "", [32]byte{}, err
 	}
 	digest := sha256.Sum256(identity)
-	deployment := fmt.Sprintf("%x", digest)
-	state, err := market.OpenCanonicalState(filepath.Join(dir, "v2-canonical-"+deployment+".json"),
-		cfg.ChainID, deployment, market.RPCStateSource{Client: client, ChainID: cfg.ChainID, ReceiptFormat: cfg.ChainProfile.ReceiptFormat})
+	return fmt.Sprintf("%x", digest), digest, nil
+}
+
+func newV2Daemon(cfg config.Config, mc config.MarketConfig, client *rpc.Client, dir string, services v2Services) (*v2Daemon, error) {
+	if err := validateV2Configuration(cfg, mc); err != nil {
+		return nil, err
+	}
+	deployment, digest, err := v2Deployment(cfg, mc)
+	if err != nil {
+		return nil, err
+	}
+	state := services.State
+	if state == nil {
+		state, err = market.OpenCanonicalState(filepath.Join(dir, "v2-canonical-"+deployment+".json"),
+			cfg.ChainID, deployment, market.RPCStateSource{Client: client, ChainID: cfg.ChainID, ReceiptFormat: cfg.ChainProfile.ReceiptFormat})
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -283,12 +293,16 @@ func (d *v2Daemon) process(ctx context.Context, h market.HeadObservation) (runti
 	return cycle, err
 }
 
-func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, _ uint64) error {
+func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, _ uint64, scoped *runtimev2.RuntimeContext) error {
 	mc, err := loadMarketConfig()
 	if err != nil {
 		return err
 	}
-	d, err := newV2Daemon(cfg, mc, client, dir, v2Services{})
+	services := v2Services{}
+	if scoped != nil {
+		services.State = scoped.State
+	}
+	d, err := newV2Daemon(cfg, mc, client, dir, services)
 	if err != nil {
 		return err
 	}
@@ -381,6 +395,9 @@ func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *
 				observe(market.HeadObservation{Number: n, Hash: hash, At: e.ObservedAt, Provider: e.Provider})
 			}
 		case <-ticker.C:
+			if scoped != nil && scoped.Stopped() {
+				return nil
+			}
 			// Periodic HTTP confirmation also recovers disconnected subscriptions.
 			poll()
 		}
