@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -67,8 +68,10 @@ func runRuntimeBundleContext(ctx context.Context, path string) error {
 
 type chainControls struct {
 	mu          sync.Mutex
+	globalMu    sync.Mutex
 	runtimes    map[int64]*runtimev2.RuntimeContext
 	coordinator *orchestration.Coordinator
+	journal     *config.RevisionJournal
 	globalToken [32]byte
 	supervisor  *supervisor
 }
@@ -111,20 +114,41 @@ func (c *chainControls) serve(ctx context.Context, in io.Reader, out io.Writer) 
 				} else {
 					switch req.Operation {
 					case "global_inspect":
-						result, _ = json.Marshal(map[string]any{"inspection": c.coordinator.Inspect(), "recommendations": c.coordinator.Allocate(time.Now())})
+						result, _ = json.Marshal(map[string]any{"inspection": c.coordinator.Inspect(), "recommendations": c.coordinator.Allocate(time.Now()), "audit": c.journal.State().Audit})
 					case "global_stop":
 						c.coordinator.Stop(true)
 					case "global_resume":
 						c.coordinator.Stop(false)
 					case "global_update":
+						c.globalMu.Lock()
+						defer c.globalMu.Unlock()
 						var p orchestration.Policy
 						d := json.NewDecoder(strings.NewReader(string(req.Config)))
 						d.DisallowUnknownFields()
 						if err = d.Decode(&p); err == nil {
-							err = c.coordinator.Update(p)
+							if err = c.coordinator.ValidateUpdate(p); err == nil {
+								var raw []byte
+								raw, err = json.Marshal(p)
+								if err == nil {
+									err = c.journal.Commit(raw)
+								}
+								if err == nil {
+									err = c.coordinator.Update(p)
+								}
+							}
 						}
 					case "global_rollback":
-						err = c.coordinator.Rollback()
+						c.globalMu.Lock()
+						defer c.globalMu.Unlock()
+						previous := c.journal.State().Previous
+						var p orchestration.Policy
+						if len(previous) == 0 || json.Unmarshal(previous, &p) != nil {
+							err = errors.New("no previous policy")
+						} else if err = c.coordinator.ValidateUpdate(p); err == nil {
+							if err = c.journal.Commit(previous); err == nil {
+								err = c.coordinator.Rollback()
+							}
+						}
 					case "global_activate", "global_recover":
 						if c.supervisor == nil {
 							err = errors.New("unavailable")
@@ -235,12 +259,34 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 	if len(entries) == 0 || len(entries) > 8 {
 		return errors.New("invalid bundle")
 	}
+	bootstrap, err := json.Marshal(policy)
+	if err != nil {
+		return err
+	}
+	journal, err := config.OpenRevisionJournal(path+".orchestration.json", bootstrap)
+	if err != nil {
+		return errors.New("orchestration journal unavailable")
+	}
+	stored := journal.State()
+	policy = orchestration.Policy{}
+	if err = json.Unmarshal(stored.Active, &policy); err != nil {
+		return errors.New("invalid stored policy")
+	}
 	coordinator, err := orchestration.New(policy)
 	if err != nil {
 		return err
 	}
+	if len(stored.Previous) > 0 {
+		var previous orchestration.Policy
+		if json.Unmarshal(stored.Previous, &previous) != nil || coordinator.RestorePrevious(previous) != nil {
+			return errors.New("invalid previous policy")
+		}
+	}
+	if err = journal.EnsurePersisted(); err != nil {
+		return errors.New("orchestration journal unavailable")
+	}
 	log := logger.New(true, os.Stderr)
-	controls := &chainControls{runtimes: make(map[int64]*runtimev2.RuntimeContext), coordinator: coordinator}
+	controls := &chainControls{runtimes: make(map[int64]*runtimev2.RuntimeContext), coordinator: coordinator, journal: journal}
 	if globalToken != "" {
 		controls.globalToken = sha256.Sum256([]byte(globalToken))
 	}
@@ -283,6 +329,22 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 			fail()
 			return
 		}
+		dir, err := filepath.Abs(e.Directory)
+		if err != nil || e.Directory == "" {
+			fail()
+			return
+		}
+		chainJournal, err := config.OpenRevisionJournal(filepath.Join(dir, fmt.Sprintf("chain-%d", id), "configuration.json"), data)
+		if err != nil {
+			fail()
+			return
+		}
+		data = chainJournal.State().Active
+		rc, err = config.ParseRuntimeConfig(data)
+		if err != nil || rc.Chain.ChainID != id {
+			fail()
+			return
+		}
 		guard := func(ctx context.Context, group string) error {
 			return coordinator.AllowRPCFor(rc.Chain.ChainID, group, rpc.IsRecovery(ctx))
 		}
@@ -316,18 +378,16 @@ func runRuntimeBundleControlled(ctx context.Context, path string, input io.Reade
 			fail()
 			return
 		}
-		dir, err := filepath.Abs(e.Directory)
-		if err != nil || e.Directory == "" {
-			fail()
-			return
-		}
 		scoped, err := runtimev2.NewRuntimeContext(chainCtx, data, dir, deployment, token, resolveEnv)
 		if err != nil {
 			fail()
 			return
 		}
 		scoped.RPC.SetDispatchGuard(guard)
-		scoped.SetRevisionObserver(func() { coordinator.Invalidate(scoped.Chain) })
+		scoped.SetRevisionObserver(func() {
+			coordinator.Invalidate(scoped.Chain)
+			coordinator.Notify(scoped.Chain)
+		})
 		controls.mu.Lock()
 		controls.runtimes[scoped.Chain] = scoped
 		controls.mu.Unlock()

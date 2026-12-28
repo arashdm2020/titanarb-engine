@@ -104,6 +104,14 @@ type chain struct {
 	cancel          context.CancelFunc
 	best            *big.Rat
 	bestUntil       time.Time
+	changes         chan struct{}
+}
+
+func notify(s *chain) {
+	select {
+	case s.changes <- struct{}{}:
+	default:
+	}
 }
 
 func resetWork(s *chain) {
@@ -169,10 +177,29 @@ func (c *Coordinator) Register(id int64) error {
 	if id <= 0 || c.chains[id] != nil || len(c.chains) >= 8 || len(c.chains) >= c.policy.RPCPerSecond {
 		return ErrCapacity
 	}
-	s := &chain{}
+	s := &chain{changes: make(chan struct{}, 1)}
 	resetWork(s)
 	c.chains[id] = s
 	return nil
+}
+
+// Changes wakes the scoped worker after a policy or control change. The
+// worker must confirm the head again before publishing a new evaluation.
+func (c *Coordinator) Changes(id int64) <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s := c.chains[id]; s != nil {
+		return s.changes
+	}
+	return nil
+}
+
+func (c *Coordinator) Notify(id int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s := c.chains[id]; s != nil {
+		notify(s)
+	}
 }
 func (c *Coordinator) retire(id int64) {
 	if s := c.chains[id]; s != nil {
@@ -191,7 +218,7 @@ func (c *Coordinator) Observe(id int64, block, revision common.Hash) Epoch {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := c.chains[id]
-	if s == nil || block == (common.Hash{}) || revision == (common.Hash{}) {
+	if s == nil || s.paused || c.stopped || block == (common.Hash{}) || revision == (common.Hash{}) {
 		return Epoch{}
 	}
 	if s.block != block || s.revision != revision {
@@ -269,6 +296,7 @@ func (c *Coordinator) Pause(id int64, pause bool) error {
 	s.serial++
 	s.block = common.Hash{}
 	c.retire(id)
+	notify(s)
 	c.dispatch()
 	return nil
 }
@@ -281,6 +309,7 @@ func (c *Coordinator) Stop(stop bool) {
 		s.serial++
 		s.block = common.Hash{}
 		c.retire(id)
+		notify(s)
 	}
 	c.dispatch()
 }
@@ -679,8 +708,32 @@ func (c *Coordinator) Update(p Policy) error {
 		s.serial++
 		s.block = common.Hash{}
 		c.retire(id)
+		notify(s)
 	}
 	c.dispatch()
+	return nil
+}
+
+// ValidateUpdate permits the control plane to persist a validated revision
+// before activation. Chain membership is fixed after daemon initialization.
+func (c *Coordinator) ValidateUpdate(p Policy) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !p.valid() || p.RPCPerSecond < len(c.chains) {
+		return errors.New("invalid orchestration policy")
+	}
+	return nil
+}
+
+// RestorePrevious is used during startup before controls or workers start.
+func (c *Coordinator) RestorePrevious(p Policy) error {
+	if !p.valid() {
+		return errors.New("invalid previous policy")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	q := ownPolicy(p)
+	c.previous = &q
 	return nil
 }
 func (c *Coordinator) Rollback() error {
@@ -699,6 +752,7 @@ func (c *Coordinator) Rollback() error {
 		s.serial++
 		s.block = common.Hash{}
 		c.retire(id)
+		notify(s)
 	}
 	c.dispatch()
 	return nil

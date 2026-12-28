@@ -47,6 +47,7 @@ type RuntimeContext struct {
 	allowLegacyMarket bool
 	onRevision        func()
 	audit             []RevisionAudit
+	journal           *config.RevisionJournal
 }
 type RevisionAudit struct {
 	Digest common.Hash
@@ -59,14 +60,35 @@ func NewRuntimeContext(ctx context.Context, raw []byte, dir, deployment, token s
 		return nil, errors.New("invalid runtime initialization")
 	}
 	ns := filepath.Join(dir, fmt.Sprintf("chain-%d", c.Chain.ChainID))
+	journal, err := config.OpenRevisionJournal(filepath.Join(ns, "configuration.json"), raw)
+	if err != nil {
+		return nil, errors.New("configuration journal unavailable")
+	}
+	stored := journal.State()
+	effective, err := config.ParseRuntimeConfig(stored.Active)
+	if err != nil || effective.Chain != c.Chain {
+		return nil, errors.New("persisted chain profile mismatch")
+	}
+	if len(stored.Previous) != 0 {
+		previous, err := config.ParseRuntimeConfig(stored.Previous)
+		if err != nil || previous.Chain != c.Chain {
+			return nil, errors.New("invalid previous chain profile")
+		}
+	}
+	raw, c = stored.Active, effective
 	client := rpc.NewManagedWithBudgets(nil, 100, 100, 10000, 10000, 15*time.Second, 2, nil)
-	r := &RuntimeContext{Chain: c.Chain.ChainID, RPC: client, Namespace: ns, token: sha256.Sum256([]byte(token)), resolve: resolve, done: make(chan struct{}), changes: make(chan struct{}, 1)}
+	r := &RuntimeContext{Chain: c.Chain.ChainID, RPC: client, Namespace: ns, token: sha256.Sum256([]byte(token)), resolve: resolve, done: make(chan struct{}), changes: make(chan struct{}, 1), journal: journal}
 	r.allowLegacyMarket = c.Market == nil
 	r.lifetime, r.cancel = context.WithCancel(ctx)
 	r.marketContext, r.marketCancel = context.WithCancel(r.lifetime)
-	if err = r.apply(ctx, raw); err != nil {
+	if err = r.apply(ctx, raw, false); err != nil {
 		r.cancel()
 		return nil, err
+	}
+	r.previous = stored.Previous
+	r.audit = nil
+	for _, event := range stored.Audit {
+		r.audit = append(r.audit, RevisionAudit{common.HexToHash(event.Digest), event.At})
 	}
 	// Initial activation precedes all subscribers.
 	<-r.changes
@@ -89,7 +111,11 @@ func (r *RuntimeContext) authorized(token string) bool {
 	h := sha256.Sum256([]byte(token))
 	return token != "" && subtle.ConstantTimeCompare(h[:], r.token[:]) == 1
 }
-func (r *RuntimeContext) apply(ctx context.Context, raw []byte) error {
+func (r *RuntimeContext) apply(ctx context.Context, raw []byte, persist bool) error {
+	// Provider preflight includes queueing and multiple requests. Bound the
+	// entire revision operation even when the caller supplied no deadline.
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
 	ctx = r.RPC.GuardContext(ctx)
 	c, err := config.ParseRuntimeConfig(raw)
 	if err != nil || c.Chain.ChainID != r.Chain {
@@ -197,7 +223,16 @@ func (r *RuntimeContext) apply(ctx context.Context, raw []byte) error {
 	if ctx.Err() != nil || r.Stopped() {
 		return errors.New("runtime stopped or cancelled")
 	}
-	if err = r.RPC.ReloadProviders(ctx, r.Chain, providers, 5); err != nil {
+	before := r.journal.EnsurePersisted
+	if persist {
+		before = func() error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			return r.journal.Commit(raw)
+		}
+	}
+	if err = r.RPC.ReloadProviders(ctx, r.Chain, providers, 5, before); err != nil {
 		return err
 	}
 	r.previous = r.active
@@ -290,7 +325,7 @@ func (r *RuntimeContext) Update(ctx context.Context, token string, raw []byte) e
 	if r.Stopped() {
 		return errors.New("runtime stopped")
 	}
-	return r.apply(ctx, raw)
+	return r.apply(ctx, raw, true)
 }
 func (r *RuntimeContext) Rollback(ctx context.Context, token string) error {
 	if !r.authorized(token) {
@@ -308,7 +343,7 @@ func (r *RuntimeContext) Rollback(ctx context.Context, token string) error {
 	if len(r.previous) == 0 {
 		return errors.New("no previous revision")
 	}
-	return r.apply(ctx, r.previous)
+	return r.apply(ctx, r.previous, true)
 }
 func (r *RuntimeContext) Inspect(token string) ([]byte, error) {
 	if !r.authorized(token) {

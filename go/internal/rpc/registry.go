@@ -8,7 +8,7 @@ import (
 // ReloadProviders verifies every enabled endpoint before atomically routing
 // subsequent reads to the new client. Existing calls finish on their old client.
 // The caller must authorize and resolve secret references before invoking it.
-func (c *Client) ReloadProviders(ctx context.Context, chain int64, configs []ProviderConfig, maxHeadLag uint64) error {
+func (c *Client) ReloadProviders(ctx context.Context, chain int64, configs []ProviderConfig, maxHeadLag uint64, beforeActivate ...func() error) error {
 	if chain <= 0 || len(configs) == 0 || len(configs) > 64 {
 		return errors.New("invalid registry")
 	}
@@ -85,6 +85,11 @@ func (c *Client) ReloadProviders(ctx context.Context, chain int64, configs []Pro
 	}
 	old.mu.Unlock()
 
+	if len(beforeActivate) > 0 && beforeActivate[0] != nil {
+		if err := beforeActivate[0](); err != nil {
+			return err
+		}
+	}
 	c.registry.Store(next)
 	return nil
 }

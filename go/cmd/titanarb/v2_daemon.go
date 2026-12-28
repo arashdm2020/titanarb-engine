@@ -621,8 +621,13 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 	}
 	wake := make(chan struct{}, 1)
 	done := make(chan struct{})
+	var changes <-chan struct{}
+	if coordinator != nil {
+		changes = coordinator.Changes(cfg.ChainID)
+	}
 	go func() {
 		defer close(done)
+		var processed orchestration.Epoch
 		for {
 			select {
 			case <-ctx.Done():
@@ -633,7 +638,11 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 					continue
 				}
 				status := d.state.Status()
-				if status.Verified && status.Applied.Hash == h.Hash {
+				var current orchestration.Epoch
+				if coordinator != nil && scoped != nil {
+					current = coordinator.Current(cfg.ChainID, h.Hash, scoped.Revision())
+				}
+				if status.Verified && status.Applied.Hash == h.Hash && (coordinator == nil || current == processed) {
 					continue
 				}
 				attempt, stop := context.WithTimeout(ctx, 2*time.Minute)
@@ -689,6 +698,9 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 				if err != nil && coordinator != nil {
 					coordinator.InvalidateEpoch(epoch)
 				}
+				if err == nil {
+					processed = epoch
+				}
 				stop()
 				fields := map[string]any{"block": h.Number, "plans": len(cycle.Plans),
 					"deferred": cycle.Deferred, "rejected": cycle.Rejected, "broadcast_enabled": false}
@@ -709,12 +721,16 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 			_ = d.session.Lifecycle.Close()
 		}
 	}()
-	observe := func(h market.HeadObservation) {
+	observe := func(h market.HeadObservation, force bool) {
 		publicationMu.Lock()
 		defer publicationMu.Unlock()
-		if d.state.Observe(h) {
+		changed := d.state.Observe(h)
+		observed := d.state.Status().Observed
+		if changed || (force && observed.Number == h.Number && observed.Hash == h.Hash) {
 			if coordinator != nil && scoped != nil {
-				coordinator.Observe(cfg.ChainID, h.Hash, scoped.Revision())
+				if coordinator.Observe(cfg.ChainID, h.Hash, scoped.Revision()).Chain == 0 {
+					return
+				}
 			}
 			select {
 			case wake <- struct{}{}:
@@ -722,7 +738,7 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 			}
 		}
 	}
-	poll := func() {
+	poll := func(force bool) {
 		pollCtx, stop := context.WithTimeout(ctx, 15*time.Second)
 		defer stop()
 		b, err := client.GetBlockByNumber(pollCtx, "latest")
@@ -737,7 +753,10 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 		if err != nil || hashErr != nil {
 			return
 		}
-		observe(market.HeadObservation{Number: n, Hash: hash, At: time.Now(), Provider: "http_poll"})
+		if coordinator != nil && scoped != nil && coordinator.Current(cfg.ChainID, hash, scoped.Revision()).Chain == 0 {
+			force = true
+		}
+		observe(market.HeadObservation{Number: n, Hash: hash, At: time.Now(), Provider: "http_poll"}, force)
 		// Retry an incomplete initial discovery even if the head is unchanged.
 		if !d.state.Status().Verified {
 			select {
@@ -746,7 +765,7 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 			}
 		}
 	}
-	poll()
+	poll(false)
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	log.Event(logger.Info, "v2_runtime_started", "runtime", "V2 observation started; execution unavailable", nil)
@@ -761,14 +780,16 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 			n, err := parseHexBlock(e.Number)
 			hash, hashErr := market.ParseStateHash(e.Hash)
 			if err == nil && hashErr == nil {
-				observe(market.HeadObservation{Number: n, Hash: hash, At: e.ObservedAt, Provider: e.Provider})
+				observe(market.HeadObservation{Number: n, Hash: hash, At: e.ObservedAt, Provider: e.Provider}, false)
 			}
+		case <-changes:
+			poll(true)
 		case <-ticker.C:
 			if scoped != nil && scoped.Stopped() {
 				return nil
 			}
 			// Periodic HTTP confirmation also recovers disconnected subscriptions.
-			poll()
+			poll(false)
 		}
 	}
 }

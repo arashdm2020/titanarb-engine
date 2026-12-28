@@ -95,6 +95,43 @@ func TestComparableImmutableAndScoped(t *testing.T) {
 		t.Fatal("global stop")
 	}
 }
+
+func TestPolicyChangesWakeQuietChains(t *testing.T) {
+	c := fixture(t, DefaultPolicy())
+	now := time.Now()
+	old := c.Observe(1, hash(4), hash(5))
+	if err := c.Publish(old, evidence(1, now), now); err != nil {
+		t.Fatal(err)
+	}
+	p := DefaultPolicy()
+	p.PlanningSlots = 1
+	p.PerChainSlots = 1
+	if err := c.Update(p); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{1, 2} {
+		select {
+		case <-c.Changes(id):
+		default:
+			t.Fatalf("chain %d not notified", id)
+		}
+	}
+	if err := c.Publish(old, evidence(1, now), now); !errors.Is(err, ErrStale) {
+		t.Fatalf("old publication: %v", err)
+	}
+	current := c.Observe(1, hash(4), hash(5))
+	if err := c.Publish(current, evidence(1, now), now); err != nil {
+		t.Fatalf("same-head recovery: %v", err)
+	}
+	if err := c.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-c.Changes(1):
+	default:
+		t.Fatal("rollback did not wake worker")
+	}
+}
 func TestEvidenceAndRevisionFailClosed(t *testing.T) {
 	c := fixture(t, DefaultPolicy())
 	now := time.Now()

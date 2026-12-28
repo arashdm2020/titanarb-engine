@@ -33,7 +33,7 @@ func (orchestrationState) Header(_ context.Context, h common.Hash) (market.State
 }
 func (orchestrationState) Verify(context.Context, market.StateHeader) error { return nil }
 func (orchestrationState) Logs(context.Context, market.StateHeader) ([]types.Log, error) {
-	return nil, nil
+	return []types.Log{}, nil
 }
 func (orchestrationState) Pool(_ context.Context, _ market.StateAnchor, p pools.Pool, _ bool) (pools.Pool, error) {
 	tick := int32(1000)
@@ -84,7 +84,7 @@ func (orchestrationEvidence) Revalidate(context.Context, execution.PlanSpec, str
 func TestDaemonEconomicOrchestrationIntegration(t *testing.T) {
 	ctx := context.Background()
 	c, _ := orchestration.New(orchestration.DefaultPolicy())
-	for _, chain := range []int64{998, 999} {
+	for _, chain := range []int64{42161, 1, 8453} {
 		if err := c.Register(chain); err != nil {
 			t.Fatal(err)
 		}
@@ -118,7 +118,7 @@ func TestDaemonEconomicOrchestrationIntegration(t *testing.T) {
 			if a == (common.Address{}) {
 				decimals = 18
 			}
-			econ.Prices[a] = pricing.Rate{Asset: pricing.Asset{ChainID: chain, Address: a, Decimals: decimals}, USDBound: big.NewRat(chain, 998), UpdatedAt: now, Source: "fixture"}
+			econ.Prices[a] = pricing.Rate{Asset: pricing.Asset{ChainID: chain, Address: a, Decimals: decimals}, USDBound: big.NewRat(chain+1000, 1001), UpdatedAt: now, Source: "fixture"}
 			econ.Funding[a] = market.OfflineFunding{Amount: big.NewInt(10000), Available: big.NewInt(1000000), RiskCap: big.NewInt(1000000), PremiumBPS: 5}
 		}
 		for _, candidate := range scan.Candidates {
@@ -158,7 +158,7 @@ func TestDaemonEconomicOrchestrationIntegration(t *testing.T) {
 			published += n
 		}
 		if _, err = d.process(ctx, head, publish); err != nil {
-			t.Fatal(err)
+			t.Fatalf("chain %d: %v", chain, err)
 		}
 		for i := 0; i < 20 && published == 0; i++ {
 			cycle, err := engine.PlanCycle(ctx, 16, optimizer.NewSizeBudget(128))
@@ -171,7 +171,7 @@ func TestDaemonEconomicOrchestrationIntegration(t *testing.T) {
 			t.Fatal("no qualified fixture plan", chain)
 		}
 	}
-	if got := c.Allocate(time.Now()); len(got) != 2 || got[0].Chain != 999 {
+	if got := c.Allocate(time.Now()); len(got) != 3 || got[0].Chain != 42161 {
 		t.Fatal("cross-chain recommendation", got)
 	}
 }
