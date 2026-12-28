@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -20,7 +21,9 @@ import (
 	"github.com/titanarb/titanarb-go/internal/market"
 	"github.com/titanarb/titanarb-go/internal/metrics"
 	"github.com/titanarb/titanarb-go/internal/optimizer"
+	"github.com/titanarb/titanarb-go/internal/orchestration"
 	"github.com/titanarb/titanarb-go/internal/pools"
+	"github.com/titanarb/titanarb-go/internal/pricing"
 	"github.com/titanarb/titanarb-go/internal/quotes"
 	"github.com/titanarb/titanarb-go/internal/registry"
 	"github.com/titanarb/titanarb-go/internal/routes"
@@ -47,13 +50,17 @@ func (unavailableV2Evidence) Revalidate(context.Context, execution.PlanSpec, str
 // Services are installed only after independent qualification. The default
 // daemon has no qualified economics, signer, or submission authority.
 type v2Services struct {
+	ready        func()
 	State        *market.CanonicalState
 	Evidence     runtimev2.EvidenceSource
 	Economics    func(context.Context, market.HeadObservation, []pools.Pool) (market.OfflineEconomics, error)
-	OpenRecovery func(*runtimev2.Engine) (*runtimev2.ExecutionSession, error)
+	OpenRecovery func() (*runtimev2.ExecutionSession, error)
 }
 
 type v2Daemon struct {
+	sessionMu      sync.Mutex
+	recoveryWake   chan struct{}
+	economicPolicy *config.EconomicPolicy
 	services       v2Services
 	session        *runtimev2.ExecutionSession // nil until independently qualified; never enabled by environment.
 	recoveryCursor common.Hash
@@ -168,9 +175,22 @@ func newV2Daemon(cfg config.Config, mc config.MarketConfig, client *rpc.Client, 
 	} else {
 		discoverer = pools.NewDiscoverer(client, mc.UniswapFactory, mc.CamelotFactory, mc.UniswapFeeTiers)
 	}
-	return &v2Daemon{services: services, client: client, cfg: cfg, market: mc, state: state, deployment: deployment,
+	d := &v2Daemon{services: services, client: client, cfg: cfg, market: mc, state: state, deployment: deployment, recoveryWake: make(chan struct{}, 1),
 		policy:     common.BytesToHash(digest[:]),
-		discoverer: discoverer}, nil
+		discoverer: discoverer}
+	if services.OpenRecovery != nil {
+		session, err := services.OpenRecovery()
+		if err != nil || session == nil || session.Lifecycle == nil || session.Receipts == nil {
+			if session != nil && session.Lifecycle != nil {
+				_ = session.Lifecycle.Close()
+			}
+			return nil, errors.New("incomplete recovery services")
+		}
+		session.Enabled = false
+		d.session = session
+		d.recoveryWake <- struct{}{}
+	}
+	return d, nil
 }
 
 // Factory lookups are topology hints at a numeric height. Check canonical
@@ -372,20 +392,6 @@ func (d *v2Daemon) configure(ps []pools.Pool) error {
 	if err != nil {
 		return err
 	}
-	if d.session == nil && d.services.OpenRecovery != nil {
-		session, err := d.services.OpenRecovery(engine)
-		if err != nil {
-			return err
-		}
-		if session == nil || session.Lifecycle == nil || session.Receipts == nil {
-			if session != nil && session.Lifecycle != nil {
-				_ = session.Lifecycle.Close()
-			}
-			return errors.New("incomplete recovery services")
-		}
-		session.Enabled = false
-		d.session = session
-	}
 	if d.session != nil {
 		d.session.Authority = engine
 		d.session.Enabled = false
@@ -394,7 +400,7 @@ func (d *v2Daemon) configure(ps []pools.Pool) error {
 	return nil
 }
 
-func (d *v2Daemon) process(ctx context.Context, h market.HeadObservation) (runtimev2.Cycle, error) {
+func (d *v2Daemon) process(ctx context.Context, h market.HeadObservation, publish ...func(runtimev2.Cycle, market.OfflineEconomics)) (runtimev2.Cycle, error) {
 	refresh := len(d.universe) == 0 || h.Number < d.discovered.Number ||
 		(h.Number == d.discovered.Number && h.Hash != d.discovered.Hash) ||
 		h.Number-d.discovered.Number >= 128
@@ -410,13 +416,6 @@ func (d *v2Daemon) process(ctx context.Context, h market.HeadObservation) (runti
 	}
 	// The production economic frame is deliberately unknown until a qualified
 	// source is installed. No prices, funding or calibrated costs are invented.
-	if d.session != nil {
-		next, _, err := d.session.Recover(ctx, d.recoveryCursor, 16)
-		d.recoveryCursor = next
-		if err != nil {
-			return runtimev2.Cycle{}, err
-		}
-	}
 	econ := market.OfflineEconomics{Now: time.Now().UTC(), MaxPriceAge: time.Duration(d.cfg.PriceMaxStalenessSeconds) * time.Second}
 	if d.services.Economics != nil {
 		var err error
@@ -425,13 +424,88 @@ func (d *v2Daemon) process(ctx context.Context, h market.HeadObservation) (runti
 			return runtimev2.Cycle{}, err
 		}
 	}
+	if p := d.economicPolicy; p != nil {
+		if econ.RiskVersion != common.HexToHash(p.RiskVersion) || econ.Floor <= 0 {
+			return runtimev2.Cycle{}, errors.New("qualified economic policy evidence unavailable")
+		}
+		if floor := pricing.USDMicros(p.MinimumUSDMicros); floor > econ.Floor {
+			econ.Floor = floor
+		}
+		if age := time.Duration(p.MaxPriceAgeSeconds) * time.Second; age < econ.MaxPriceAge {
+			econ.MaxPriceAge = age
+		}
+	}
 	if err := d.engine.IngestObserved(ctx, h, d.universe, d.policy, econ); err != nil {
 		return runtimev2.Cycle{}, err
 	}
 	cycle, err := d.engine.PlanCycle(ctx, 16, optimizer.NewSizeBudget(128))
+	if err == nil && ctx.Err() == nil && len(publish) > 0 && publish[0] != nil {
+		publish[0](cycle, econ)
+	}
 	// The production daemon never submits plans. Execution requires a separately
 	// qualified session and explicit authorization outside this observation path.
 	return cycle, err
+}
+func (d *v2Daemon) recoverySession() *runtimev2.ExecutionSession {
+	d.sessionMu.Lock()
+	defer d.sessionMu.Unlock()
+	return d.session
+}
+func (d *v2Daemon) syncExposure(c *orchestration.Coordinator) bool {
+	if c == nil {
+		return false
+	}
+	s := d.recoverySession()
+	if s == nil || s.Lifecycle == nil {
+		c.UnknownExposure(d.cfg.ChainID)
+		return false
+	}
+	open := s.Lifecycle.Exposure()
+	items := make([]orchestration.Reservation, 0, len(open))
+	for _, v := range open {
+		if v.Chain != d.cfg.ChainID || v.Gas == 0 || v.Gas > uint64(^uint(0)>>1) {
+			c.UnknownExposure(d.cfg.ChainID)
+			return false
+		}
+		items = append(items, orchestration.Reservation{ID: v.ID, Route: v.Route, Chain: v.Chain, Units: int(v.Gas)})
+	}
+	if c.SetExposure(d.cfg.ChainID, items) != nil {
+		c.UnknownExposure(d.cfg.ChainID)
+		return false
+	}
+	return len(items) == 0
+}
+
+// Recovery runs independently of discovery and planning. Missing services
+// leave the journal untouched and never authorize an opportunity.
+func (d *v2Daemon) recoverLoop(ctx context.Context, done chan<- struct{}, coordinator *orchestration.Coordinator, log *logger.Logger) {
+	defer close(done)
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		case <-d.recoveryWake:
+		}
+		s := d.recoverySession()
+		if s == nil {
+			continue
+		}
+		d.syncExposure(coordinator)
+		if coordinator != nil && len(s.PendingIdentity()) > 0 {
+			coordinator.Invalidate(d.cfg.ChainID)
+		}
+		attempt, cancel := context.WithTimeout(rpc.WithRecoveryDispatch(ctx), 15*time.Second)
+		next, unresolved, err := s.Recover(attempt, d.recoveryCursor, 16)
+		cancel()
+		d.syncExposure(coordinator)
+		d.recoveryCursor = next
+		if err != nil && log != nil {
+			log.Event(logger.Warn, "recovery_pending", "runtime", "receipt reconciliation incomplete", map[string]any{"chain": d.cfg.ChainID, "unresolved": unresolved})
+		}
+	}
 }
 
 func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, _ uint64, scoped *runtimev2.RuntimeContext) error {
@@ -464,7 +538,16 @@ func runV2Daemon(ctx context.Context, cfg config.Config, client *rpc.Client, m *
 
 // Registry revisions retire the prior state before the old worker is joined.
 func runScopedMarket(ctx context.Context, cfg config.Config, base config.MarketConfig, scoped *runtimev2.RuntimeContext,
-	m *metrics.Metrics, log *logger.Logger, dir string) error {
+	m *metrics.Metrics, log *logger.Logger, dir string, coordinators ...*orchestration.Coordinator) error {
+	var coordinator *orchestration.Coordinator
+	if len(coordinators) > 0 {
+		coordinator = coordinators[0]
+	}
+	return runScopedMarketWithServices(ctx, cfg, base, scoped, m, log, dir, coordinator, v2Services{})
+}
+func runScopedMarketWithServices(ctx context.Context, cfg config.Config, base config.MarketConfig, scoped *runtimev2.RuntimeContext,
+	m *metrics.Metrics, log *logger.Logger, dir string, coordinator *orchestration.Coordinator, services v2Services) error {
+	dir = scoped.Namespace
 	for ctx.Err() == nil && !scoped.Stopped() {
 		revision, funds, routing, work := scoped.TradingRevision()
 		mc, err := config.WithTradingRegistry(base, revision, funds, routing, cfg.ChainID)
@@ -484,7 +567,7 @@ func runScopedMarket(ctx context.Context, cfg config.Config, base config.MarketC
 			}
 			return err
 		}
-		err = runV2DaemonMarket(work, cfg, mc, scoped.RPC, m, log, dir, scoped)
+		err = runV2DaemonMarketWithServices(work, cfg, mc, scoped.RPC, m, log, dir, scoped, coordinator, services)
 		if work.Err() != nil && ctx.Err() == nil && !scoped.Stopped() {
 			continue
 		}
@@ -493,8 +576,15 @@ func runScopedMarket(ctx context.Context, cfg config.Config, base config.MarketC
 	return nil
 }
 
-func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketConfig, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, scoped *runtimev2.RuntimeContext) error {
-	services := v2Services{}
+func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketConfig, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, scoped *runtimev2.RuntimeContext, coordinators ...*orchestration.Coordinator) error {
+	var coordinator *orchestration.Coordinator
+	if len(coordinators) > 0 {
+		coordinator = coordinators[0]
+	}
+	return runV2DaemonMarketWithServices(ctx, cfg, mc, client, m, log, dir, scoped, coordinator, v2Services{})
+}
+func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc config.MarketConfig, client *rpc.Client, m *metrics.Metrics, log *logger.Logger, dir string, scoped *runtimev2.RuntimeContext, coordinator *orchestration.Coordinator, services v2Services) error {
+	var publicationMu sync.Mutex
 	if scoped != nil {
 		services.State = scoped.State
 	}
@@ -502,8 +592,16 @@ func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketC
 	if err != nil {
 		return err
 	}
+	if services.ready != nil {
+		services.ready()
+	}
+	if scoped != nil {
+		d.economicPolicy = scoped.EconomicPolicy()
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	recoveryDone := make(chan struct{})
+	go d.recoverLoop(ctx, recoveryDone, coordinator, log)
 	w := ws.NewManaged(wssEndpoints(cfg), log, m)
 	var events <-chan ws.NewBlockEvent
 	if scoped != nil {
@@ -539,7 +637,58 @@ func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketC
 					continue
 				}
 				attempt, stop := context.WithTimeout(ctx, 2*time.Minute)
-				cycle, err := d.process(attempt, h)
+				var cycle runtimev2.Cycle
+				var err error
+				var epoch orchestration.Epoch
+				if coordinator != nil && scoped != nil {
+					revision := scoped.Revision()
+					epoch = coordinator.Current(cfg.ChainID, h.Hash, revision)
+					var work context.Context
+					var finish, release func()
+					work, finish, err = coordinator.WorkContext(attempt, epoch)
+					if err == nil {
+						release, err = coordinator.Acquire(work, cfg.ChainID)
+					}
+					if err == nil {
+						if epoch.Chain == 0 || coordinator.Current(cfg.ChainID, h.Hash, revision).Chain == 0 {
+							err = orchestration.ErrStale
+						} else {
+							cycle, err = d.process(work, h, func(c runtimev2.Cycle, e market.OfflineEconomics) {
+								publicationMu.Lock()
+								defer publicationMu.Unlock()
+								status := d.state.Status()
+								if work.Err() != nil || scoped.Revision() != revision || !status.Verified || status.Applied.Hash != h.Hash || status.Observed.Hash != h.Hash {
+									return
+								}
+								if !d.syncExposure(coordinator) {
+									coordinator.InvalidateEpoch(epoch)
+									return
+								}
+								published, rejected := publishOpportunities(coordinator, epoch, revision, c, e)
+								started := time.Now()
+								selected := coordinator.Allocate(started)
+								fields := map[string]any{"chain": cfg.ChainID, "published": published, "unvalued_or_stale": rejected,
+									"selected_count": len(selected), "allocation_us": time.Since(started).Microseconds(), "status": coordinator.Status()}
+								if len(selected) > 0 {
+									fields["selected_chain"] = selected[0].Chain
+									fields["conservative_usd"] = selected[0].USD
+									fields["funding_adapter"] = selected[0].FundingAdapter
+								}
+								log.Event(logger.Debug, "orchestration_publication", "runtime", "chain opportunity publication", map[string]any{
+									"decision": fields})
+							})
+						}
+						release()
+					}
+					if finish != nil {
+						finish()
+					}
+				} else {
+					cycle, err = d.process(attempt, h)
+				}
+				if err != nil && coordinator != nil {
+					coordinator.InvalidateEpoch(epoch)
+				}
 				stop()
 				fields := map[string]any{"block": h.Number, "plans": len(cycle.Plans),
 					"deferred": cycle.Deferred, "rejected": cycle.Rejected, "broadcast_enabled": false}
@@ -555,12 +704,18 @@ func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketC
 	defer func() {
 		cancel()
 		<-done
+		<-recoveryDone
 		if d.session != nil && d.session.Lifecycle != nil {
 			_ = d.session.Lifecycle.Close()
 		}
 	}()
 	observe := func(h market.HeadObservation) {
+		publicationMu.Lock()
+		defer publicationMu.Unlock()
 		if d.state.Observe(h) {
+			if coordinator != nil && scoped != nil {
+				coordinator.Observe(cfg.ChainID, h.Hash, scoped.Revision())
+			}
 			select {
 			case wake <- struct{}{}:
 			default:
@@ -572,6 +727,9 @@ func runV2DaemonMarket(ctx context.Context, cfg config.Config, mc config.MarketC
 		defer stop()
 		b, err := client.GetBlockByNumber(pollCtx, "latest")
 		if err != nil {
+			if coordinator != nil {
+				coordinator.Invalidate(cfg.ChainID)
+			}
 			return
 		}
 		n, err := parseHexBlock(b.Number)

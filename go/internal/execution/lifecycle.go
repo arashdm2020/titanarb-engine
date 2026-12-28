@@ -819,3 +819,23 @@ func (l *Lifecycle) RecoveryIDs() []common.Hash {
 	sort.Slice(ids, func(i, j int) bool { return ids[i].Hex() < ids[j].Hex() })
 	return ids
 }
+
+// Exposure returns only resource identities for all unreconciled intents.
+// It never exposes signed data or releases reservations.
+type OpenExposure struct {
+	ID, Route common.Hash
+	Chain     int64
+	Gas       uint64
+}
+
+func (l *Lifecycle) Exposure() []OpenExposure {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make([]OpenExposure, 0)
+	for id, i := range l.data.Intents {
+		if i.State != Reconciled {
+			out = append(out, OpenExposure{id, i.Spec.Route, i.Spec.Chain, i.Spec.Gas})
+		}
+	}
+	return out
+}

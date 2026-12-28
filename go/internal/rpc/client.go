@@ -91,6 +91,7 @@ func (e *Error) Error() string { return e.Err.Error() }
 func (e *Error) Unwrap() error { return e.Err }
 
 type Client struct {
+	dispatchGuard   atomic.Pointer[dispatchGuard]
 	registry        atomic.Pointer[Client]
 	reloadMu        sync.Mutex
 	endpoint        string
@@ -408,6 +409,7 @@ type Log struct {
 }
 
 func (c *Client) Call(ctx context.Context, method string, params any, out any) error {
+	ctx = c.GuardContext(ctx)
 	if active := c.registry.Load(); active != nil {
 		if method == "eth_sendRawTransaction" {
 			return errors.New("registry is read-only")
@@ -599,6 +601,11 @@ func (c *Client) callOnceNoFailover(ctx context.Context, method string, body []b
 }
 
 func (c *Client) callProvider(ctx context.Context, provider *providerState, body []byte, out any) error {
+	if check, ok := ctx.Value(dispatchGuardKey{}).(DispatchGuard); ok {
+		if err := check(ctx, provider.cfg.QuotaGroup); err != nil {
+			return decisiontrace.WithReason(decisiontrace.Quota, err)
+		}
+	}
 	if provider.cfg.TimeoutMillis > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(provider.cfg.TimeoutMillis)*time.Millisecond)

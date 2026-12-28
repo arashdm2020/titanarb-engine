@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/titanarb/titanarb-go/internal/config"
+	"github.com/titanarb/titanarb-go/internal/orchestration"
 )
 
 func TestBundleStartsIndependentDaemonWorkers(t *testing.T) {
@@ -80,7 +81,8 @@ func TestBundleStartsIndependentDaemonWorkers(t *testing.T) {
 	}
 	// A broken chain configuration must not prevent the other workers starting.
 	entries = append(entries, bundleEntry{Profile: filepath.Join(dir, "missing")})
-	raw, err := json.Marshal(entries)
+	t.Setenv("TEST_GLOBAL_TOKEN", "global-fixture")
+	raw, err := json.Marshal(map[string]any{"version": 1, "orchestration": orchestration.DefaultPolicy(), "control_token_ref": "env:TEST_GLOBAL_TOKEN", "chains": entries})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,12 +99,27 @@ func TestBundleStartsIndependentDaemonWorkers(t *testing.T) {
 	defer read.Close()
 	defer output.Close()
 	done := make(chan error, 1)
-	go func() { done <- runRuntimeBundleControlled(ctx, path, input, output) }()
+	servicesStarted := make(chan int64, 4)
+	go func() {
+		done <- runRuntimeBundleControlled(ctx, path, input, output, func(id int64) v2Services {
+			servicesStarted <- id
+			return v2Services{}
+		})
+	}()
 	for i, c := range calls {
 		select {
 		case <-c:
 		case <-time.After(15 * time.Second):
 			t.Fatalf("worker %d did not enter daemon discovery", i)
+		}
+	}
+	seen := map[int64]bool{}
+	for len(seen) < 2 {
+		select {
+		case id := <-servicesStarted:
+			seen[id] = true
+		case <-time.After(5 * time.Second):
+			t.Fatal("chain services not bound")
 		}
 	}
 	encoder, decoder := json.NewEncoder(send), json.NewDecoder(read)
@@ -119,6 +136,15 @@ func TestBundleStartsIndependentDaemonWorkers(t *testing.T) {
 		}
 	}
 	command(42161, "stop", "wrong", false)
+	command(0, "global_stop", "wrong", false)
+	command(42161, "pause", "fixture-token", true)
+	command(31337, "inspect", "fixture-token", true)
+	command(42161, "resume", "fixture-token", true)
+	command(42161, "global_suspend", "global-fixture", true)
+	command(31337, "inspect", "fixture-token", true)
+	command(42161, "global_activate", "global-fixture", true)
+	command(0, "global_stop", "global-fixture", true)
+	command(0, "global_resume", "global-fixture", true)
 	command(42161, "stop", "fixture-token", true)
 	command(31337, "inspect", "fixture-token", true)
 	cancel()

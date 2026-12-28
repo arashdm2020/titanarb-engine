@@ -153,6 +153,28 @@ func TestDaemonMarketRegistryUpdateRollback(t *testing.T) {
 	command("rollback", "fixture", nil, true)
 	waitCall(func(s string) bool { return strings.HasPrefix(s, addr(10)+":") })
 	command("stop", "fixture", nil, true)
+	// The supervisor remains available for an authorized restart after the
+	// last chain stops. Verify the scoped worker actually exits first.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if err := enc.Encode(map[string]any{"chain": 31337, "operation": "inspect", "token": "fixture"}); err != nil {
+			t.Fatal(err)
+		}
+		var reply struct {
+			OK bool `json:"ok"`
+		}
+		if err := dec.Decode(&reply); err != nil {
+			t.Fatal(err)
+		}
+		if !reply.OK {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("chain worker did not stop")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):

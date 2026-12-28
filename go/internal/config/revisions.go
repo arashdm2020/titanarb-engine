@@ -8,6 +8,7 @@ import (
 	"io"
 	"sync"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/titanarb/titanarb-go/internal/registry"
 )
 
@@ -25,6 +26,7 @@ type ProviderProfile struct {
 	Enabled              bool   `json:"enabled"`
 }
 type RuntimeConfig struct {
+	EconomicPolicy       *EconomicPolicy         `json:"economic_policy,omitempty"`
 	Funding              *registry.FundingConfig `json:"funding,omitempty"`
 	Routing              *registry.RoutingConfig `json:"routing,omitempty"`
 	Market               *registry.Market        `json:"market,omitempty"`
@@ -33,6 +35,15 @@ type RuntimeConfig struct {
 	Schema               int                     `json:"schema"`
 	Chain                ChainProfile            `json:"chain"`
 	Providers            []ProviderProfile       `json:"providers"`
+}
+
+// EconomicPolicy can tighten the existing qualified policy. It never supplies
+// prices, costs or funding evidence and cannot authorize execution.
+type EconomicPolicy struct {
+	Version            int    `json:"version"`
+	RiskVersion        string `json:"risk_version"`
+	MinimumUSDMicros   int64  `json:"minimum_usd_micros"`
+	MaxPriceAgeSeconds int    `json:"max_price_age_seconds"`
 }
 
 func ParseRuntimeConfig(raw []byte) (RuntimeConfig, error) {
@@ -53,6 +64,13 @@ func ParseRuntimeConfig(raw []byte) (RuntimeConfig, error) {
 	}
 	if c.WitnessMaxAgeSeconds < 0 || c.WitnessMaxAgeSeconds > 3600 {
 		return c, fmt.Errorf("invalid witness freshness bound")
+	}
+	if p := c.EconomicPolicy; p != nil {
+		var risk common.Hash
+		if p.Version != 1 || risk.UnmarshalText([]byte(p.RiskVersion)) != nil || risk == (common.Hash{}) ||
+			p.MinimumUSDMicros < 1 || p.MinimumUSDMicros > 1000000000000 || p.MaxPriceAgeSeconds < 1 || p.MaxPriceAgeSeconds > 3600 {
+			return c, fmt.Errorf("invalid economic policy")
+		}
 	}
 	if c.Market != nil {
 		if err := c.Market.Validate(c.Chain.ChainID); err != nil {

@@ -45,6 +45,12 @@ type RuntimeContext struct {
 	marketContext     context.Context
 	marketCancel      context.CancelFunc
 	allowLegacyMarket bool
+	onRevision        func()
+	audit             []RevisionAudit
+}
+type RevisionAudit struct {
+	Digest common.Hash
+	At     time.Time
 }
 
 func NewRuntimeContext(ctx context.Context, raw []byte, dir, deployment, token string, resolve func(string) (string, error)) (*RuntimeContext, error) {
@@ -84,6 +90,7 @@ func (r *RuntimeContext) authorized(token string) bool {
 	return token != "" && subtle.ConstantTimeCompare(h[:], r.token[:]) == 1
 }
 func (r *RuntimeContext) apply(ctx context.Context, raw []byte) error {
+	ctx = r.RPC.GuardContext(ctx)
 	c, err := config.ParseRuntimeConfig(raw)
 	if err != nil || c.Chain.ChainID != r.Chain {
 		return errors.New("invalid or cross-chain configuration")
@@ -98,7 +105,8 @@ func (r *RuntimeContext) apply(ctx context.Context, raw []byte) error {
 			return errors.New("chain mechanics change requires restart")
 		}
 		marketChanged = !reflect.DeepEqual(old.Market, c.Market) ||
-			!reflect.DeepEqual(old.Funding, c.Funding) || !reflect.DeepEqual(old.Routing, c.Routing)
+			!reflect.DeepEqual(old.Funding, c.Funding) || !reflect.DeepEqual(old.Routing, c.Routing) ||
+			!reflect.DeepEqual(old.EconomicPolicy, c.EconomicPolicy)
 	}
 	var providers []rpc.ProviderConfig
 	sort.SliceStable(c.Providers, func(i, j int) bool { return c.Providers[i].Priority < c.Providers[j].Priority })
@@ -194,6 +202,14 @@ func (r *RuntimeContext) apply(ctx context.Context, raw []byte) error {
 	}
 	r.previous = r.active
 	r.active = append([]byte(nil), raw...)
+	sum := sha256.Sum256(raw)
+	r.audit = append(r.audit, RevisionAudit{common.Hash(sum), time.Now().UTC()})
+	if len(r.audit) > 128 {
+		r.audit = append([]RevisionAudit(nil), r.audit[len(r.audit)-128:]...)
+	}
+	if r.onRevision != nil {
+		r.onRevision()
+	}
 	if marketChanged {
 		if r.State != nil {
 			r.State.Retire()
@@ -301,6 +317,40 @@ func (r *RuntimeContext) Inspect(token string) ([]byte, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]byte(nil), r.active...), nil
+}
+func (r *RuntimeContext) InspectHistory(token string) ([]RevisionAudit, error) {
+	if !r.authorized(token) {
+		return nil, errors.New("unauthorized")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]RevisionAudit(nil), r.audit...), nil
+}
+
+// Revision identifies the effective configuration without exposing its contents.
+func (r *RuntimeContext) Revision() common.Hash {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	sum := sha256.Sum256(r.active)
+	return common.BytesToHash(sum[:])
+}
+
+// SetRevisionObserver installs the scoped invalidation hook before the worker
+// is exposed to controls. The hook must not call back into RuntimeContext.
+func (r *RuntimeContext) SetRevisionObserver(fn func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.onRevision = fn
+}
+func (r *RuntimeContext) EconomicPolicy() *config.EconomicPolicy {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, err := config.ParseRuntimeConfig(r.active)
+	if err != nil || c.EconomicPolicy == nil {
+		return nil
+	}
+	p := *c.EconomicPolicy
+	return &p
 }
 func (r *RuntimeContext) Stop(token string) error {
 	if !r.authorized(token) {
