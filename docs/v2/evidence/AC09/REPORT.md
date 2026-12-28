@@ -1,4 +1,143 @@
-# AC09 - qualification continuation
+# AC09 — public RPC qualification continuation
+
+**AC09 BLOCKED · AM04 BLOCKED · M05 BLOCKED · P10 NOT STARTED.**
+Baseline `de3115b7831988e922d582ba6cf56bbbfe60d2ff`, branch
+`feature/v2-modular-architecture`. The owner authorized keyless public RPC only.
+The [ledger](RPC_LEDGER.json) records 193/294 items, zero retries and USD 0
+expenditure. No authenticated endpoint, signing, broadcast, deployment or
+persistent shadow was used. The remaining 101 items are a ceiling, not a
+requirement to spend them. Earlier checkpoints below retain their original scope.
+
+## Public acquisition and verification
+
+All reads were bounded to one item per HTTP exchange and at least one second
+between dispatches per provider. The collector disables redirects and retries;
+it stops a provider on HTTP access/rate errors. Results and request metadata are
+retained outside Git at the ledger location. The ledger contains each request,
+purpose, status, elapsed time and response SHA-256. Backend independence remains
+unproven even when public operators and responses differ.
+
+| Public source | Observed capability and limitation |
+|---|---|
+| [Arbitrum](https://docs.arbitrum.io/chain-info) | 1 item, HTTP 403; no retry. |
+| [SolidRPC](https://solidrpc.io/docs/chains/arbitrum-one) | 25 items. Historical header, hash-pinned state, code, receipts and logs succeeded; HTTP 429 stopped access. Documented proof window is 96 blocks. [Public endpoint](https://solidrpc.io/docs/public-rpc) used without a key. |
+| [PublicNode](https://arbitrum.publicnode.com/) | 3 items, chain/head succeeded; subsequent state call denied with HTTP 403 and token requirement. |
+| [1RPC](https://www.1rpc.io/ecosystem/arbitrum) | 5 items, historical header matched; historical state unavailable and HTTP 429 stopped access. |
+| [dRPC](https://drpc.org/docs/arbitrum-api) | 49 items. Historical header, full block and receipts succeeded; historical state and proof unavailable. Recent hash-pinned proof verified for two slots. [Public cost policy](https://drpc.org/docs/specs/balancing/costmodel) states public-provider requests are not charged. Trace API is paid-tier only. |
+| [RPCFree](https://www.rpcfree.com/arbitrum-rpc/) | 1 item, HTTP 301; redirect not followed. No archive or trace claim verified. |
+| [NodeFlare](https://nodeflare.app/blog/free-arbitrum-rpc-endpoint) | 109 items. Historical hash-pinned calls, code, pool state and Quoter responses matched the other public captures where compared. Historical proof returned -32000. Public debug/trace access is restricted; no keyed endpoint used. |
+
+Observed all-attempt p50/p95 milliseconds were 561/943 for SolidRPC (25),
+491/759 for dRPC (49), and 516/926 for NodeFlare (109). Other samples are too
+small for meaningful latency estimates. These are development-connection
+observations, not production capacity or provider guarantees. The 193 results
+include 182 successes, five RPC -32000 errors, one RPC revert, two HTTP 403,
+two HTTP 429 and one HTTP 301. The revert was a diagnostic call to a private
+deployer field; its hash-pinned storage slot was read separately. Provider limits and billing semantics are not interchangeable
+with request counts. No paid plan or account was used.
+
+Block 250000000 hashes to
+`0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5`.
+SolidRPC, 1RPC, dRPC and NodeFlare returned the same header; local RLP hashing
+reproduced it. This establishes consistency, not independent L1 finality.
+dRPC's 30 transaction envelopes and 30 receipts reproduce the header transaction
+and receipt roots using the existing Nitro verifier; 82 ordered logs reconcile,
+including one nonempty filtered response. Transaction and receipt index 29
+identities match. The historical state root was
+`0xce3dab8f54524527640f6ae3cd579fef8c7b840f0585490da031e03a4ce7c7ed`.
+At recent block 537481120, the dRPC account/storage proof for pool slots 0 and
+4 verifies against that header's state root and slot 0 agrees with the pinned
+ABI call. The root itself has no independently trusted L1 anchor. No proof was
+obtained for the historical root or transaction-index pre-state.
+
+At the historical hash, WETH decimals were 18 and Uniswap WETH/USDC.e slot0
+matched across public endpoints. Eight configured runtime bytecodes matched
+byte-for-byte across SolidRPC and NodeFlare, along with sampled Uniswap pool,
+router and Quoter associations. Across the complete ledger, 42 same-request
+cross-provider comparisons matched. This does not authenticate code against
+reviewed deployment artifacts or establish independent operators. The configured
+Camelot factory returned pool `0x521aa84ab3fcc4c05cabac24dc3682339887b126`;
+its operator was `0x6c70ec64217cfe81a7961168ce9909ebad7c2935`.
+The existing pinned V1.9 runtime verifier matched factory, deployer, pool and
+operator normalized templates and all immutable words. The deployer factory
+slot also matched the configured factory. These are hash-pinned provider
+responses, without historical account proofs or a trusted origin.
+Both fee configurations and four timepoints were read at the same hash.
+Two Algebra Quoter calls returned fee 149. Sparse reads do not prove global
+ring ordering, preceding in-block volume or exact local Algebra parity.
+
+At block 537481748, the bounded Uniswap USDC/USDC.e 100-fee sample used
+28 initialized ticks in two bitmap words. Two directions at 100 raw input
+matched deployed Quoter amounts 99 and 98, final sqrt prices and Quoter bitmap
+counts across dRPC and NodeFlare. A third 10^10 input matched with one
+initialized crossing against NodeFlare. Three larger/directional samples left
+the bounded witness and correctly failed closed; they are excluded from parity.
+Uniswap's [PoolTicksCounter](https://github.com/Uniswap/v3-periphery/blob/main/contracts/libraries/PoolTicksCounter.sol)
+counts an inclusive bitmap range and can report one when start and end ticks
+are equal. The pinned test now checks that exact counter semantics. This is
+limited parity evidence for one pool and two sizes, without independently
+authenticated state for that sample or proof of general deployment qualification.
+
+## Q01–Q08 qualification matrix
+
+| Work | Result | Evidence and remaining action |
+|---|---|---|
+| Q01 | COMPLETE | Existing requirement inventory retained below. |
+| Q02 | BLOCKED | Six retained one-block samples and this bounded block do not provide matched representative AP-11 workload or transaction-index state. Obtain qualified representative replay and baseline under identical conditions. |
+| Q03 | BLOCKED | Header, receipt, code, association and bounded Uniswap parity checks above. Obtain independently anchored roots, deployment/runtime and immutable verification, broader pinned Quoter coverage, complete required tick and Algebra observation/transition evidence. |
+| Q04 | BLOCKED | Aave provider resolved the configured pool; premium 5 bps, four reserve responses and underlying balances captured. Reserve flags reported active, unpaused and flash-enabled. Executor/adapter deployment identity, independent security review and pinned adversarial fork remain missing. |
+| Q05 | BLOCKED | Historical ETH/USD round, decimals, reserve fees, gas prices and a NodeInterface estimate captured. The ETH/USD answer was 240588000000 at 8 decimals, updated 32 seconds before the block. The sample Quoter calldata returned 152635 gas including 18024 L1 gas, at 10000000 wei/gas. This is not executor calldata or realized cost calibration. Fresh qualified asset valuations, policy and actual execution costs remain required. |
+| Q06 | BLOCKED | One historical transaction/receipt and full block commitments verified. Existing M05 offline recovery remains valid. No signer exposure records, independent transaction-index balance/storage or host durability and finality evidence. Reconcile historical signer exposure before any future signer activation. |
+| Q07 | PREPARED / BLOCKED | Public limits and measured request latency above. Production host capacity, provider independence, archive/tracing guarantees, monitored quotas and backup/restore remain unqualified. |
+| Q08 | PREPARED / BLOCKED | Existing no-send shadow boundary retained. Representative qualified state, separately bounded shadow duration and operational authorization remain missing. No synthetic opportunity is counted as production qualified. |
+
+No acceptance gate is promoted. AC00–AC09 remain blocked where previously
+required; AP-11, AM04 and M05 remain blocked. Historical evidence below is
+preserved. The prior authenticated-account preflight is superseded only for
+keyless public endpoints.
+
+## Reproduction and limits
+
+With the retained capture, run `python docs/v2/evidence/AC09/summarize_public.py
+--root <capture> --ledger <ledger-copy>` to verify response checksums and paired
+responses. From `go/`, build `../docs/v2/evidence/AC09/verify_public.go` and
+run the resulting executable with `-root <capture>` to verify header hashes,
+receipt roots and the recent storage proof. Run
+`TITANARB_AC09_PUBLIC_CAPTURE=<capture> go test -count=1 -run TestAC09Public
+./internal/quotes ./internal/replay` using the local toolchain. The focused
+tests reuse the existing local quote and Nitro commitment verifiers. Capture
+integrity is not a trusted chain anchor. No private keys are required.
+
+The collector `acquire_public.py` accepts an explicit read-only plan and uses
+the same capture directory for the cumulative budget. Do not start a new
+directory to reset the budget. Stop on provider restrictions, disagreement,
+missing evidence or exhausted allowance. Remaining external evidence requires
+an independently trusted canonical anchor, archive state and transaction-index
+replay or witnesses, independently reviewed deployment and signer exposure
+records, and representative qualified workloads. Any additional budget or
+paid service requires separate owner authorization.
+
+Rollback by reverting the scoped qualification commit. Preserve external
+captures, journals, nonce reservations and stop state.
+
+## Validation
+
+Go 1.26.4 offline: `go build ./...` passed (20.9 s),
+`go test -count=1 -timeout 4m ./...` passed (96.3 s),
+`go test -race -count=1 -timeout 4m ./...` passed (135.7 s), and
+`go vet ./...` passed (2.1 s). The full suite preceded the final opt-in
+quote-capture test extension. After that extension, the focused quote capture
+and counter-boundary tests passed under normal and race execution, and
+`go vet ./internal/quotes` passed. The focused replay capture test passed
+against 30 bodies, 30 receipts and 82 logs. A tampered storage value was
+rejected even after recomputing the capture checksum. No contract source
+changed, so the prior offline Foundry result remains the applicable evidence.
+Optional capture tests skip without `TITANARB_AC09_PUBLIC_CAPTURE`; they
+were explicitly run against the retained captures for this report.
+The Algebra runtime capture test also passed normally and under race, and
+`go vet ./internal/dex` passed after its addition.
+
+## Earlier qualification continuation — historical
 
 **AC09 BLOCKED; AM04 BLOCKED; M05 BLOCKED; P10 NOT STARTED.** The owner approved up to 294 read-only items conditional on verified free allowances. No blockchain RPC was sent. The configured endpoints are present in the existing untracked dotenv file, but current account association, free balance and hard zero-charge enforcement could not be established. Public documentation does not satisfy this account gate. No source or execution policy changed.
 

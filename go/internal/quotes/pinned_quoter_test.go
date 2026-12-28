@@ -132,9 +132,12 @@ func TestPinnedDeployedQuoterWitness(t *testing.T) {
 			if e != nil || new(big.Int).SetUint64(uint64(detail.AppliedFee)).Cmp(new(big.Int).SetBytes(c.ReturnData[32:64])) != 0 {
 				t.Fatalf("case %d: directional fee mismatch", i)
 			}
-		} else if got.FinalPrice.Cmp(new(big.Int).SetBytes(c.ReturnData[32:64])) != 0 ||
-			new(big.Int).SetUint64(got.TickCrossings).Cmp(new(big.Int).SetBytes(c.ReturnData[64:96])) != 0 {
-			t.Fatalf("case %d: final price or initialized tick count mismatch", i)
+		} else {
+			count, countErr := quoterInitializedCount(f.State.Pool.TickState, *f.State.Pool.CurrentTick, got.FinalTick)
+			if countErr != nil || got.FinalPrice.Cmp(new(big.Int).SetBytes(c.ReturnData[32:64])) != 0 ||
+				new(big.Int).SetUint64(count).Cmp(new(big.Int).SetBytes(c.ReturnData[64:96])) != 0 {
+				t.Fatalf("case %d: final price or initialized tick count mismatch: %v", i, countErr)
+			}
 		}
 	}
 }
