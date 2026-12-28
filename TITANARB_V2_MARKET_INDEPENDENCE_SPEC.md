@@ -220,6 +220,7 @@ Each phase must record targeted differential/regression tests and, for code chan
 | 2026-12-21 | Original V2 1.1.0 | Reference-network incremental rebuild and acceptance plan | Historical normative baseline |
 | 2026-12-27 | MIAP-01 1.0.0 | Remove hardcoded market coupling and single-network failure dependency; preserve validated P05–P09 while adding proven portable runtime, configurable registries, autonomous economic selection and isolated operation | Specification created; M01–M04 pending assignment |
 | 2026-12-28 | M03 implementation checkpoint | Separate funding and route identity, constrain configurable routing to installed executor capabilities, and compare source-specific conservative economics | Offline AM03 evidence in [M03](docs/v2/evidence/M03/REPORT.md); production gates unchanged |
+| 2026-12-28 | M04 implementation checkpoint | Bounded multi-chain orchestration and exact valuation; full AM04 evidence remains incomplete | [M04](docs/v2/evidence/M04/REPORT.md), BLOCKED; AC09 unchanged |
 
 **M01 offline closure:** AM01 synthetic compatibility evidence is recorded in [M01](docs/v2/evidence/M01/REPORT.md). M02 is next only when separately assigned. Production qualification and live authorization remain separate.
 
