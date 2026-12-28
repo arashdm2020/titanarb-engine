@@ -16,7 +16,11 @@ func TestV2DaemonUnqualifiedAndTopologyReuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{ChainID: 42161, FlashExecutorAddress: "0x1111111111111111111111111111111111111111",
+	profile, err := config.ResolveChainProfile(42161, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{ChainID: 42161, ChainProfile: profile, FlashExecutorAddress: "0x1111111111111111111111111111111111111111",
 		UniswapV3Adapter: "0x2222222222222222222222222222222222222222", CamelotV3Adapter: "0x3333333333333333333333333333333333333333"}
 	d, err := newV2Daemon(cfg, mc, nil, t.TempDir(), v2Services{})
 	if err != nil {

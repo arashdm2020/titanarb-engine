@@ -22,6 +22,7 @@ var addressPattern = regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`)
 // loaded for parity with the production environment but is never used in Phase 1.
 type Config struct {
 	ChainID                     int64
+	ChainProfile                ChainProfile
 	HTTPRPCURL                  string
 	WSRPCURL                    string
 	RPCProviders                []RPCProviderConfig
@@ -253,11 +254,17 @@ func loadEnv() {
 
 // FromLookup enables deterministic tests without changing process environment.
 func FromLookup(get func(string) string) (Config, error) {
-	chainID, err := strconv.ParseInt(strings.TrimSpace(get("CHAIN_ID")), 10, 64)
+	chainID := ArbitrumOneChainID
+	if raw := strings.TrimSpace(get("CHAIN_ID")); raw != "" {
+		var err error
+		chainID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || chainID <= 0 {
+			return Config{}, fmt.Errorf("invalid CHAIN_ID")
+		}
+	}
+	profile, err := ResolveChainProfile(chainID, strings.TrimSpace(get("CHAIN_PROFILE")))
 	if err != nil {
-		// Python keeps the immutable Arbitrum chain ID in config/arbitrum.json;
-		// defaulting here preserves that source-of-truth behaviour.
-		chainID = ArbitrumOneChainID
+		return Config{}, err
 	}
 	dryRun, err := strconv.ParseBool(strings.TrimSpace(get("DRY_RUN")))
 	if err != nil {
@@ -265,6 +272,7 @@ func FromLookup(get func(string) string) (Config, error) {
 	}
 	cfg := Config{
 		ChainID:                     chainID,
+		ChainProfile:                profile,
 		HTTPRPCURL:                  firstNonEmpty(get("RPC_PRIMARY_HTTP"), get("HTTP_RPC_URL"), get("ARBITRUM_RPC_URL")),
 		WSRPCURL:                    firstNonEmpty(get("RPC_PRIMARY_WSS"), get("WS_RPC_URL"), get("ARBITRUM_WSS_RPC_URL")),
 		RPCProviders:                rpcProvidersFromLookup(get),
@@ -419,8 +427,8 @@ func firstNonEmpty(values ...string) string {
 }
 
 func (c Config) Validate() error {
-	if c.ChainID != ArbitrumOneChainID {
-		return fmt.Errorf("CHAIN_ID must equal %d", ArbitrumOneChainID)
+	if err := c.ChainProfile.Validate(c.ChainID); err != nil {
+		return err
 	}
 	if c.HTTPRPCURL == "" {
 		return fmt.Errorf("ARBITRUM_RPC_URL is required")

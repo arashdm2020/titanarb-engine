@@ -41,7 +41,6 @@ import (
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/profit"
 	"github.com/titanarb/titanarb-go/internal/quotes"
-	"github.com/titanarb/titanarb-go/internal/replay"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 	"github.com/titanarb/titanarb-go/internal/runtimeconfig"
 	"github.com/titanarb/titanarb-go/internal/safety"
@@ -114,7 +113,7 @@ func main() {
 		}
 	})
 	chain, err := rpcClient.ChainID(ctx)
-	if err != nil || chain != config.ArbitrumOneChainID {
+	if err != nil || chain != cfg.ChainID {
 		log.Event(logger.Error, "health_check_failed", "rpc", "unable to validate Arbitrum One", nil)
 		os.Exit(1)
 	}
@@ -737,7 +736,7 @@ func buildMarketEngine(cfg config.Config, client *rpc.Client, metrics *metrics.M
 	}
 	deployment := fmt.Sprintf("%x", sha256.Sum256(scope))
 	state, stateErr := market.OpenCanonicalState(filepath.Join(operationsDir, "canonical-market-"+deployment+".json"), cfg.ChainID, deployment,
-		market.RPCStateSource{Client: client, ChainID: cfg.ChainID, ReceiptFormat: replay.NitroReceipts})
+		market.RPCStateSource{Client: client, ChainID: cfg.ChainID, ReceiptFormat: cfg.ChainProfile.ReceiptFormat})
 	if stateErr != nil {
 		return nil, config.MarketConfig{}, nil, stateErr
 	}

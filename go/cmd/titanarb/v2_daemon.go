@@ -19,7 +19,6 @@ import (
 	"github.com/titanarb/titanarb-go/internal/optimizer"
 	"github.com/titanarb/titanarb-go/internal/pools"
 	"github.com/titanarb/titanarb-go/internal/quotes"
-	"github.com/titanarb/titanarb-go/internal/replay"
 	"github.com/titanarb/titanarb-go/internal/routes"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 	"github.com/titanarb/titanarb-go/internal/runtimev2"
@@ -67,8 +66,8 @@ type v2Daemon struct {
 }
 
 func validateV2Configuration(cfg config.Config, mc config.MarketConfig) error {
-	if cfg.ChainID != config.ArbitrumOneChainID {
-		return errors.New("unsupported V2 daemon chain")
+	if err := cfg.ChainProfile.Validate(cfg.ChainID); err != nil {
+		return err
 	}
 	for _, value := range []string{cfg.FlashExecutorAddress, cfg.UniswapV3Adapter, cfg.CamelotV3Adapter,
 		mc.AavePool, mc.UniswapFactory, mc.UniswapSwapRouter, mc.UniswapQuoterV2,
@@ -104,7 +103,7 @@ func newV2Daemon(cfg config.Config, mc config.MarketConfig, client *rpc.Client, 
 	digest := sha256.Sum256(identity)
 	deployment := fmt.Sprintf("%x", digest)
 	state, err := market.OpenCanonicalState(filepath.Join(dir, "v2-canonical-"+deployment+".json"),
-		cfg.ChainID, deployment, market.RPCStateSource{Client: client, ChainID: cfg.ChainID, ReceiptFormat: replay.NitroReceipts})
+		cfg.ChainID, deployment, market.RPCStateSource{Client: client, ChainID: cfg.ChainID, ReceiptFormat: cfg.ChainProfile.ReceiptFormat})
 	if err != nil {
 		return nil, err
 	}

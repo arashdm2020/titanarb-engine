@@ -215,3 +215,47 @@ func TestReadOnlyConfigDoesNotRequireSigner(t *testing.T) {
 		t.Fatal("live configuration accepted without signer")
 	}
 }
+
+func TestChainProfileIsolation(t *testing.T) {
+	for _, chain := range []int64{42161, 31337} {
+		name := "evm-receipts-v1"
+		if chain == 42161 {
+			name = "arbitrum-nitro-v1"
+		}
+		p, err := ResolveChainProfile(chain, name)
+		if err != nil || p.Validate(chain) != nil {
+			t.Fatal(chain, err)
+		}
+		if p.Validate(chain+1) == nil {
+			t.Fatal("cross-chain profile accepted")
+		}
+	}
+	if _, err := ResolveChainProfile(31337, "arbitrum-nitro-v1"); err == nil {
+		t.Fatal("wrong network accepted")
+	}
+}
+
+func TestRevisionRejectAndRollback(t *testing.T) {
+	var s RevisionStore
+	raw := []byte(`{"schema":1,"chain":{"Version":1,"ChainID":31337,"ReceiptFormat":"evm-receipts-v1"},"providers":[{"name":"mock","secret_ref":"env:MOCK","chain_id":31337,"priority":1,"requests_per_second":2,"timeout_millis":1000,"enabled":true}]}`)
+	if err := s.Activate(raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Activate([]byte(`{"schema":2}`)); err == nil {
+		t.Fatal("invalid accepted")
+	}
+	got, _ := s.Effective()
+	if string(got) != string(raw) {
+		t.Fatal("active changed")
+	}
+	if err := s.Activate(append(append([]byte(nil), raw...), ' ')); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.Effective()
+	if string(got) != string(raw) {
+		t.Fatal("rollback failed")
+	}
+}
