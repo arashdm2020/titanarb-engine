@@ -1,3 +1,80 @@
+# M05 final closure - offline evidence
+
+**M05 BLOCKED; AM04 BLOCKED.** C01 and C03 pass within the deterministic offline scope. C02 supplies the missing synthetic end-to-end stage measurements; representative qualified-market comparison required by AP-11 remains unverified. AC09 remains BLOCKED; P10 is NOT STARTED. No production execution authority is granted.
+
+Baseline `078b965a1370b69804d1a14f4c22e502a484244d`; tested source `1982cfee1ff082ef1e4ad1e0a22688ae2faa4252` on `feature/v2-modular-architecture`. The following evidence-only commit does not change the tested source.
+
+## C01 - combined recovery
+
+The actual daemon bundle boundary runs in a child test process with three independent chain profiles, loopback RPC and synthetic qualified planning authorities. Seeded durable intents cover submission-pending, submission-unknown and submitted. The child is terminated and restarted with the same journals. The witness checks transaction hash and raw identity, nonce, reservation, duplicate admission and next-nonce allocation; incomplete receipt evidence retains reservations. Global and scoped stop latches survive termination, and global resume does not clear the scoped stop. An independently supplied fixture receipt reconciles only the third chain; it then publishes and advances eligible synthetic planning while other intents remain unresolved. Fault and observation witnesses remain in the existing same-binary test.
+
+`TestM05SyntheticRecoveryFixtures`, `TestM05RecoveryDaemonChild` and `TestDaemonSameBinaryPortability` exercise the combined witness. The fixture uses fixed signature components and an in-memory submitter, with no private key, real signing or broadcast. Receipt evidence is synthetic and is not deployed receipt verification. The focused recovery run passed in 42.88 s; reconciliation through the daemon polling cycle was approximately 30 s. The full portability witness also passed separately before the final test-only assertion refinement; the refined recovery witness passed afterward.
+
+## C02 - AP-11 measurements
+
+Windows amd64, local Go 1.26.4, identical binary, host and fixture for each run. `TITANARB_M05_STAGE=1 go test -run ^TestM05StageMeasurements$ -count=1 -v ./cmd/titanarb`. Three trials each of one and three chains, 60 blocks per chain, two pools and two directed candidate evaluations per chain. Incremental cycles reuse unchanged economics; global invalidation changes the cost evidence each block. Each block performs one loopback RPC HTTP exchange. These are synthetic block-processing measurements, not public RPC or market capacity. The outer wall interval includes dispatch through allocation; nested stage intervals can overlap and must not be added.
+
+| Workload | Blocks/trial | Blocks/s range | Evaluated / reused per trial | Allocated bytes / objects per trial | GC cycles |
+|---|---:|---:|---:|---:|---:|
+| Incremental, 1 | 60 | 55.0-59.5 | 2 / 118 | 64.2-68.4 MB / 503k-506k | 36-40 |
+| Incremental, 3 | 180 | 44.1-87.8 | 6 / 354 | 171.1-178.1 MB / 1.508m-1.510m | 70-81 |
+| Global invalidation, 1 | 60 | 63.4-76.0 | 120 / 0 | 64.6-67.0 MB / 529k | 36-38 |
+| Global invalidation, 3 | 180 | 61.1-86.0 | 360 / 0 | 176.7-180.9 MB / 1.589m | 73-77 |
+
+No deferred candidates in these trials; observed post-release queue depth was 0 or 1. Separate saturated acquire tests use 20 cancellations per trial with a 2 ms deadline; p50 was approximately 2-3 ms and tail approximately 3-5 ms. Scheduling fairness under bounded workloads is also covered by the existing priority-burst/round-robin tests. This is not a guarantee under sustained overload. Stage instrumentation includes canonical processing, discovery, local quote, sizing, economic evaluation, publication, allocation, RPC dispatch/transport/response, scheduler queue and end-to-end time. Enumeration is separately recorded in the test log. Local quote/economics samples exist only when work is performed.
+
+The table reports medians of the three per-trial percentiles, not pooled percentiles; n is the sum of samples. Windows timer resolution makes short spans frequently zero. These are per-block wall unions, including concurrent spans where applicable. Compare only like stages and workloads.
+
+| Stage | Incremental 1 | Incremental 3 | Global 1 | Global 3 |
+|---|---:|---:|---:|---:|
+| allocation | 0ns/0ns/0ns (n=180) | 0ns/0ns/506us (n=540) | 0ns/0ns/0ns (n=180) | 0ns/0ns/0ns (n=540) |
+| canonical_state | 12.7ms/22.6ms/29.1ms (n=180) | 20.9ms/50.5ms/53.4ms (n=540) | 10.8ms/15.9ms/17.5ms (n=180) | 17.1ms/32.7ms/94.3ms (n=540) |
+| discovery_evaluation | 0ns/0ns/507us (n=180) | 0ns/0ns/916us (n=540) | 0ns/1.01ms/2.23ms (n=180) | 0ns/2ms/8.6ms (n=540) |
+| discovery_publication | 0ns/1.01ms/1.34ms (n=180) | 0ns/1.19ms/5ms (n=540) | 0ns/998us/1ms (n=180) | 0ns/1ms/2.49ms (n=540) |
+| economic_evaluation | 0ns/0ns/0ns (n=3) | 0ns/0ns/0ns (n=9) | 0ns/0ns/0ns (n=180) | 0ns/0ns/999us (n=540) |
+| end_to_end | 16.8ms/33.2ms/37.6ms (n=180) | 41ms/71ms/84.7ms (n=540) | 13ms/20.7ms/24.9ms (n=180) | 31.8ms/82ms/225ms (n=540) |
+| execution_quote | 0ns/1ms/1.01ms (n=180) | 0ns/1.1ms/3.87ms (n=540) | 0ns/1e+03us/1ms (n=180) | 0ns/1.77ms/5.73ms (n=540) |
+| local_discovery_quote | 0ns/0ns/0ns (n=3) | 0ns/0ns/0ns (n=9) | 0ns/1ms/1.04ms (n=180) | 0ns/1.01ms/8.09ms (n=540) |
+| local_sizing | 1.05ms/4.51ms/6.04ms (n=180) | 2ms/12.6ms/22.1ms (n=540) | 1ms/4ms/4.35ms (n=180) | 1.58ms/5.99ms/27.4ms (n=540) |
+| opportunity_publication | 0ns/974us/998us (n=180) | 0ns/1ms/1.21ms (n=540) | 0ns/998us/1e+03us (n=180) | 0ns/1e+03us/1.02ms (n=540) |
+| rpc_dispatch | 0ns/0ns/0ns (n=180) | 0ns/0ns/0ns (n=540) | 0ns/0ns/0ns (n=180) | 0ns/0ns/0ns (n=540) |
+| rpc_http | 526us/7ms/9.22ms (n=180) | 4.92ms/22.7ms/45.8ms (n=540) | 0ns/2.39ms/3.76ms (n=180) | 3.72ms/22ms/70.8ms (n=540) |
+| rpc_queue | 0ns/0ns/0ns (n=180) | 0ns/0ns/0ns (n=540) | 0ns/0ns/0ns (n=180) | 0ns/0ns/0ns (n=540) |
+| rpc_response_processing | 0ns/0ns/54us (n=180) | 0ns/0ns/1e+03us (n=540) | 0ns/0ns/0ns (n=180) | 0ns/0ns/1ms (n=540) |
+| rpc_transport | 527us/7ms/9.22ms (n=180) | 4.92ms/22.7ms/45.8ms (n=540) | 504us/2.65ms/3.76ms (n=180) | 3.9ms/22ms/70.8ms (n=540) |
+| scheduler_queue | 0ns/0ns/0ns (n=180) | 5.65ms/18.8ms/25.1ms (n=540) | 0ns/0ns/0ns (n=180) | 5.82ms/14.7ms/29.6ms (n=540) |
+
+Process sampling at 100 ms observed peak working set 28,495,872 bytes and about 16 CPU seconds over the 22.89 s focused test. This is a sampled peak and coarse CPU estimate, not a hard bound. Across the trials, heap samples are before/after observations rather than continuous peaks. GC pauses and CPU vary with concurrent chains; no stable speedup is inferred. The earlier paired M03 component benchmark below retains its historical conditions and results. The stage workload is too small to establish representative qualified-market throughput or to replace representative full/incremental comparison. Existing provisional historical data cannot supply qualified transaction-index state or calibrated economics. Obtain a representative, independently qualified replay workload and compare stage, coverage, resource and cancellation measurements under matched conditions. No live acquisition is authorized here.
+
+## C03 - reporting currency
+
+The versioned reporting policy carries currency, precision, exact USD-per-unit rational, source, revision, observation time and maximum age. USD, EUR and IRR fixture rates are converted with rational arithmetic and explicit decimal formatting. Missing, invalid and stale rates produce unavailable reporting; invalid configurations are rejected. The daemon control witness changes reporting currency and rolls back revisions while comparing unchanged allocations, and restarts with a persisted reporting revision. Reporting-only revisions do not change operational evidence epochs, settlement amounts, funding selection, risk thresholds or execution authority. No FX request is made.
+
+## Final acceptance matrix
+
+| Requirement | Result | Scope |
+|---|---|---|
+| C01 / AP-08 | PASS | Combined synthetic daemon restart and isolated reconciliation; no live receipt authority |
+| C02 / AP-11 | BLOCKED | Synthetic stage and resource measurements complete; representative qualified replay comparison unavailable |
+| C03 / AP-07 | PASS | Exact fixture reporting, persistence, rollback and unchanged operational selection |
+| AM04 1-5 | PASS offline | Concurrent independent runtimes, comparable economics, changing selection, name independence, isolated failure |
+| AM04 6-8 | PASS bounded | Fail-closed evidence, quotas and bounded fairness; no unconditional starvation guarantee |
+| AM04 9-12 | PASS offline | Scoped configuration, stops, recovery and lifecycle fixture witnesses |
+| AP-09 / AP-10 | PASS offline | Existing fail-closed and regression suites; no production authorization |
+| AP-12 | PASS scoped | Static inventory and same-binary synthetic profile witnesses in historical checkpoint |
+| M05 / AM04 | BLOCKED | AP-11 representative comparison remains unverified |
+| AC09 / P10 | BLOCKED / NOT STARTED | Separate production deployment, Algebra tick/fee, calibrated economic, security and operational qualification required |
+
+## Final validation and rollback
+
+From `go/`, local Go 1.26.4 with `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off`: `go build ./...` passed (19.16 s), `go test -count=1 -timeout 4m ./...` passed (114.34 s), `go test -race -count=1 -timeout 4m ./...` passed (149.41 s), and `go vet ./...` passed (2.43 s). Race used the existing local C compiler. Root `forge test --offline --summary` passed 42, skipped 2 (ArbitrumForkTest and IntegrationTest setup); no live fork was run. `git diff --check` passed. Opt-in process and stage tests were executed separately as described above; ordinary Go tests skip the opt-in workloads. An initial focused recovery attempt exposed a startup/stop race in the fixture; the readiness wait was corrected and the focused run passed. No source changed after the final regression suite.
+
+Live blockchain RPC 0; expenditure USD 0. No production signing, broadcast, deployment or infrastructure modification. For rollback, stop only TitanArb, retain all configuration, stop and transaction journals and unresolved reservations, revert the scoped commits without rewriting history, and reconcile stop/recovery state before starting an older binary. The older binary may not enforce newer stop journals.
+
+## Historical checkpoint (078b965)
+
+The following preserves the previous checkpoint and its measurements as originally recorded. Its open items are superseded only to the extent demonstrated above.
+
 # M05 — Architectural independence and stability verification
 
 ## Result

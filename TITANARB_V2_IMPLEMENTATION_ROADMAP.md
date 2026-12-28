@@ -5,6 +5,8 @@
 
 ## Resume here
 
+**M05 final closure - BLOCKED; AM04 BLOCKED.** C01 combined durable recovery and C03 reporting integration pass offline. C02 synthetic stage measurements are complete; the AP-11 representative qualified-market comparison remains unverified. See [final M05 evidence](docs/v2/evidence/M05/REPORT.md). Next eligible action is the matched representative offline comparison when independently qualified evidence is available. AC09 remains BLOCKED and P10 NOT STARTED. No live acquisition or execution is authorized. Earlier checkpoints below are historical.
+
 **M05 post-implementation verification — BLOCKED; AM04 BLOCKED.** [M05 evidence](docs/v2/evidence/M05/REPORT.md) records durable revisions and stop latches, same-binary observation and remaining combined qualified-daemon and stage-performance gaps. Resume with the bounded offline witnesses listed there. AC09 remains BLOCKED; P10 has not started. M05 is verification of M01–M04, not a new normative development phase.
 
 **M04 offline implementation — AM04 BLOCKED.** [M04 evidence](docs/v2/evidence/M04/REPORT.md) records bounded orchestration and outstanding combined daemon, performance and portability witnesses. Complete those witnesses before AM04 closure. Remaining P09 production qualification requires separate authorization; AC09 remains BLOCKED. Do not start P10.

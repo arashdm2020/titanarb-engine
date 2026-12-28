@@ -47,3 +47,5 @@ Revert the M04 implementation and its documentation commits on the feature branc
 ## Subsequent verification
 
 [M05](../M05/REPORT.md) adds durable configuration and stop revisions and a same-binary offline process witness. AM04 remains BLOCKED for the combined qualified-daemon recovery and full stage-performance evidence. The historical measurements and test outcomes above remain unchanged.
+
+**M05 final closure:** [C01-C03 evidence](../M05/REPORT.md) adds combined durable recovery, reporting integration and synthetic stage measurements. AM04 remains BLOCKED for the representative AP-11 comparison; historical results above are unchanged.
