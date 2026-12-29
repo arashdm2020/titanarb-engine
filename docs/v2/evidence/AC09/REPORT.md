@@ -1,5 +1,13 @@
 # AC09 — public RPC qualification continuation
 
+## QuickNode official plugin proof continuation
+
+After restart, the official plugin exposed `call_rpc`. The owner-confirmed Free allowance was 10 million; [published pricing](https://www.quicknode.com/pricing) lists no overage and [Arbitrum documentation](https://www.quicknode.com/docs/arbitrum/eth_getProof) lists the method. [Archive policy](https://www.quicknode.com/docs/platform/supported-chains-node-types) lists Arbitrum Mainnet without pruning. These general statements do not override the Tooling Access plan restriction observed below.
+
+One read-only `call_rpc` request used Arbitrum mainnet, `eth_getProof`, pool `0xc31e54c7a869b9fcbecc14363cf510d1c41fa443`, slots 0 and 4, and numeric block 250000000. The tool returned `INVALID_ARGUMENT`: “RPC call failed: eth_getProof is limited to a 5 range, upgrade from discover plan at https://dashboard.quicknode.com/billing/plan to increase the limit”. No proof was returned. No retry, upgrade or paid operation was initiated. Count the attempt conservatively as item 228, leaving 66 of 294. Expenditure remains USD 0. Actual provider credit consumption was not independently measured.
+
+The [ledger](RPC_LEDGER.json) records the tool result. No historical state authentication or independent L1 anchoring was established. AC09, AM04 and M05 remain BLOCKED; P10 remains NOT STARTED. Next obtain verified zero-cost historical proof coverage or separately authorized equivalent evidence before further acquisition. Base SHA `73652416a4bb4bc99cc191c23d4cb1c2f78bd4c4`. Documentation validation used JSON parsing, local link checks and `git diff --check`. No source changed. Roll back this documentation checkpoint by reverting its commit while preserving the cumulative request history.
+
 ## QuickNode Tooling Access continuation
 
 The owner reports nine additional manually executed RPC items, bringing the budget count to 227/294 with 67 remaining. Their individual methods, responses and checksums were not supplied. The ledger preserves the 218 captured events and records the nine items as owner-reported consumption without inventing per-request evidence.

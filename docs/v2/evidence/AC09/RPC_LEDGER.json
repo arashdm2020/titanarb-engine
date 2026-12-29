@@ -8,7 +8,7 @@
     "max_items_per_second_per_provider": 2
   },
   "actual": {
-    "rpc_items": 227,
+    "rpc_items": 228,
     "http_exchanges": null,
     "expenditure_usd": "0",
     "automatic_retries": 0,
@@ -5166,6 +5166,28 @@
     "source": "owner report",
     "per_item_evidence_available": false,
     "remaining_authorized_items": 67
+  },
+  "quicknode_plugin_proof_attempt": {
+    "tool": "official QuickNode call_rpc",
+    "network": "arbitrum-mainnet",
+    "rpc_method": "eth_getProof",
+    "params": [
+      "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+      [
+        "0x0",
+        "0x4"
+      ],
+      "0xee6b280"
+    ],
+    "result": "INVALID_ARGUMENT",
+    "message": "RPC call failed: eth_getProof is limited to a 5 range, upgrade from discover plan at https://dashboard.quicknode.com/billing/plan to increase the limit",
+    "rpc_items": 1,
+    "cumulative_rpc_items": 228,
+    "remaining_authorized_items": 66,
+    "expenditure_usd": "0",
+    "proof_obtained": false,
+    "automatic_retries": 0,
+    "scope": "Single historical proof at block 250000000; rejected by plan range policy"
   },
   "tooling_access_continuation": {
     "owner_reported_enabled": true,
