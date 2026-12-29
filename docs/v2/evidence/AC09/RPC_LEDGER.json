@@ -5433,5 +5433,18 @@
     "automatic_retries": 0,
     "expenditure_usd": "0",
     "capture_manifest": "QUALIFICATION_CAPTURE.json"
+  },
+  "willow_blockreq_qualification": {
+    "prior_tracked_items": 252,
+    "additional_items": 8,
+    "cumulative_tracked_items": 260,
+    "provider": "Willow public keyless",
+    "blockreq_items_by_agent": 0,
+    "quicknode_items": 0,
+    "response_body_bytes": 1126218,
+    "offline_replay_items": 0,
+    "expenditure_usd": "0",
+    "manifest": "WILLOW_BLOCKREQ_MANIFEST.json",
+    "scope": "User-supplied BlockReq proof and prior user requests are external to tracked agent items"
   }
 }

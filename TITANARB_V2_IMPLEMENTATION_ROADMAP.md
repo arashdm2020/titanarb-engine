@@ -5,6 +5,13 @@
 
 ## Resume here
 
+**BlockReq and Willow qualification — BLOCKED.** The
+[consolidated report](docs/v2/evidence/FINAL-QUALIFICATION.md) records the
+verified parent pool proof and Willow signed anchor. Independent L1 finality
+and transaction-index pre-state remain unverified. AC09, M05/AM04, AC10,
+AC11 and AC12 remain blocked. No production authority or further phase is
+granted. Tracked agent RPC items total 260; additional expenditure is USD 0.
+
 **Final qualification — BLOCKED.** [Consolidated report](docs/v2/evidence/FINAL-QUALIFICATION.md)
 records targeted canonical commitment verification and the corrected shared
 verifier. AC09, M05/AM04, AC10, AC11 and AC12 remain blocked, along with

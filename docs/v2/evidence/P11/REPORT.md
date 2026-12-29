@@ -48,3 +48,9 @@ Revert this commit to remove the offline release integration. Preserve existing 
 [AC11 remains BLOCKED](../FINAL-QUALIFICATION.md). Receipt verification now
 checks the full block transaction commitment. Release controls remain disabled
 for production and no live canary or release authorization was obtained.
+
+## BlockReq and Willow qualification update
+
+The [parent proof](../AC09/WILLOW_BLOCKREQ_MANIFEST.json) provides bounded
+state evidence only. Release authorization, CP07, qualified deployment and
+canary evidence remain outstanding. [AC11 remains BLOCKED](../FINAL-QUALIFICATION.md).

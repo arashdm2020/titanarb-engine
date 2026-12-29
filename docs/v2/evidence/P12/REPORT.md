@@ -183,3 +183,9 @@ requirements and receive the necessary owner authorization.
 [Consolidated final qualification](../FINAL-QUALIFICATION.md) preserves the
 original matrix and outstanding gates. Release A remains in place. AC12 remains
 BLOCKED pending a measured applicable decision and its existing approvals.
+
+## BlockReq and Willow qualification update
+
+The [consolidated report](../FINAL-QUALIFICATION.md) incorporates the signed
+anchor and parent proof. No measured expansion case is established. Release A
+is retained and AC12 remains BLOCKED.

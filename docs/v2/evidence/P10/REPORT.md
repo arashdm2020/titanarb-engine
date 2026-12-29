@@ -47,3 +47,10 @@ Revert this commit to remove the offline comparison and logging changes. Existin
 route is documented in [ADR-010](../../../adr/ADR-010-conditional-ac03-equivalent-evidence.md)
 for owner approval. No representative seven-day shadow, independent reference
 qualification or operational recovery approval was established.
+
+## BlockReq and Willow qualification update
+
+The [signed anchor and parent proof](../AC09/WILLOW_BLOCKREQ_MANIFEST.json)
+strengthen the pinned input for the existing comparison path. They do not
+establish independent L1 finality, transaction-index pre-state or representative
+shadow and fork parity. [AC10 remains BLOCKED](../FINAL-QUALIFICATION.md).

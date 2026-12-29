@@ -186,3 +186,9 @@ Next work is the combined offline daemon witness with independently supplied qua
 state path now checks header and transaction commitments. Existing synthetic
 measurements and portability evidence remain scoped to their original inputs.
 Representative AP-11 and combined qualified recovery remain outstanding.
+
+## BlockReq and Willow qualification update
+
+The [shared parent witness](../AC09/WILLOW_BLOCKREQ_MANIFEST.json) verifies
+two pool slots at a block boundary. It provides no representative performance
+or combined recovery evidence. [M05 / AM04 remains BLOCKED](../FINAL-QUALIFICATION.md).

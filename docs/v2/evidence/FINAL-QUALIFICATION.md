@@ -4,6 +4,77 @@
 No production execution, deployment, signing or broadcasting is authorized.
 The existing acceptance criteria and Q01–Q08 remain unchanged.
 
+## BlockReq and Willow qualification update
+
+The BlockReq proof for block 537769802 verified the pool account, nonce, code
+hash, and storage slots 0 and 4 against state root
+`0x1b8d391b034b0c5bff230440611f990b34976e5c5142ffabbcc7a4607083d8aa`.
+The Willow parent header hashes to the retained child's parent hash. Both
+headers and transaction roots were verified. The parent and target pool
+proofs report the same two slot values and code hash. This establishes
+block-boundary state for those slots only. It does not establish the state
+before an arbitrary transaction in the block.
+
+The official `@willow-network/rpc` 0.4.6 verifier accepted the target at
+`signed` and rejected `final` with `anchor-level` (-32099). The signed
+result authenticates the sequencer under the verifier's Ethereum light-client
+trust assumptions. It does not prove a settled Arbitrum assertion on Ethereum.
+The verifier uses its shipped Ethereum checkpoint while fresh, or a refreshed
+checkpoint checked against beacon APIs. Its pinned code and cryptographic
+implementations remain trust assumptions. The verifier's default checkpoint
+was used without an owner-supplied independent checkpoint.
+
+The [capture manifest](AC09/WILLOW_BLOCKREQ_MANIFEST.json) records response
+hashes, package integrity and resource accounting. The official verifier
+results were also reproduced offline from the captured responses. The replay
+maps recorded responses to known methods and relies on the official verifier
+to check their cryptographic content. Raw evidence is held outside Git.
+See [Willow verification](https://docs.willow.tech/proofs/verify/) and its
+[trust model](https://github.com/willow-network/willow-verify). The
+[public rate limit](https://docs.willow.tech/reference/limits-and-errors/)
+is 25 requests per second, with batch items counted individually.
+
+| Priority | Outcome after this evidence |
+|---|---|
+| AC09 | BLOCKED. Parent pool account and two slots now verify against a sequencer-authenticated chain. Independent L1 finality, complete Nitro replay and transaction-index pre-state remain unverified. Security, funding, economics and operational evidence remain outstanding. |
+| M05 / AM04 | BLOCKED. The same bounded state witness supports the existing market evidence. Representative AP-11 measurements and combined qualified recovery remain missing. |
+| P10 / AC10 | BLOCKED. The witness improves the pinned reference input. Independent reference coverage, seven-day representative shadow, fork parity and recovery qualification remain missing. |
+| P11 / AC11 | BLOCKED. Receipt and release controls remain offline. CP07, qualified deployment, separate release authorization and canary evidence remain outstanding. |
+| P12 / AC12 | BLOCKED. Release A remains in place. No measured marginal benefit or approved expansion is established. |
+
+AC03 equivalence remains proposed for owner approval. No acceptance gate
+changed. The prior sample and earlier validation results below remain
+historical evidence.
+
+The assignment used eight public Willow JSON-RPC items, including the
+verifier's light-client requests. Captured response bodies totalled 1,126,218
+bytes. Offline replay used zero RPC items. The BlockReq proof was supplied
+locally and no BlockReq or QuickNode request was made here. Tracked cumulative
+agent usage is 260 items. User-originated requests are outside this count.
+The public path used no key or paid proof acceptance. Additional expenditure
+was USD 0. The pinned verifier and its two dependencies occupied 16,255,435
+extracted bytes outside Git. Exact package transfer bytes and peak RAM were
+not measured.
+
+Focused Go race verification, package build and vet passed. The test initially
+needed an unused import removed and UTF-8 BOM handling for the supplied file.
+No unchanged full regression suite was repeated. No production execution,
+signing, broadcasting or deployment occurred.
+
+For offline reproduction, install the pinned official package outside the
+repository with scripts disabled, then set `WILLOW_RPC_MODULE` to its package
+directory, `WILLOW_REPLAY_DIR` to the captured directory and
+`WILLOW_CAPTURE_DIR` to a new output directory. Run
+`node docs/v2/evidence/AC09/verify_willow.cjs` from the repository root.
+The replay checks the manifest hashes and makes no network requests.
+Set `TITANARB_WILLOW_CAPTURE` to the capture directory and
+`TITANARB_BLOCKREQ_PROOF` to its `blockreq-parent-proof.json`, then run
+`go test -race -count=1 -v -run '^TestBlockReqWillowParentWitness$' ./internal/replay`
+from `go/`. The Go test checks the header links and trie proofs. The official
+Willow verifier supplies the separate signed-level authentication.
+
+## Previous qualification checkpoint
+
 Baseline `db5eee11e0cf2687b8dd1e3785d29e1684f10052` on
 `feature/v2-modular-architecture`. The [consolidated matrix](P12/REPORT.md)
 retains the original implementation and acceptance evidence.

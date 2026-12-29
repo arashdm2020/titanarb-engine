@@ -515,3 +515,14 @@ transport. Independent finality, complete Nitro execution, transaction-index
 pre-state and the remaining Q02–Q08 qualification remain blocked. Q01 inventory
 is preserved. The shared canonical verifier now binds transaction bodies to the
 header hash. See the consolidated report for resource accounting and rollback.
+
+## BlockReq and Willow qualification update
+
+[Consolidated report](../FINAL-QUALIFICATION.md) and
+[proof manifest](WILLOW_BLOCKREQ_MANIFEST.json) record verified parent account,
+nonce, code hash and slots 0 and 4 for block 537769802. The parent header
+links to the retained child. The official Willow verifier verified block
+537769803 at signed level and rejected final level. This is sequencer
+authentication under the Willow light-client trust assumptions. It does not
+establish settled L1 finality or transaction-index pre-state. AC09 remains
+BLOCKED. Eight additional public Willow items were used, with USD 0 expenditure.
