@@ -98,6 +98,16 @@ func (f *evidence) Revalidate(_ context.Context, _ execution.PlanSpec, s string)
 
 type mockExecution struct{ key *ecdsa.PrivateKey }
 
+// Test-only release authority for the existing simulated lifecycle fixture.
+type fixtureRelease struct{}
+
+func (fixtureRelease) Validate(context.Context, execution.PlanSpec, string) error { return nil }
+func (fixtureRelease) Pending() []common.Hash                                     { return nil }
+func (fixtureRelease) Reconcile(context.Context, common.Hash, common.Hash) error  { return nil }
+func (fixtureRelease) Review(context.Context, int) error                          { return nil }
+func (fixtureRelease) Stop() error                                                { return nil }
+func (fixtureRelease) Close() error                                               { return nil }
+
 func (m mockExecution) Sign(_ context.Context, tx *types.Transaction) (*types.Transaction, error) {
 	return types.SignTx(tx, types.LatestSignerForChainID(tx.ChainId()), m.key)
 }
@@ -346,7 +356,7 @@ func TestP09OfflineLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	session := &ExecutionSession{Lifecycle: l, Authority: e, Simulator: m, Signer: m, Submitter: m, Receipts: receipt{}}
+	session := &ExecutionSession{Lifecycle: l, Authority: e, Simulator: m, Signer: m, Submitter: m, Receipts: receipt{}, Release: fixtureRelease{}}
 	if _, err := session.Execute(ctx, plan); err == nil {
 		t.Fatal("disabled session executed")
 	}
@@ -497,5 +507,14 @@ func TestExecutionSessionMissingServicesFailsClosed(t *testing.T) {
 	}
 	if _, _, err := session.Recover(context.Background(), common.Hash{}, 16); err == nil {
 		t.Fatal("missing recovery accepted")
+	}
+}
+
+func TestEnabledSessionRequiresReleaseAuthority(t *testing.T) {
+	m := &mockExecution{}
+	session := &ExecutionSession{Enabled: true, Lifecycle: &execution.Lifecycle{}, Authority: &Engine{},
+		Simulator: m, Signer: m, Submitter: m, Receipts: receipt{}}
+	if _, err := session.Execute(context.Background(), nil); err == nil {
+		t.Fatal("enabled session accepted without release authority")
 	}
 }

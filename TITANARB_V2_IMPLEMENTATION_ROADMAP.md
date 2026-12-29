@@ -5,6 +5,8 @@
 
 ## Resume here
 
+**P11 offline implementation — AC11 BLOCKED.** The owner authorized P11 sequencing with AC09, AC10, AM04 and M05 deferred. The [P11 report](docs/v2/evidence/P11/REPORT.md) records offline release policy, preflight, durable canary controls and validation. All deferred gates and Q01–Q08 remain unchanged. No blockchain RPC items were used; 58 remain. CP07 and live release authorization remain outstanding. P12 is NOT STARTED and requires separate owner authorization. Earlier checkpoints below are historical.
+
 **P10 offline implementation — AC10 BLOCKED.** The owner authorized sequencing P10 ahead of the outstanding AC09 qualification. [P10 report](docs/v2/evidence/P10/REPORT.md) records signer-free comparison, observations, validation and remaining evidence. AC09, AM04 and M05 remain BLOCKED. Q01–Q08 and all acceptance criteria are unchanged. No blockchain RPC items were used; 58 remain. P11 and the control panel remain NOT STARTED. Continue only on owner authorization for the outstanding qualification work. Earlier checkpoints below are historical.
 
 **AC09 Nitro execution and independent finality — BLOCKED.** [Report](docs/v2/evidence/AC09/REPORT.md) and [build ledger](docs/v2/evidence/AC09/NITRO_BUILD_LEDGER.json) record the pinned WASI build and retained-witness negative replay. Complete host semantics, authenticated witness and independent finality remain unverified. No fresh target or RPC items; 236/294 used, 58 remaining, USD 0. AM04 and M05 BLOCKED; P10 NOT STARTED. Next complete the official execution host and deterministic validation and establish independent anchoring before fresh acquisition.

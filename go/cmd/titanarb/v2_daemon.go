@@ -182,8 +182,8 @@ func newV2Daemon(cfg config.Config, mc config.MarketConfig, client *rpc.Client, 
 	if services.OpenRecovery != nil {
 		session, err := services.OpenRecovery()
 		if err != nil || session == nil || session.Lifecycle == nil || session.Receipts == nil {
-			if session != nil && session.Lifecycle != nil {
-				_ = session.Lifecycle.Close()
+			if session != nil {
+				_ = session.Close()
 			}
 			return nil, errors.New("incomplete recovery services")
 		}
@@ -721,8 +721,8 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 		cancel()
 		<-done
 		<-recoveryDone
-		if d.session != nil && d.session.Lifecycle != nil {
-			_ = d.session.Lifecycle.Close()
+		if d.session != nil {
+			_ = d.session.Close()
 		}
 	}()
 	observe := func(h market.HeadObservation, force bool) {
