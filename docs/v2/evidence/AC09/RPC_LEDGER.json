@@ -8,7 +8,7 @@
     "max_items_per_second_per_provider": 2
   },
   "actual": {
-    "rpc_items": 228,
+    "rpc_items": 236,
     "http_exchanges": null,
     "expenditure_usd": "0",
     "automatic_retries": 0,
@@ -5197,5 +5197,159 @@
     "reason": "Official plugin call_rpc unavailable in this session",
     "new_rpc_items": 0,
     "method_specific_free_coverage_verified": false
+  },
+  "recent_capture": {
+    "baseline": "aed7eb0",
+    "target": "0xaac0a86db4e13700a1667e52105c212b2e19dddd66f1cbc5da9c6e058c97384b",
+    "number": "0x200cb73b",
+    "parent": "0x5760ce5f082f655a0f18dbca65d0252abb028a97a22bb5b8073630f801425abb",
+    "items": 8,
+    "remaining": 58,
+    "expenditure_usd": "0",
+    "capture": "AC09-recent-20261229T092502Z",
+    "events_sha256": "07c6e532fa6629d796da7b67cf7c3e43090d02fe83dd3e428ebfb114c1739666",
+    "plugin_finalized_sha256": "b816bbaac40d3bbc9b0585a84395386cbfd84e383723bb0501b9d3819c750f79",
+    "results": [
+      {
+        "kind": "attempt",
+        "number": 1,
+        "provider": "quicknode",
+        "method": "eth_getBlockByNumber",
+        "params": [
+          "latest",
+          false
+        ],
+        "block_reference": null,
+        "time_utc": "2026-12-29T09:25:02.270994+00:00"
+      },
+      {
+        "kind": "result",
+        "number": 1,
+        "status": "ok",
+        "response_file": "0001-quicknode.json",
+        "sha256": "a71f1b62d63af29dcb1acc398f2b0787e3f87639e2b6ec73e86d30a55ae30a02"
+      },
+      {
+        "kind": "attempt",
+        "number": 2,
+        "provider": "quicknode",
+        "method": "eth_getProof",
+        "params": [
+          "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+          [
+            "0x0",
+            "0x4"
+          ],
+          "0x200cb73a"
+        ],
+        "block_reference": "0x5760ce5f082f655a0f18dbca65d0252abb028a97a22bb5b8073630f801425abb",
+        "time_utc": "2026-12-29T09:25:05.176548+00:00"
+      },
+      {
+        "kind": "result",
+        "number": 2,
+        "status": "ok",
+        "response_file": "0002-quicknode.json",
+        "sha256": "92671883e2dae8c8c764e1132d8acafa5744d95f21d1672e7e13b7465e011789"
+      },
+      {
+        "kind": "attempt",
+        "number": 3,
+        "provider": "quicknode",
+        "method": "eth_getBlockByHash",
+        "params": [
+          "0x5760ce5f082f655a0f18dbca65d0252abb028a97a22bb5b8073630f801425abb",
+          false
+        ],
+        "block_reference": "0x5760ce5f082f655a0f18dbca65d0252abb028a97a22bb5b8073630f801425abb",
+        "time_utc": "2026-12-29T09:25:05.868356+00:00"
+      },
+      {
+        "kind": "result",
+        "number": 3,
+        "status": "ok",
+        "response_file": "0003-quicknode.json",
+        "sha256": "dbdbd90dd6cfe164781ef7a5922cabfd9ff79810be776c07c0ad526d8ad86b6e"
+      },
+      {
+        "kind": "attempt",
+        "number": 4,
+        "provider": "quicknode",
+        "method": "eth_getBlockByHash",
+        "params": [
+          "0xaac0a86db4e13700a1667e52105c212b2e19dddd66f1cbc5da9c6e058c97384b",
+          true
+        ],
+        "block_reference": "0xaac0a86db4e13700a1667e52105c212b2e19dddd66f1cbc5da9c6e058c97384b",
+        "time_utc": "2026-12-29T09:25:06.528431+00:00"
+      },
+      {
+        "kind": "result",
+        "number": 4,
+        "status": "ok",
+        "response_file": "0004-quicknode.json",
+        "sha256": "8362c2220039214c173ea2ecebbfd1806e899f0d2ef0e11ac13fcddf18b50a12"
+      },
+      {
+        "kind": "attempt",
+        "number": 5,
+        "provider": "quicknode",
+        "method": "eth_getBlockReceipts",
+        "params": [
+          "0xaac0a86db4e13700a1667e52105c212b2e19dddd66f1cbc5da9c6e058c97384b"
+        ],
+        "block_reference": "0xaac0a86db4e13700a1667e52105c212b2e19dddd66f1cbc5da9c6e058c97384b",
+        "time_utc": "2026-12-29T09:25:08.164910+00:00"
+      },
+      {
+        "kind": "result",
+        "number": 5,
+        "status": "ok",
+        "response_file": "0005-quicknode.json",
+        "sha256": "26e81942a3840f329e73f46ba20aee0d900b3bad28b8f82dacbf0549a09e797e"
+      },
+      {
+        "kind": "attempt",
+        "number": 6,
+        "provider": "quicknode",
+        "method": "eth_getCode",
+        "params": [
+          "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+          {
+            "blockHash": "0x5760ce5f082f655a0f18dbca65d0252abb028a97a22bb5b8073630f801425abb",
+            "requireCanonical": true
+          }
+        ],
+        "block_reference": "0x5760ce5f082f655a0f18dbca65d0252abb028a97a22bb5b8073630f801425abb",
+        "time_utc": "2026-12-29T09:25:08.816953+00:00"
+      },
+      {
+        "kind": "result",
+        "number": 6,
+        "status": "ok",
+        "response_file": "0006-quicknode.json",
+        "sha256": "eb2397a69866aaf615d386cef7753ef18871de603509581c3aead4e9a002ea79"
+      },
+      {
+        "kind": "attempt",
+        "number": 7,
+        "provider": "quicknode",
+        "method": "eth_getBlockByNumber",
+        "params": [
+          "0x200cb73b",
+          false
+        ],
+        "block_reference": "0xaac0a86db4e13700a1667e52105c212b2e19dddd66f1cbc5da9c6e058c97384b",
+        "time_utc": "2026-12-29T09:25:10.843356+00:00"
+      },
+      {
+        "kind": "result",
+        "number": 7,
+        "status": "ok",
+        "response_file": "0007-quicknode.json",
+        "sha256": "fc547282c1207dea159f3e40bfa8af934335dd5366787f8d5ac270a1f4c46062"
+      }
+    ],
+    "verification": "Offline verifier started; results pending. Provider finalized response is not independent anchoring."
   }
 }

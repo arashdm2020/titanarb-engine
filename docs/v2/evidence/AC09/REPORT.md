@@ -1,5 +1,11 @@
 # AC09 — public RPC qualification continuation
 
+## Recent canonical witness continuation
+
+AC09 does not mandate block 250000000. Historical representative replay and B3 independent transaction-index authentication remain mandatory in their applicable scopes. Seven HTTPS requests captured a recent target and parent, parent pool proof for slots 0 and 4, target transactions and receipts, parent bytecode and a canonical height check. One official plugin request captured the provider finalized header. The provider header does not establish independent L1 finality. No complete transaction replay witness was acquired. The five-block window and two-items-per-second limit preclude assuming a complete multi-account witness. See the ledger for checksums and request parameters. Raw captures remain outside Git in the recorded local directory. No retries, USD 0, cumulative 236/294, 58 remaining.
+
+Offline verification remains subject to the verifier result. AC09, AM04 and M05 remain BLOCKED; P10 NOT STARTED. Next independently anchor the captured root and establish complete transaction-index replay including Nitro system effects. Retain all historical, AP11, Algebra, deployment, security, calibration and recovery obligations. Rollback by reverting the documentation commit while retaining the capture and cumulative budget.
+
 ## QuickNode official plugin proof continuation
 
 After restart, the official plugin exposed `call_rpc`. The owner-confirmed Free allowance was 10 million; [published pricing](https://www.quicknode.com/pricing) lists no overage and [Arbitrum documentation](https://www.quicknode.com/docs/arbitrum/eth_getProof) lists the method. [Archive policy](https://www.quicknode.com/docs/platform/supported-chains-node-types) lists Arbitrum Mainnet without pruning. These general statements do not override the Tooling Access plan restriction observed below.

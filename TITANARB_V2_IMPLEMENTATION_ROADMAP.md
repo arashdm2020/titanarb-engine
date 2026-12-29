@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**AC09 QuickNode historical proof - BLOCKED.** [Report](docs/v2/evidence/AC09/REPORT.md) and [ledger](docs/v2/evidence/AC09/RPC_LEDGER.json) record the official plugin's single proof attempt rejected by the Discover plan's 5-range limit. Cumulative budget 228/294, 66 remaining, USD 0. No proof was obtained. Independent state authentication remains outstanding. AM04 and M05 remain BLOCKED; P10 NOT STARTED. Next obtain verified zero-cost historical proof coverage or separately authorized equivalent evidence before further acquisition.
+**AC09 recent witness capture — BLOCKED.** [Report](docs/v2/evidence/AC09/REPORT.md) and [ledger](docs/v2/evidence/AC09/RPC_LEDGER.json) record 236/294 items, 58 remaining, USD 0. Independent anchoring and complete replay remain outstanding. AM04 and M05 BLOCKED; P10 NOT STARTED. Next verify the captured witness and obtain independent replay evidence.
 
 **AC09 qualification preparation Q01-Q08 - BLOCKED.** [Qualification matrix](docs/v2/evidence/AC09/REPORT.md) records offline verification of retained samples, remaining external evidence and a conditional zero-cost request plan. Q01 inventory is complete; Q02 representative AP-11 and Q03-Q06 independent qualification remain blocked. Q07/Q08 are prepared for offline scope only. AM04 and M05 remain BLOCKED, AC09 BLOCKED, P10 NOT STARTED. Next obtain qualified representative replay, authenticated deployment and exposure records and verified free allowances before any separately authorized bounded acquisition. No live RPC or execution is authorized. Earlier checkpoints below are historical.
 
