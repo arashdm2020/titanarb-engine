@@ -1,5 +1,19 @@
 # AC09 — public RPC qualification continuation
 
+## Targeted offline verification under the 100 MB authorization
+
+Baseline `b419a15f524bb4d89acc101b63c33277c43bcff1`. No fresh target was selected. The retained recent capture checksums match the prior ledger. The existing replay commitment verifier, invoked through a temporary Go test overlay, verified the five transaction bodies against the transaction root, five receipts and 11 logs against the receipt commitment, header linkage, the parent account and two storage slots, and the 22,142-byte runtime code hash. These results establish consistency with the captured roots.
+
+The test passed in 9.30 seconds including compilation, with a sampled aggregate Go-process working set peak of 284,995,584 bytes. Sampling every 250 ms can miss peaks and include unrelated Go processes. The test source, overlay, output and metrics occupy 3,057 bytes in the local `AC09-offline-b419a15` qualification directory. Checksums are in the [ledger](RPC_LEDGER.json). The Go toolchain ran with network module resolution disabled. The temporary overlay leaves repository source unchanged.
+
+The pinned local geth module includes a beacon light-client implementation and a bundled mainnet checkpoint candidate. No authenticated bootstrap, consensus update chain, confirmed Arbitrum assertion or L2 ancestry witness is retained. A checkpoint candidate alone cannot authenticate the target. The existing provider finalized header remains an assertion by that provider.
+
+No compatible Nitro/ArbOS runtime was found on PATH or in the inspected local toolchain, qualification and Go module locations. The repository's Nitro envelope and receipt codecs cannot execute ArbOS system effects. The authorized scope excludes a full Nitro runtime download or build. Complete independent execution and transaction-index pre-state verification therefore remain blocked. No fresh target was selected because complete qualification feasibility was unestablished.
+
+Resource accounting remains 236/294 RPC items, 58 remaining, zero new RPC items, zero dataset or dependency downloads, and USD 0 expenditure. Additional retained offline evidence is 3,057 bytes. Git push and remote verification use normal Git transport metadata. Its byte count was not measured. No automatic retries or paid services were used.
+
+AC09, AM04 and M05 remain BLOCKED. P10 remains NOT STARTED. Next obtain an authorized compatible independent Nitro execution environment and a verifiable Ethereum-to-Arbitrum anchoring path before selecting a fresh target. Preserve all Q01–Q08 obligations, including AP11, Algebra, deployment, security, calibration and recovery. Roll back by reverting this documentation checkpoint while retaining raw evidence and cumulative accounting.
+
 ## Recent canonical witness continuation
 
 AC09 does not mandate block 250000000. Historical representative replay and B3 independent transaction-index authentication remain mandatory in their applicable scopes. Seven HTTPS requests captured a recent target and parent, parent pool proof for slots 0 and 4, target transactions and receipts, parent bytecode and a canonical height check. One official plugin request captured the provider finalized header. The provider header does not establish independent L1 finality. No complete transaction replay witness was acquired. The five-block window and two-items-per-second limit preclude assuming a complete multi-account witness. See the ledger for checksums and request parameters. Raw captures remain outside Git in the recorded local directory. No retries, USD 0, cumulative 236/294, 58 remaining.

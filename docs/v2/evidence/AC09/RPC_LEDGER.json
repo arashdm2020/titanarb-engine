@@ -5351,5 +5351,49 @@
       }
     ],
     "verification": "Go verifier passed header hashes, parent proof with two slots, receipt root and metadata for five transactions; bytecode Keccak matches authenticated account code hash. Transaction root and full Nitro replay not verified. Provider finalized response is not independent anchoring."
+  },
+  "targeted_offline_verification": {
+    "baseline_commit": "b419a15f524bb4d89acc101b63c33277c43bcff1",
+    "scope": "Retained witness offline verification only; no fresh target selected",
+    "capture": "AC09-recent-20261229T092502Z",
+    "offline_evidence": "AC09-offline-b419a15",
+    "capture_checksums_verified": true,
+    "offline_files_sha256": {
+      "metrics.json": "53ac16816dc217a35bd1db21f1ccfb00a1789682c6b20c944435673cca1e4332",
+      "overlay.json": "854fc20a7f3e5fd415ab6d30e2401199e27595cf3b5820df5bf6dbdda36efc4f",
+      "retained_test.go": "0bb5968268a27dd693bad829c5c22a1837e90c96b8eccfed01770838546736b6",
+      "test.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test.stdout": "1ec8c60617584852b8ea44a98a492591c472fccad3cf0f1a3622459be8c9c8b8"
+    },
+    "additional_evidence_bytes": 3057,
+    "new_rpc_items": 0,
+    "cumulative_rpc_items": 236,
+    "remaining_rpc_items": 58,
+    "downloaded_dataset_bytes": 0,
+    "downloaded_dependency_bytes": 0,
+    "metrics": {
+      "ExitCode": 0,
+      "ElapsedSeconds": 9.2968433,
+      "PeakObservedGoProcessWorkingSetBytes": 284995584.0
+    },
+    "memory_measurement": "Sampled aggregate working set of Go, compile, link and replay.test processes every 250 ms; may include unrelated processes and miss short peaks",
+    "financial_expenditure_usd": "0",
+    "verification": {
+      "header_parent_linkage": "pass",
+      "transaction_root": "pass, 5 bodies",
+      "receipt_root": "pass, 5 receipts and 11 logs",
+      "parent_account_and_storage": "pass against untrusted parent root, 2 slots",
+      "runtime_code_hash": "pass, 22142 bytes",
+      "independent_finality": "blocked",
+      "nitro_execution": "blocked",
+      "transaction_index_prestate": "blocked"
+    },
+    "blockers": [
+      "No compatible Nitro/ArbOS execution runtime found on PATH or in inspected local toolchain, qualification and Go module locations; full runtime download and build are prohibited",
+      "No authenticated Ethereum consensus bootstrap and Arbitrum confirmed assertion/ancestry witness retained; the bundled geth checkpoint is a candidate trust root only",
+      "Fresh complete witness feasibility and proof coverage cannot be confirmed within 58 items; no fresh target selected"
+    ],
+    "command": "GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOMAXPROCS=2 go test -mod=readonly -p=2 -overlay=<offline_evidence>/overlay.json -run=^TestAC09RetainedCommitments$ -count=1 -v ./internal/replay",
+    "rollback": "Revert documentation commit; preserve capture and cumulative budget."
   }
 }
