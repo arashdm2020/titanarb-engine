@@ -5395,5 +5395,33 @@
     ],
     "command": "GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOMAXPROCS=2 go test -mod=readonly -p=2 -overlay=<offline_evidence>/overlay.json -run=^TestAC09RetainedCommitments$ -count=1 -v ./internal/replay",
     "rollback": "Revert documentation commit; preserve capture and cumulative budget."
+  },
+  "nitro_execution_finality_qualification": {
+    "baseline_commit": "6cf12efb08e624bcadc0ab70b741797121154197",
+    "build_ledger": "NITRO_BUILD_LEDGER.json",
+    "build_ledger_sha256": "4b276d56e3c993a699fce70ed0468d956337705fcd8451e0bdf55f1dff58e7e1",
+    "new_rpc_items": 0,
+    "cumulative_rpc_items": 236,
+    "remaining_rpc_items": 58,
+    "download_observed_body_bytes": 94353415,
+    "download_conservative_bytes": 95353415,
+    "workspace_inventory_bytes": 937937554,
+    "peak_sampled_workspace_bytes": 1091341390,
+    "peak_job_committed_bytes": 650022912,
+    "guarded_job_seconds_sum": 990.833,
+    "financial_expenditure_usd": "0",
+    "nitro_wasi_build": "pass",
+    "restricted_host_tests": "3 pass",
+    "retained_negative_replay": "stopped on missing authenticated trie node",
+    "independent_finality": "blocked",
+    "complete_nitro_replay": "blocked",
+    "transaction_index_prestate": "blocked",
+    "fresh_target_selected": false,
+    "limitations": [
+      "Restricted host lacks Brotli and Stylus operations",
+      "Retained parent trie and authenticated L1 inbox message incomplete",
+      "No trusted checkpoint bootstrap, finalized rollup proof or L2 ancestry verified"
+    ],
+    "rollback": "Revert documentation and qualification tools; preserve raw evidence and cumulative accounting."
   }
 }

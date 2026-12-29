@@ -1,5 +1,70 @@
 # AC09 — public RPC qualification continuation
 
+## Nitro execution and independent finality qualification
+
+Baseline `6cf12efb08e624bcadc0ab70b741797121154197`. AC09 remains **BLOCKED**. No fresh target was selected and no blockchain RPC items were sent. The [build ledger](NITRO_BUILD_LEDGER.json) records source identities, per-download bytes and checksums, failed transfers and job metrics. The [RPC ledger](RPC_LEDGER.json) retains the cumulative count of 236/294, with 58 remaining. Expenditure was USD 0.
+
+### Runtime and retained evidence
+
+The official [Nitro v3.13.0 source](https://github.com/OffchainLabs/nitro/tree/b72783f5a8cccaf59884d78a1b1c1c0a073fa631) and its pinned [go-ethereum fork](https://github.com/OffchainLabs/go-ethereum/tree/282af63b9086edbad2ec015ab27dfac48b1ac483) were acquired without repository history. Source file Git blob hashes were checked against the pinned trees. The retained parent and target encode ArbOS 61. The historical block 250000000 encodes ArbOS 31. The pinned source contains these versions. This establishes source-level support, with execution compatibility still unverified. The local Go 1.26.4 compiler satisfies the module's Go 1.25 directive and differs from its suggested Go 1.27.3 toolchain.
+
+The native build failed because gcc was unavailable, and Nitro's native Go packages require the Rust Stylus library and generated C header. No compatible native prebuilt release asset was available. No operating system, WSL distribution, full node, snapshot or container image was installed. A targeted WASI build succeeded after generating 19 precompile bindings from the pinned [precompile interfaces](https://github.com/OffchainLabs/nitro-precompile-interfaces/tree/4b42e8c0442469032d73c4cf31a818c3c6444adf), using Solidity 0.8.17 and the fork's `abigen.Bind`. The official `cmd/replay` WASI binary is 30,044,582 bytes, SHA-256 `893b5c8a251a88b142d465b8e52fb7447326022dc5d4e9831e1daec7c0e6ae10`.
+
+The restricted Node WASI host implements bounded Keccak preimages, inbox reads and global state, and uses the pinned Go fork for cryptography. Unsupported host operations trap. Three host tests passed, including the existing Nitro recovery signature and the empty Keccak vector. A negative run using the retained parent header, proof nodes and code produced 21 preimages and stopped on missing authenticated trie node `7f187ef5df67b06ce79ef5cd41f6f101af6dab473ba27fccf392697191b6eced`. The fixture intentionally has no inbox messages. The run did not produce a block or verify transaction-index pre-state.
+
+The host has no Brotli or Stylus execution implementation, and the retained capture lacks the complete parent trie and authenticated L1 inbox message. The official native host dependencies and a complete deterministic Nitro replay fixture were not validated. The WASI build therefore cannot yet qualify independent execution. The existing transaction root, receipt root, parent proofs, code hash and quote/trace results remain preserved. The negative test does not change their trust boundary.
+
+### Independent finality procedure
+
+The pinned local geth v1.17.1 light-client code provides a candidate verification path. Begin with an independently trusted, sufficiently recent Ethereum beacon checkpoint root under the weak-subjectivity assumption. The bundled mainnet checkpoint is a candidate only. Verify the bootstrap header root and current sync committee branch against the trusted root using `BootstrapData.Validate` and a production `CommitteeChain`. Verify each required period's next-committee branch and BLS signature with `LightClientUpdate.Validate` and `InsertUpdate`. Require the consensus supermajority, correct fork domain and slot ordering. Verify the finality branch and finalized execution payload inclusion with `FinalityUpdate.Validate`, then verify its signed attested header with `VerifySignedHeader`. Reject unsupported fork-boundary cases until the signature domain is handled correctly. These checks authenticate an execution payload hash under the checkpoint trust assumption.
+
+Against the authenticated execution header, verify the rollup deployment identity and proxy implementation and the relevant finalized receipt or storage proofs. For BoLD, Nitro's `LatestConfirmedState` reads the confirmed assertion and its creation event's after-state. Authenticate the confirmation and creation data, recompute the assertion commitment with the applicable contract generation and inbox accumulator, and bind the after-state block hash and send root. Verify the target header's hash and its ancestry to that confirmed L2 block. An unauthenticated log, an `eth_call` result or a provider's finalized header is insufficient. If the necessary ancestry exceeds the remaining budget, stop rather than fetch a long sequential range.
+
+No independent checkpoint was selected, no authenticated beacon bootstrap, update chain, execution inclusion, rollup proof or L2 ancestry was obtained. The attempted pinned contract source retrieval failed at TLS handshakes. The procedure remains unverified end to end. Consequently neither finality nor complete witness feasibility is established, and fresh acquisition is not authorized by the prerequisites.
+
+### Accounting and reproduction
+
+The conservative downloaded total was 95,353,415 bytes, including a 1,000,000-byte reserve for the interrupted transfer. Observed response-body bytes were 94,353,415. The ledger separates direct source downloads, Go module downloads, WASI dependency downloads and build tools. TLS failures recorded zero body bytes. There were no automatic external retries. A manually selected alternate source recovered the interrupted module metadata and was checked against the pinned Go sum. The local build workspace occupied 937,937,554 bytes at inventory time, with a sampled peak of 1,091,341,390 bytes. Peak job committed memory was 650,022,912 bytes. The 34 guarded jobs totaled 990.833 seconds of wall time. The three Go helper vet checks and the repeated precompile generation passed. Sampling can miss disk peaks. The Windows job object enforced the 12 GB committed-memory limit and the workspace guard was configured to stop jobs at 19 GB. No financial expenditure or new RPC items occurred.
+
+The local evidence directory is `%LOCALAPPDATA%/TitanArb/nitro-qualification-6cf12ef`. Large artifacts and raw download manifests remain there. The build ledger contains their hashes and sanitized request records. Its hash in the RPC ledger uses UTF-8 with LF line endings, as stored in Git. Retained capture data remains in `%LOCALAPPDATA%/TitanArb/qualification/AC09-recent-20261229T092502Z`. Git push and remote verification use separate, unmetered Git transport metadata.
+
+To reproduce from the retained, checksum-verified source and module cache, use Go 1.26.4 with `GOTOOLCHAIN=local`, `GOSUMDB=off`, `GOWORK=off`, `CGO_ENABLED=0` and `GOPROXY=off`. Set `GOMODCACHE` and `GOCACHE` to the retained `modcache` and `cache` directories. The following commands assume `$r` is the local evidence directory and `$repo` is this repository's root. Use the recorded job limits when rebuilding.
+
+```powershell
+$env:TITANARB_BUILD_ROOT = $r
+$job = "$repo/docs/v2/evidence/AC09/nitro_wasi_job.py"
+$tools = "$repo/docs/v2/evidence/AC09"
+$fork = "$r/src/nitro/go-ethereum"
+$nitro = "$r/src/nitro"
+$env:GOTOOLCHAIN = "local"
+$env:GOSUMDB = "off"
+$env:GOWORK = "off"
+$env:CGO_ENABLED = "0"
+$env:GOPROXY = "off"
+$env:GOMODCACHE = "$r/modcache"
+$env:GOCACHE = "$r/cache"
+$env:GOTMPDIR = "$r/tmp"
+$env:GOMAXPROCS = "2"
+$env:GOMEMLIMIT = "5GiB"
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"
+python -B $job precompile $r python -B "$tools/nitro_wasi_precompile.py" $r
+python -B $job bind $fork go run -mod=readonly -p=2 "$tools/nitro_wasi_bind.go" "$r/precompile-abis.json" "$nitro/solgen/go/precompilesgen"
+python -B $job crypto $fork go build -mod=readonly -p=2 -o "$r/nitro-wasi-crypto.exe" "$tools/nitro_wasi_crypto.go"
+python -B $job fixture $fork go build -mod=readonly -p=2 -o "$r/negative-fixture.exe" "$tools/nitro_wasi_negative_fixture.go"
+& "$r/negative-fixture.exe" "$env:LOCALAPPDATA/TitanArb/qualification/AC09-recent-20261229T092502Z" "$r/retained-negative.json"
+$env:GOOS = "wasip1"
+$env:GOARCH = "wasm"
+python -B $job replay $nitro go build -mod=readonly -p=2 -o "$r/nitro-replay.wasm" ./cmd/replay
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"
+$env:TITANARB_NITRO_CRYPTO = "$r/nitro-wasi-crypto.exe"
+python -B $job tests $r node --max-old-space-size=2048 --test "$tools/nitro_wasi_host.test.cjs"
+python -B $job negative $r node --max-old-space-size=2048 "$tools/nitro_wasi_host.cjs" "$r/nitro-replay.wasm" "$r/nitro-wasi-crypto.exe" "$r/retained-negative.json"
+```
+
+The last command is expected to fail on the missing trie node. No live acquisition should follow this negative test. The next task is to supply and validate the missing official host semantics and a deterministic execution fixture, and independently authenticate the finality path before assessing a complete witness within 58 items. All Q01–Q08 obligations and outstanding AP11, Algebra, deployment, security, calibration and operational evidence remain unchanged. AM04 and M05 remain BLOCKED. P10 remains NOT STARTED. Roll back by reverting this checkpoint while retaining raw evidence and cumulative accounting.
+
 ## Targeted offline verification under the 100 MB authorization
 
 Baseline `b419a15f524bb4d89acc101b63c33277c43bcff1`. No fresh target was selected. The retained recent capture checksums match the prior ledger. The existing replay commitment verifier, invoked through a temporary Go test overlay, verified the five transaction bodies against the transaction root, five receipts and 11 logs against the receipt commitment, header linkage, the parent account and two storage slots, and the 22,142-byte runtime code hash. These results establish consistency with the captured roots.

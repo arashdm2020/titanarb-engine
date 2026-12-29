@@ -1,0 +1,4588 @@
+{
+  "baseline": "6cf12efb08e624bcadc0ab70b741797121154197",
+  "nitro": {
+    "tag": "v3.13.0",
+    "commit": "b72783f5a8cccaf59884d78a1b1c1c0a073fa631",
+    "go_ethereum_commit": "282af63b9086edbad2ec015ab27dfac48b1ac483",
+    "precompile_interfaces_commit": "4b42e8c0442469032d73c4cf31a818c3c6444adf"
+  },
+  "inventory": {
+    "ledgers": {
+      "downloads.json": {
+        "bytes": 48471819,
+        "row_bytes": 48471819,
+        "count": 25,
+        "statuses": {
+          "ok": 24,
+          "failed": 1
+        },
+        "sha256": "ddfd1cef8e4cb97dd279989eaf3c3eb08223a116f1ead40d8771b820a7e6fadc"
+      },
+      "module-downloads.json": {
+        "bytes": 30744625,
+        "row_bytes": 30744625,
+        "count": 15,
+        "statuses": {
+          "ok": 6,
+          "failed": 9
+        },
+        "sha256": "d80b9a55565b228867d39c0a017223b9020bbe655d037600078968ef37e421ff"
+      },
+      "wasm-downloads.json": {
+        "bytes": 7104509,
+        "row_bytes": 6104509,
+        "count": 478,
+        "statuses": {
+          "ok": 477,
+          "interrupted": 1
+        },
+        "sha256": "2e3aaddf931e8231bab05dc23e3799b7a8334dc384deefa56c9fc2804909ac7f"
+      },
+      "build-downloads.json": {
+        "bytes": 9032462,
+        "row_bytes": 9032462,
+        "count": 6,
+        "statuses": {
+          "ok": 4,
+          "failed": 2
+        },
+        "sha256": "ce070b2bee27bc09e8d557d77b3cb4783bea6b6d032a141547e3c338b680ddb6"
+      }
+    },
+    "artifacts": {
+      "nitro-replay.wasm": {
+        "bytes": 30044582,
+        "sha256": "893b5c8a251a88b142d465b8e52fb7447326022dc5d4e9831e1daec7c0e6ae10"
+      },
+      "nitro-wasi-crypto.exe": {
+        "bytes": 4863488,
+        "sha256": "2d3224995bcdc067e9f987d5ea8c876c8b8c9934e05ca5d80eb730e1c2aaede9"
+      },
+      "precompile.tar.gz": {
+        "bytes": 18298,
+        "sha256": "2e7aa128dc64680a64180e72f2c026685cc31557736e128c46939e2b4b70b624"
+      },
+      "solc-0.8.17.exe": {
+        "bytes": 8952320,
+        "sha256": "7615e019666f29c7e77b20f9c506dda839a875fbc9baf3322d21348c88c05c69"
+      },
+      "precompile-abis.json": {
+        "bytes": 53232,
+        "sha256": "40b88f2e98b011d46afb1413002eba6d4223386594d0891c7889b1c501d6fa31"
+      },
+      "retained-negative.json": {
+        "bytes": 62448,
+        "sha256": "0e81737c87a7da8bcabae54ef72c068f98807bc0eca92dea216c721accb4190b"
+      },
+      "src/nitro/solgen/go/precompilesgen/precompilesgen.go": {
+        "bytes": 593661,
+        "sha256": "62ab9703633474942f4e7f1f0ba22506ff2052baca70863584601f330c4ffd80"
+      },
+      "titanarb-header.exe": {
+        "bytes": 6030848,
+        "sha256": "edc8ab66e0a03a08e33f2790528e107d726de5627ea787197e389f74ea8f0261"
+      }
+    },
+    "jobs": {
+      "count": 34,
+      "seconds_sum": 990.833,
+      "peak_job_committed_bytes": 650022912,
+      "peak_sampled_workspace_bytes": 1091341390
+    },
+    "workspace_current_bytes": 937937554,
+    "download_conservative_bytes": 95353415
+  },
+  "download_records": {
+    "downloads.json": [
+      {
+        "file": "repo.json",
+        "bytes": 6276,
+        "status": "ok",
+        "sha256": "09ef706e7c69cad5bde1af350b7baf12ebb155038204288128f7b844a60e5c45",
+        "seconds": 5.121,
+        "http_status": 200,
+        "source": "https://api.github.com/repos/OffchainLabs/nitro"
+      },
+      {
+        "file": "tags.json",
+        "bytes": 8428,
+        "status": "ok",
+        "sha256": "8381d7a6bb5f7c9627de02dbb9f647cfbbe52fb4fb66a7112e2045a2b6247f12",
+        "seconds": 4.583,
+        "http_status": 200,
+        "source": "https://api.github.com/repos/OffchainLabs/nitro/tags"
+      },
+      {
+        "file": "tree-v3.13.0.json",
+        "bytes": 881426,
+        "status": "ok",
+        "sha256": "8d7b246faf90aba3beec2d5b89b1a70ea72a6f6cb53273584340b7afe7bcf256",
+        "seconds": 6.648,
+        "http_status": 200,
+        "source": "https://api.github.com/repos/OffchainLabs/nitro/git/trees/b72783f5a8cccaf59884d78a1b1c1c0a073fa631"
+      },
+      {
+        "file": "go-v3.13.0.mod",
+        "bytes": 11405,
+        "status": "ok",
+        "sha256": "8b1306437ba0c9335d8f3203da36a3d9d754d7c3a0a396dff3f6e977fd920756",
+        "seconds": 4.573,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/go.mod"
+      },
+      {
+        "file": "gitmodules-v3.13.0.txt",
+        "bytes": 1869,
+        "status": "ok",
+        "sha256": "d6967b49b6e388e56f310e3fb1f4cb36deac96592a84f60e9603f2256a55aace",
+        "seconds": 3.927,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/.gitmodules"
+      },
+      {
+        "file": "readme-v3.13.0.md",
+        "bytes": 4860,
+        "status": "ok",
+        "sha256": "3cc4cdf47c7ae88a8c3f96bf6a5d8d5d8391a6addcd489478e9f299ba7423e16",
+        "seconds": 6.264,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/README.md"
+      },
+      {
+        "file": "release-v3.13.0.json",
+        "bytes": 53149,
+        "status": "ok",
+        "sha256": "b24d0a8e369e538f64b02d67448828379e047f6a258470a6de3b8a91889ef93d",
+        "seconds": 6.955,
+        "http_status": 200,
+        "source": "https://api.github.com/repos/OffchainLabs/nitro/releases/tags/v3.13.0"
+      },
+      {
+        "file": "arbos__block_processor.go",
+        "bytes": 34449,
+        "status": "ok",
+        "sha256": "e6a775d34a31f6602dbcb676188366f8ca6e7a362520551647523b0afa69c2ba",
+        "seconds": 4.932,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/arbos/block_processor.go"
+      },
+      {
+        "file": "arbos__arbosState__arbosstate.go",
+        "bytes": 30216,
+        "status": "ok",
+        "sha256": "da3edfa87f38103a14573793df065ecb5007e0ddb278fb7373d22baf5d8c6415",
+        "seconds": 5.179,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/arbos/arbosState/arbosstate.go"
+      },
+      {
+        "file": "cmd__replay__main.go",
+        "bytes": 15203,
+        "status": "ok",
+        "sha256": "943bba185acfa3bd776353d33eece5756816d5c67510d8592a600356ddb1b5b4",
+        "seconds": 4.164,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/cmd/replay/main.go"
+      },
+      {
+        "file": "cmd__replay__native.go",
+        "bytes": 202,
+        "status": "ok",
+        "sha256": "a26a092e6c07884599acfe57fcb44113105eb1230217f26ac284e65e8e230695",
+        "seconds": 5.523,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/cmd/replay/native.go"
+      },
+      {
+        "file": "cmd__replay__wasm.go",
+        "bytes": 387,
+        "status": "ok",
+        "sha256": "dbd591b1c5a3a1e17c12052aa0c99a021ed5dd83d4ae42d4c771a400738d6b93",
+        "seconds": 4.488,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/cmd/replay/wasm.go"
+      },
+      {
+        "file": "bin__arb-replay__src__execute.rs",
+        "bytes": 19669,
+        "status": "ok",
+        "sha256": "2eb01630b603c672bd5afae9097b5874d69c1ef9dbe424319fa5628c21c1e9f3",
+        "seconds": 5.06,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/bin/arb-replay/src/execute.rs"
+      },
+      {
+        "file": "crates__primitives__src__arbos_versions.rs",
+        "bytes": 3256,
+        "status": "ok",
+        "sha256": "916d23eb487a396e8a5588ad37de51d61f225ca4f473a92637c6b47665bcf90d",
+        "seconds": 6.179,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/crates/primitives/src/arbos_versions.rs"
+      },
+      {
+        "file": "Makefile",
+        "bytes": 43513,
+        "status": "ok",
+        "sha256": "9d88a92afe9534e7d941989234d99aaaace3ef05dd7b74f2c07be4bf819cdf74",
+        "seconds": 5.458,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/Makefile"
+      },
+      {
+        "file": "rust-toolchain.toml",
+        "bytes": 159,
+        "status": "ok",
+        "sha256": "808c7623806d1f5eab57eec714d35de48229b0523c75f178ba9457a09b3f9380",
+        "seconds": 4.574,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/rust-toolchain.toml"
+      },
+      {
+        "file": "execution__gethexec__executionengine.go",
+        "bytes": 64159,
+        "status": "ok",
+        "sha256": "a359fbf18054107711440edfe3c8468571c6ff625e1fc779bffb4f7e2b8ded6b",
+        "seconds": 5.476,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro/b72783f5a8cccaf59884d78a1b1c1c0a073fa631/execution/gethexec/executionengine.go"
+      },
+      {
+        "file": "geth-tree.json",
+        "bytes": 713393,
+        "status": "ok",
+        "sha256": "3fca1a23c7eeb9c6b923f3e29b542f2d8a6ccc9ff173da3ec467cd824e6e56df",
+        "seconds": 5.989,
+        "http_status": 200,
+        "source": "https://api.github.com/repos/OffchainLabs/go-ethereum/git/trees/282af63b9086edbad2ec015ab27dfac48b1ac483"
+      },
+      {
+        "file": "geth__core__types__arb_types.go",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 31.178,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/go-ethereum/282af63b9086edbad2ec015ab27dfac48b1ac483/core/types/arb_types.go"
+      },
+      {
+        "file": "geth-arb-types-blob.json",
+        "bytes": 31779,
+        "status": "ok",
+        "sha256": "89593cbc4685f1bf8179c7588ef9139663b6cc5e07c46054131abcf6be35b1d3",
+        "seconds": 5.441,
+        "http_status": 200,
+        "source": "https://api.github.com/repos/OffchainLabs/go-ethereum/git/blobs/28a3a2b569885dcf5e5bfa6c2bf76a42a91fcf7c"
+      },
+      {
+        "file": "nitro-b72783f.tar.gz",
+        "bytes": 23799227,
+        "status": "ok",
+        "sha256": "1c09cb2b2ab44c8df180b765d197b376682b6923a9b6ea5c4ad64b1869da02f3",
+        "seconds": 8.067,
+        "http_status": 200,
+        "source": "https://codeload.github.com/OffchainLabs/nitro/tar.gz/b72783f5a8cccaf59884d78a1b1c1c0a073fa631"
+      },
+      {
+        "file": "geth-282af63.tar.gz",
+        "bytes": 22730168,
+        "status": "ok",
+        "sha256": "46ae7314aa59bff7686f29d8b93363b47f05dae55fff93a8d4652199d0780be0",
+        "seconds": 10.34,
+        "http_status": 200,
+        "source": "https://codeload.github.com/OffchainLabs/go-ethereum/tar.gz/282af63b9086edbad2ec015ab27dfac48b1ac483"
+      },
+      {
+        "file": "sync-v0.22.0-ref.json",
+        "bytes": 333,
+        "status": "ok",
+        "sha256": "95a37aeaad3878ffbdeba48ea8f2439d9a7dd8a12c66eb99216a6eccad1df055",
+        "seconds": 4.821,
+        "http_status": 200,
+        "source": "https://api.github.com/repos/golang/sync/git/ref/tags/v0.22.0"
+      },
+      {
+        "file": "sync-1eb64d4.tar.gz",
+        "bytes": 18247,
+        "status": "ok",
+        "sha256": "0b09645fb315385b900ec9080a4c4ce272efba908b7ca5e311e6c6fdc3dfaf01",
+        "seconds": 4.664,
+        "http_status": 200,
+        "source": "https://codeload.github.com/golang/sync/tar.gz/1eb64d4bc0cde6da1bb8ebc7f178bb577508e5d0"
+      },
+      {
+        "file": "nestext-v0.1.3.mod",
+        "bytes": 46,
+        "status": "ok",
+        "sha256": "24ca35c004b036ecc8dd9f656d03088b8032acc85c36cde086cf74cd565f89a7",
+        "seconds": 5.733,
+        "http_status": 200,
+        "source": "https://raw.githubusercontent.com/npillmayer/nestext/v0.1.3/go.mod"
+      }
+    ],
+    "module-downloads.json": [
+      {
+        "path": "github.com/cockroachdb/pebble/@v/v1.1.5.zip",
+        "bytes": 5325884,
+        "status": "ok",
+        "sha256": "6eade9c0886b22b3a974647f9f7cd5703082471eb7a88beb6aceda7730f01f77",
+        "seconds": 7.887,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/pebble/v2/@v/v2.1.4.zip",
+        "bytes": 6255184,
+        "status": "ok",
+        "sha256": "3c67c3e45a3f793203048452dd680ab58f92c2e04ee57ef77166fdb5596cc11f",
+        "seconds": 8.444,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/crate-crypto/go-eth-kzg/@v/v1.5.0.zip",
+        "bytes": 18858337,
+        "status": "ok",
+        "sha256": "eb1c98ad99d59b95d3dd96674b6d0f75b1ce8390c97de1d279d38e777b99cf38",
+        "seconds": 14.606,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gammazero/deque/@v/v1.1.0.zip",
+        "bytes": 13701,
+        "status": "ok",
+        "sha256": "d6969c1259115029969c622775241f1affedcd50641e2d5c2c1fae881ddb9105",
+        "seconds": 7.355,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/snappy/@v/v1.0.1-0.20260716114414-9ae09f520e93.zip",
+        "bytes": 81171,
+        "status": "ok",
+        "sha256": "eae730f06e6c27fcb77b0b2227610956344129c8b2ca48636c402d6d5b1004c5",
+        "seconds": 12.655,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/syndtr/goleveldb/@v/v1.0.1-0.20210819022825-2ae1ddf74ef7.zip",
+        "bytes": 210348,
+        "status": "ok",
+        "sha256": "27a3ccd9769cc0df353edf9f2baec88a6fac82c766e317b1c697d06c1654052c",
+        "seconds": 5.487,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.22.0.zip",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.401,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.22.0.zip",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.364,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/pebble/@v/v1.1.5.mod",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.458,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/pebble/v2/@v/v2.1.4.mod",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.457,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/crate-crypto/go-eth-kzg/@v/v1.5.0.mod",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.407,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gammazero/deque/@v/v1.1.0.mod",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.42,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/snappy/@v/v1.0.1-0.20260716114414-9ae09f520e93.mod",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.357,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/syndtr/goleveldb/@v/v1.0.1-0.20210819022825-2ae1ddf74ef7.mod",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.349,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.22.0.mod",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 20.325,
+        "source": "https://proxy.golang.org"
+      }
+    ],
+    "wasm-downloads.json": [
+      {
+        "path": "cel.dev/expr/@v/v0.25.2.mod",
+        "bytes": 96,
+        "status": "ok",
+        "sha256": "67452750d57eccae2633b174e66468b72632ede744addb4de2c0b26ddd38a8e1",
+        "seconds": 0.938,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!victoria!metrics/fastcache/@v/v1.13.0.zip",
+        "bytes": 24183,
+        "status": "ok",
+        "sha256": "4c161f3c830b7a6d9c93a62c681919a3c4eb4c82c09d648c64ed0830711463bc",
+        "seconds": 1.431,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/deckarep/golang-set/v2/@v/v2.6.0.zip",
+        "bytes": 130584,
+        "status": "ok",
+        "sha256": "569fb7a95f365fc21db55c049638bd56c78eec3f310ab8bc7d0d70d369887caa",
+        "seconds": 1.689,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/decred/dcrd/dcrec/secp256k1/v4/@v/v4.2.0.zip",
+        "bytes": 697152,
+        "status": "ok",
+        "sha256": "9b3594cedab7e820108cd9f2f7f17a9edf60345baf91f7e1bd298413dba44c63",
+        "seconds": 1.544,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/ethereum/go-bigmodexpfix/@v/v0.0.0-20250911101455-f9e208c548ab.zip",
+        "bytes": 308709,
+        "status": "ok",
+        "sha256": "e41f44a961cad415a7ff167be2d3ce5386a0d423954d19bfcc0a7ee8c26a0c3a",
+        "seconds": 1.82,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fjl/jsonw/@v/v0.1.0.zip",
+        "bytes": 11071,
+        "status": "ok",
+        "sha256": "df44cd586e9bf8b09d4ae3be4f7b267041d09f609f753894bdee2ceff4f577ee",
+        "seconds": 0.702,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/uuid/@v/v1.6.0.zip",
+        "bytes": 31981,
+        "status": "ok",
+        "sha256": "d0f02f377217f42702e259684e06441edbf5140dddcc34ba9bea56038b38a6ed",
+        "seconds": 0.88,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gorilla/websocket/@v/v1.5.0.zip",
+        "bytes": 77694,
+        "status": "ok",
+        "sha256": "690ea4d1ffe00ab5fcb6d63e2ec3783fc5a58e9d0f1789ea5dc9b6663deee6d5",
+        "seconds": 1.004,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/golang-lru/v2/@v/v2.0.7.zip",
+        "bytes": 29453,
+        "status": "ok",
+        "sha256": "2eb92ff13970bccd460efae14255bfc03bb51474da0137e477a60f95561acc30",
+        "seconds": 0.858,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/holiman/bloomfilter/v2/@v/v2.0.3.zip",
+        "bytes": 14345,
+        "status": "ok",
+        "sha256": "d7a10d58030c901f86bb47f5f612c17ad51661884c1cdf2012a99f9e7ab9d791",
+        "seconds": 0.838,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pkg/errors/@v/v0.9.1.zip",
+        "bytes": 17866,
+        "status": "ok",
+        "sha256": "d4c36b8bcd0616290a3913215e0f53b931bd6e00670596f2960df1b44af2bd07",
+        "seconds": 0.817,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/spf13/pflag/@v/v1.0.6.zip",
+        "bytes": 94062,
+        "status": "ok",
+        "sha256": "d8dac1115c17fa667a93d50f34ddf37648eeb6b92446f429c6120777aa839678",
+        "seconds": 1.916,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/@v/v1.46.0.zip",
+        "bytes": 4278852,
+        "status": "ok",
+        "sha256": "5f1b7d702ee2e6e41880ef279a6c7ecae78f7867f5b3e92a3a87828d472501a9",
+        "seconds": 2.386,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/trace/@v/v1.46.0.zip",
+        "bytes": 77325,
+        "status": "ok",
+        "sha256": "00c882750676e787b00f1c0328d99ed7ad0546e19af86c7af546c1343481c25a",
+        "seconds": 0.991,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!victoria!metrics/fastcache/@v/v1.13.0.mod",
+        "bytes": 338,
+        "status": "ok",
+        "sha256": "01a8dcbc337ecda467d50b0e3cb9060b9831d5fc211386843e23430574fb987c",
+        "seconds": 0.818,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/deckarep/golang-set/v2/@v/v2.6.0.mod",
+        "bytes": 50,
+        "status": "ok",
+        "sha256": "88857ee21be07f90074e798413e3f1aad8e20b9f87f9711341cc1fb149717c80",
+        "seconds": 1.831,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "cloud.google.com/go/@v/v0.121.6.mod",
+        "bytes": 2733,
+        "status": "ok",
+        "sha256": "73dd1713082ebc27fea02d0bc08701766f907a22575d9113a5fc67ad86b8066f",
+        "seconds": 1.11,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/decred/dcrd/dcrec/secp256k1/v4/@v/v4.2.0.mod",
+        "bytes": 113,
+        "status": "ok",
+        "sha256": "d400d0e3700821588de43766576a091582d1a033be2324bafda06d683f4409d5",
+        "seconds": 0.7,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/ethereum/go-bigmodexpfix/@v/v0.0.0-20250911101455-f9e208c548ab.mod",
+        "bytes": 88,
+        "status": "ok",
+        "sha256": "b5d5fad6f69f8af825c5f91f3e9dcea87ee8db612ce13f8128b9d0345398d688",
+        "seconds": 0.716,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fjl/jsonw/@v/v0.1.0.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "108b8567d1eb2f1613499e31a7579d19e0c41a81b5abd8d87df72d35d31d2e20",
+        "seconds": 0.704,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/uuid/@v/v1.6.0.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "73da47b6338b00a082fd451aa35a3273d3adc09b8e9bba98dab01091e402af6e",
+        "seconds": 1.628,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gorilla/websocket/@v/v1.5.0.mod",
+        "bytes": 45,
+        "status": "ok",
+        "sha256": "09dc8a9227a54c1069ea065d610a5f2ca195f1f5fba6e7dbb2d7eb0fd6e01df6",
+        "seconds": 1.025,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/golang-lru/v2/@v/v2.0.7.mod",
+        "bytes": 51,
+        "status": "ok",
+        "sha256": "c6b886c0242ffeac92b6b6aecf1123bc63c86faee81b16fff3a13273e50f6824",
+        "seconds": 0.758,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/holiman/bloomfilter/v2/@v/v2.0.3.mod",
+        "bytes": 50,
+        "status": "ok",
+        "sha256": "52ffcb9061c749c8c6d035838038fbdb6bf637a0137c80a2badc1d8dfa4ecdf6",
+        "seconds": 0.746,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pkg/errors/@v/v0.9.1.mod",
+        "bytes": 29,
+        "status": "ok",
+        "sha256": "df28c6a823f181d76179697177c0c5943c6ffb38f3c10b2dc53be360ee7d4589",
+        "seconds": 0.702,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/spf13/pflag/@v/v1.0.6.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "16c6dfc0eb58eb3c9113ce197d460c6725c647e4688ac26d31c8ed69f1ebbc68",
+        "seconds": 0.667,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/@v/v1.46.0.mod",
+        "bytes": 496,
+        "status": "ok",
+        "sha256": "fba5554decb2577a8c886fe5732847ffc2d0eb430545ce2ecd77b369fa9bad4d",
+        "seconds": 3.673,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/trace/@v/v1.46.0.mod",
+        "bytes": 362,
+        "status": "ok",
+        "sha256": "3e68569992e4513145de69bea79bfe7551ddad7e0d4c174724bbb566e054dec1",
+        "seconds": 1.153,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "cloud.google.com/go/auth/@v/v0.18.2.mod",
+        "bytes": 1290,
+        "status": "ok",
+        "sha256": "cc36d6c7bd8fad94933d8b67b808759d2fc177c1f936873ba511fe3909272b45",
+        "seconds": 1.812,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-logr/logr/@v/v1.4.4.zip",
+        "bytes": 91231,
+        "status": "ok",
+        "sha256": "3ab107c1d280ce798eaa744efd595982fa709d4023f3f38d24189827483c1710",
+        "seconds": 1.189,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cespare/xxhash/v2/@v/v2.3.0.zip",
+        "bytes": 17573,
+        "status": "ok",
+        "sha256": "145a26cdc7c49db566017b807c4989ee7f7ddeb569423e9cb99f995fac3621d3",
+        "seconds": 1.158,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-logr/stdr/@v/v1.2.2.zip",
+        "bytes": 12533,
+        "status": "ok",
+        "sha256": "9dd6893bf700198485ae699640b49bc1efbc6c73b37cb5792a0476e1fd8f7fef",
+        "seconds": 0.846,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/auto/sdk/@v/v1.2.1.zip",
+        "bytes": 46873,
+        "status": "ok",
+        "sha256": "a08a16fc0a7041cdb875f47a260a56000632212c85f65a302a043c76380c8335",
+        "seconds": 1.009,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/metric/@v/v1.46.0.zip",
+        "bytes": 37919,
+        "status": "ok",
+        "sha256": "9dfefa696b083e8d923b4bb531e8c6d38328a1a859c69236434c0b2d36cfc4c4",
+        "seconds": 0.954,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "cloud.google.com/go/auth/oauth2adapt/@v/v0.2.8.mod",
+        "bytes": 568,
+        "status": "ok",
+        "sha256": "17738c6a081204b38fee07bd815473d8d536a703ea78afa01ff63f0973c359d4",
+        "seconds": 0.881,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cespare/xxhash/v2/@v/v2.3.0.mod",
+        "bytes": 45,
+        "status": "ok",
+        "sha256": "a090f8eaaf59cc2adf163299ebefe797e1dca3f6add2c8e88a6a3b90ba538b02",
+        "seconds": 0.852,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-logr/logr/@v/v1.4.4.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "c496f30d700f02b49a1b50bc2486a27c2f74df3dce75d9db6d2d43975b381727",
+        "seconds": 0.821,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-logr/stdr/@v/v1.2.2.mod",
+        "bytes": 80,
+        "status": "ok",
+        "sha256": "0812160f77474d8dbf692b7caaee7fd5508448c705d9b54b5a3496ac44468c2c",
+        "seconds": 0.816,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/auto/sdk/@v/v1.2.1.mod",
+        "bytes": 478,
+        "status": "ok",
+        "sha256": "6c4d2df014d59fd6555897fd4e5bbc0316e8df4c737fbfdde5cd119fdefeeea9",
+        "seconds": 0.794,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/metric/@v/v1.46.0.mod",
+        "bytes": 517,
+        "status": "ok",
+        "sha256": "710cea0c90af658969bac9372a7f9dd1e23c084aca28b9ffcdcba7264a4e5773",
+        "seconds": 0.831,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "cloud.google.com/go/compute/metadata/@v/v0.9.0.mod",
+        "bytes": 127,
+        "status": "ok",
+        "sha256": "80aefcb99e7ffca922974c5ebae6cc480e6be8845b9f4b28e7a1d3055525df08",
+        "seconds": 1.294,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "cloud.google.com/go/iam/@v/v1.5.3.mod",
+        "bytes": 1716,
+        "status": "ok",
+        "sha256": "19791a60bba6f282f15a046507fa0809f021430f45f69f465c98043293c584df",
+        "seconds": 0.675,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "cloud.google.com/go/monitoring/@v/v1.24.3.mod",
+        "bytes": 1585,
+        "status": "ok",
+        "sha256": "43ab60989ca4aa6dcc5bd14199c08454af9eb241b06427c6c11441330d806c9b",
+        "seconds": 1.151,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "cloud.google.com/go/storage/@v/v1.56.0.mod",
+        "bytes": 2781,
+        "status": "ok",
+        "sha256": "16a669da84797376458fe5a2061299b45dcee17ec1ca78520e749ae8caea0c6d",
+        "seconds": 0.67,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!d!a!t!a-!d!o!g/go-sqlmock/@v/v1.5.2.mod",
+        "bytes": 120,
+        "status": "ok",
+        "sha256": "bbda15045dcb1013a5318dfe5a3021e467971da6daf3a2a09399885442fbe53a",
+        "seconds": 0.694,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!data!dog/zstd/@v/v1.5.7.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "2f1c826da430b34c7782b7fd0e8322fdd53de57e11ad79c778b8fb53c5a5a082",
+        "seconds": 1.753,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!google!cloud!platform/opentelemetry-operations-go/detectors/gcp/@v/v1.33.0.mod",
+        "bytes": 551,
+        "status": "ok",
+        "sha256": "ad4ae93e27e351152492d6660bb2a25822773979de564fb6a3f01abdd59902e2",
+        "seconds": 0.892,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!google!cloud!platform/opentelemetry-operations-go/exporter/metric/@v/v0.53.0.mod",
+        "bytes": 2474,
+        "status": "ok",
+        "sha256": "cebd77fdc073a727d38d8e7113b0d19461aa5ca0618e72bea644bd476099beb9",
+        "seconds": 1.162,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!google!cloud!platform/opentelemetry-operations-go/internal/resourcemapping/@v/v0.53.0.mod",
+        "bytes": 445,
+        "status": "ok",
+        "sha256": "5255cc83db30635db04ad14dba6fa897b766585f50dab278d50a4c7d6ab296fb",
+        "seconds": 0.837,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!knetic/govaluate/@v/v3.0.1-0.20171022003610-9aa49832a739+incompatible.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "899f4687f5cc79342b7506d4fb4ea25894ce3498b243527b100f7bac1e06974d",
+        "seconds": 0.839,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!microsoft/go-winio/@v/v0.6.2.mod",
+        "bytes": 194,
+        "status": "ok",
+        "sha256": "47fb19990ebb31954f3aa784ff45f4c93a9e86ac3e1297d7ca87c614aeffe2cb",
+        "seconds": 1.035,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!radu!berinde/axisds/@v/v0.1.0.mod",
+        "bytes": 227,
+        "status": "ok",
+        "sha256": "996546843256b499aab73b39c5bbc30d76d4182cc8ac46b19301a33010d1feb0",
+        "seconds": 1.194,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!radu!berinde/btreemap/@v/v0.0.0-20250419174037-3d62b7205d54.mod",
+        "bytes": 48,
+        "status": "ok",
+        "sha256": "8cd574bf0f073860cd1c6689eb64baf6bae005a6ef4c7ae7eb8a832863c5ff7b",
+        "seconds": 0.805,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!shopify/toxiproxy/@v/v2.1.4+incompatible.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "56327a2121672aea72d644ac7e625e7fa99f48435e53f12b08508813ccf89f45",
+        "seconds": 0.791,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/alicebob/gopher-json/@v/v0.0.0-20230218143504-906a9b012302.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "07ce7c4f6e205027ca01f55daf3ec3820dc46d9acf7f751af87c589e30082800",
+        "seconds": 1.233,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/alicebob/miniredis/v2/@v/v2.34.0.mod",
+        "bytes": 165,
+        "status": "ok",
+        "sha256": "f5dcbcf9311550df407b027856fa68f3cb71940372e82387c1964ed24c7d36d1",
+        "seconds": 0.794,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/andybalholm/brotli/@v/v1.0.5.mod",
+        "bytes": 103,
+        "status": "ok",
+        "sha256": "80b9f94175cc61988b4980dd0b3c82c0174940ff777d820e261ae6000f87d713",
+        "seconds": 0.693,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/@v/v1.41.5.mod",
+        "bytes": 87,
+        "status": "ok",
+        "sha256": "fe0d0245a7d2ad8d8b3b5f2653e9b938cb12799a2a533f7fda2effa7a56c3b58",
+        "seconds": 0.687,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream/@v/v1.7.8.mod",
+        "bytes": 163,
+        "status": "ok",
+        "sha256": "fe6a3844d4e24d5a02330045d9f572433c753bc260015cfd361b7fa963d55790",
+        "seconds": 1.119,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/config/@v/v1.29.14.mod",
+        "bytes": 1649,
+        "status": "ok",
+        "sha256": "193b1d46808db8803f9a543df0ede6817e161ec1cc3bd565687c7d5e0d005b98",
+        "seconds": 1.151,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/credentials/@v/v1.17.67.mod",
+        "bytes": 1413,
+        "status": "ok",
+        "sha256": "b9f319aeb7497148309af068f31fac5ce16c0b32a0cf1c1fd048dfc0a98ff9b6",
+        "seconds": 0.827,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/feature/ec2/imds/@v/v1.16.30.mod",
+        "bytes": 198,
+        "status": "ok",
+        "sha256": "a7da6100ef7415e83e6372219decc0d73ed5550eaa4ac32ffb8832bf83461d13",
+        "seconds": 0.785,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/feature/s3/manager/@v/v1.17.75.mod",
+        "bytes": 2694,
+        "status": "ok",
+        "sha256": "69a3264d8875ad2794a63ac805183a7db36c57f7bbe4630b6383aaf9ed7507e3",
+        "seconds": 0.73,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/internal/configsources/@v/v1.4.21.mod",
+        "bytes": 216,
+        "status": "ok",
+        "sha256": "92d73056dcadef717e3001c3b4c1ae80dbcc92d7f10b9c7685962f2557481524",
+        "seconds": 1.735,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/internal/endpoints/v2/@v/v2.7.21.mod",
+        "bytes": 203,
+        "status": "ok",
+        "sha256": "bd73f2020587f44fe75607112b9c7a116000eca0074bb9ce457dc3c7c107530b",
+        "seconds": 0.751,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/internal/ini/@v/v1.8.3.mod",
+        "bytes": 106,
+        "status": "ok",
+        "sha256": "820e867ae03b9343365e0f45c470640092fb8aa776d7914d7e2e7470d99a0f41",
+        "seconds": 0.908,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/internal/v4a/@v/v1.4.22.mod",
+        "bytes": 191,
+        "status": "ok",
+        "sha256": "0cdc9e114ce6850e689f06df6093e0ff5feac040d20ec88cfd258e2cff63d127",
+        "seconds": 0.768,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding/@v/v1.13.7.mod",
+        "bytes": 120,
+        "status": "ok",
+        "sha256": "47454b2b3644f363fcaec95fc1fd8949ca0663e7e6825b0f1bd2d03014aa8d5e",
+        "seconds": 1.186,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/internal/checksum/@v/v1.9.13.mod",
+        "bytes": 390,
+        "status": "ok",
+        "sha256": "ee096155bfb28401a491e2fa260eba44049c6a5fac5c2ff1b8ed0edab50fddb1",
+        "seconds": 0.7,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/internal/presigned-url/@v/v1.13.21.mod",
+        "bytes": 212,
+        "status": "ok",
+        "sha256": "7a619bec0365779904497dbbadd111ed8bc7389cc49d55eb3065144d649a8c0b",
+        "seconds": 1.766,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/internal/s3shared/@v/v1.19.21.mod",
+        "bytes": 207,
+        "status": "ok",
+        "sha256": "64b3d28cc783d9f3f3b8941b823146e8d5c88c586ffd18b2f86c775bdbd743f3",
+        "seconds": 1.146,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/s3/@v/v1.97.3.mod",
+        "bytes": 1475,
+        "status": "ok",
+        "sha256": "2c5234f29dbd312457fe08ebd56e7e406f80b62af542d71776f1cd1db97541d7",
+        "seconds": 0.761,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/sqs/@v/v1.42.25.mod",
+        "bytes": 497,
+        "status": "ok",
+        "sha256": "1a914b9328967326e968c35ab83e2cd2c1b26ea1e5b2b8ae20fe1dfa18422c81",
+        "seconds": 1.611,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/sso/@v/v1.25.3.mod",
+        "bytes": 497,
+        "status": "ok",
+        "sha256": "b61ec2808f5ccf2dc5635dc08f54b67d5bbdccc5e54519f89004ed05b1ba2163",
+        "seconds": 0.766,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/ssooidc/@v/v1.30.1.mod",
+        "bytes": 501,
+        "status": "ok",
+        "sha256": "6fb07772bc8caa86daa9f7aeee9f39fdbfa1dbc3ecf54ccae94c5c826d9a8cf3",
+        "seconds": 1.171,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/sts/@v/v1.33.19.mod",
+        "bytes": 862,
+        "status": "ok",
+        "sha256": "41038c1003bf6b84d41caf82497b9f5f3069b333cb9f469469c7044403b0c13b",
+        "seconds": 2.369,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/smithy-go/@v/v1.24.2.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "77bb1f126ec520dade5c97d14a05deb9696fc29a853520b943aecd3849219e81",
+        "seconds": 0.673,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/beorn7/perks/@v/v1.0.1.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "c870b3fe50b6944fab095b06208d9c8898763e9173cb1eed3258c3d58309ba66",
+        "seconds": 1.131,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cavaliergopher/grab/v3/@v/v3.0.1.mod",
+        "bytes": 50,
+        "status": "ok",
+        "sha256": "d00375b45823182cbbe9c7bd80d0ee241f80f5639b89a95a464f5965dc0074b9",
+        "seconds": 0.725,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/ccoveille/go-safecast/@v/v1.1.0.mod",
+        "bytes": 99,
+        "status": "ok",
+        "sha256": "4ebaea7fadd55c0ead25373c5cff612703d473d3a55bf2b70ebc4f16baa2f806",
+        "seconds": 0.689,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cncf/xds/go/@v/v0.0.0-20260202195803-dba9d589def2.mod",
+        "bytes": 491,
+        "status": "ok",
+        "sha256": "6ca3a45f07732c4a65537a01eee4f8907d951bd7506401c693fca5eadb709e1b",
+        "seconds": 0.708,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/crlib/@v/v0.0.0-20241112164430-1264a2edc35b.mod",
+        "bytes": 45,
+        "status": "ok",
+        "sha256": "a5307aa895ba2c90dfa4a3ef885b7053cb9494f01f1b060e86e9fea3bf0fdb7c",
+        "seconds": 0.725,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/errors/@v/v1.11.3.mod",
+        "bytes": 1129,
+        "status": "ok",
+        "sha256": "2a8de1627ad73382c0fa5b52e585b7b2ffd6f6db53eeac75a432cd30fb50ac36",
+        "seconds": 0.77,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/fifo/@v/v0.0.0-20240606204812-0bbfbd93a7ce.mod",
+        "bytes": 277,
+        "status": "ok",
+        "sha256": "8056720f0b95b48bf59486ce818dcce4f39dd2991c0108cfeac68142e6733997",
+        "seconds": 0.706,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/logtags/@v/v0.0.0-20230118201751-21c54148d20b.mod",
+        "bytes": 47,
+        "status": "ok",
+        "sha256": "93c7d4b4cd10b5a167a5d2cb4bb9985382ce859c18c71354959f43e46abe0371",
+        "seconds": 2.074,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/redact/@v/v1.1.5.mod",
+        "bytes": 46,
+        "status": "ok",
+        "sha256": "a84e2a611b312e447d839fcdc92faa88fda1aa2172ece655c77e795434f11c03",
+        "seconds": 0.654,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/swiss/@v/v0.0.0-20260820225851-333444432258.mod",
+        "bytes": 349,
+        "status": "ok",
+        "sha256": "a09e62d01de6569061796c235f4a13cbf63f94d7855cfe35183d25ceaf3916fe",
+        "seconds": 0.689,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cockroachdb/tokenbucket/@v/v0.0.0-20230807174530-cc333fc44b06.mod",
+        "bytes": 51,
+        "status": "ok",
+        "sha256": "a61f96a429c285cd9e1f841ab5e3cbe89996055f8c22721ec818bd2b52d10c06",
+        "seconds": 0.691,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/codeclysm/extract/v3/@v/v3.0.2.mod",
+        "bytes": 493,
+        "status": "ok",
+        "sha256": "aca38f59420abde78f625e7c4b30dd55411aefd361f91eb30ebf53ed1bb2a5d8",
+        "seconds": 1.196,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/coder/websocket/@v/v1.8.14.mod",
+        "bytes": 43,
+        "status": "ok",
+        "sha256": "0cab443e389cef98e63828bd7ce82224bf192732a18795581314766eb14ea275",
+        "seconds": 1.69,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/cpuguy83/go-md2man/v2/@v/v2.0.5.mod",
+        "bytes": 100,
+        "status": "ok",
+        "sha256": "14c3afa2ef623555c1b4834d1f88b14df77549afee85e5750c19102465b78aba",
+        "seconds": 0.706,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/davecgh/go-spew/@v/v1.1.2-0.20180830191138-d8f796af33cc.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "bcb29393251237b79a17b6c19bf29134f43e8f438c3198988fcd461a1cdf05cc",
+        "seconds": 0.753,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/dchest/siphash/@v/v1.2.3.mod",
+        "bytes": 42,
+        "status": "ok",
+        "sha256": "24d858afe6f4f3cb23448dbb3326bded5569738cfee2f9559187a29480bd6290",
+        "seconds": 0.761,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/dgryski/go-rendezvous/@v/v0.0.0-20200823014737-9f7001d12a5f.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "85de434ab06ce7a4470a647a7b26db88c6b54ec6080c9482a12abc26d2b71baf",
+        "seconds": 1.061,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/dlclark/regexp2/@v/v1.7.0.mod",
+        "bytes": 43,
+        "status": "ok",
+        "sha256": "7017e81fb9fa9227a3180a62e323158b4523c67062f0a8aa08637c092b8d4aa7",
+        "seconds": 0.719,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/dop251/goja/@v/v0.0.0-20230806174421-c933cf95e127.mod",
+        "bytes": 360,
+        "status": "ok",
+        "sha256": "d5c513d855af61137703ce7374bb9b8283ad873672c2461505a2b3aad8c4d1eb",
+        "seconds": 1.085,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/enescakir/emoji/@v/v1.0.0.mod",
+        "bytes": 43,
+        "status": "ok",
+        "sha256": "223368eeb6827d46d41f05cbc709d3d6de00c4fdaeeeac81e585248dcdc5e0ad",
+        "seconds": 0.787,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/envoyproxy/go-control-plane/envoy/@v/v1.37.0.mod",
+        "bytes": 993,
+        "status": "ok",
+        "sha256": "ff5016c87ec3a93b80826deecc7b71c216e97fa4a946525fd938c6b2fb1f5cac",
+        "seconds": 2.228,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/envoyproxy/protoc-gen-validate/@v/v1.3.3.mod",
+        "bytes": 483,
+        "status": "ok",
+        "sha256": "a6d1c9cd0c0384f119901637ace30d175f6c0a59b99035494f23ebef1ac0d03a",
+        "seconds": 1.161,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/ethereum/c-kzg-4844/v2/@v/v2.1.8.mod",
+        "bytes": 274,
+        "status": "ok",
+        "sha256": "99127ab386401f8ceed2ef6de29cb74ef400a0981331a657d86dcd5f6e2b2184",
+        "seconds": 0.793,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fatih/structtag/@v/v1.2.0.mod",
+        "bytes": 43,
+        "status": "ok",
+        "sha256": "2dad92dbafa08e2723426d1e2160c7a4769b8736e8610c4cc0f1d1decfe74862",
+        "seconds": 1.011,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/felixge/httpsnoop/@v/v1.0.4.mod",
+        "bytes": 45,
+        "status": "ok",
+        "sha256": "3d0a6d397b775e49388eb75e7903691058d7a8cb7ce4f11637a876f387115bb9",
+        "seconds": 0.708,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fsnotify/fsnotify/@v/v1.6.0.mod",
+        "bytes": 306,
+        "status": "ok",
+        "sha256": "83bf51fd60c28a81139f84189c7ba3e9d88fdbcd20fafd58392cb76501a61a64",
+        "seconds": 0.713,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gdamore/encoding/@v/v1.0.0.mod",
+        "bytes": 77,
+        "status": "ok",
+        "sha256": "a4981125515f0f2df253c2de3a3ac1970c7443e5b669d947e874e77b3681b6e5",
+        "seconds": 1.115,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gdamore/tcell/v2/@v/v2.7.1.mod",
+        "bytes": 298,
+        "status": "ok",
+        "sha256": "98b959c507f2ba2b3497a5b1494226b5e6c86750e8250415b844ba0ec6e54c2d",
+        "seconds": 0.763,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/getsentry/sentry-go/@v/v0.27.0.mod",
+        "bytes": 3466,
+        "status": "ok",
+        "sha256": "40c31207472daa713003d80598376c4f59916a6c16ebf80000d87cceec8332af",
+        "seconds": 1.371,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-jose/go-jose/v4/@v/v4.1.4.mod",
+        "bytes": 48,
+        "status": "ok",
+        "sha256": "e069e6002d29495b8c2dc6cf0d3b56a075ec5be7abb6c2eb1a1c0845cb66b8b3",
+        "seconds": 1.156,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-sourcemap/sourcemap/@v/v2.1.3+incompatible.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "afadef909386ca8535018069c3c49ea1acaf540b2667059bafa72e0ba0670431",
+        "seconds": 1.172,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gobwas/httphead/@v/v0.1.0.mod",
+        "bytes": 43,
+        "status": "ok",
+        "sha256": "3d0248b03954819231ecd05dba139ad1b169bd654c3837b1c3d26bb0967928fa",
+        "seconds": 0.659,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gobwas/pool/@v/v0.2.1.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "cd3762f5b971bce0fae059e54445ccb6efc5a5a43ef65711ed407ead049c5633",
+        "seconds": 0.715,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gobwas/ws/@v/v1.2.1.mod",
+        "bytes": 153,
+        "status": "ok",
+        "sha256": "830dad5ef4cbbbb4b17afd842f9f1ab54628f1442f4056103deda63c159b0952",
+        "seconds": 1.056,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gobwas/ws-examples/@v/v0.0.0-20190625122829-a9e8908d9484.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "19607a82f2e7194e1ae0de1dd3e28cc6dffb83810e78ce1665515e6492271bef",
+        "seconds": 0.68,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gogo/protobuf/@v/v1.3.2.mod",
+        "bytes": 215,
+        "status": "ok",
+        "sha256": "966ea4df61e985609676423eebcfbe5f08c86652d3aaddf6f78c28c72c81e9dc",
+        "seconds": 2.041,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang-jwt/jwt/v4/@v/v4.5.2.mod",
+        "bytes": 138,
+        "status": "ok",
+        "sha256": "0f8e678e6495b652c5c8aec1879c8171cd6ff1cf435fb47fe536362f88994299",
+        "seconds": 1.156,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.5.4.mod",
+        "bytes": 193,
+        "status": "ok",
+        "sha256": "c5f873c621cfaaf563f8b66a0501a5be14390cb0859e5187ce616d0312a6c8f8",
+        "seconds": 1.435,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/btree/@v/v1.1.2.mod",
+        "bytes": 629,
+        "status": "ok",
+        "sha256": "671a2227c5628cbb94ce027ab4232858c4f0dd0cbb98aaa83d7a265d7ec194d7",
+        "seconds": 1.23,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/pprof/@v/v0.0.0-20231023181126-ff6d637d2a7b.mod",
+        "bytes": 596,
+        "status": "ok",
+        "sha256": "54b331f821ebef99c171184822788be0de6c25413afaccf38dd969d50997c3dd",
+        "seconds": 1.101,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/s2a-go/@v/v0.1.9.mod",
+        "bytes": 1712,
+        "status": "ok",
+        "sha256": "47d4257200a74c3210f4bf07264f3a27eb39817ff01e24d92cc069dfb421325b",
+        "seconds": 0.679,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/googleapis/enterprise-certificate-proxy/@v/v0.3.11.mod",
+        "bytes": 173,
+        "status": "ok",
+        "sha256": "bb1395cc9d6c94cad6984b0b7032e46b0f55390692a990038503051d56801146",
+        "seconds": 0.704,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/googleapis/gax-go/v2/@v/v2.17.0.mod",
+        "bytes": 545,
+        "status": "ok",
+        "sha256": "c4dffa6ff3783ba8f506068db73818e12504fd810660cec1362945fb34b7a7d2",
+        "seconds": 1.123,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gorilla/mux/@v/v1.8.0.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "47f94f3829136dccbbaa7f3c4110f740db37ff90dde79e6b336c732e1fda8d9c",
+        "seconds": 0.756,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/grafana/pyroscope-go/@v/v1.2.7.mod",
+        "bytes": 606,
+        "status": "ok",
+        "sha256": "f3565968a6d6f8de84e51ab261073ae26911b1f5498daefd5c4a6d1747e6e1fc",
+        "seconds": 1.1,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/grafana/pyroscope-go/godeltaprof/@v/v0.1.9.mod",
+        "bytes": 107,
+        "status": "ok",
+        "sha256": "04691698fe502ef21fd7551cb2089ad184b0edf506276a8a5228bc0122351f67",
+        "seconds": 2.18,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/graph-gophers/graphql-go/@v/v1.3.0.mod",
+        "bytes": 106,
+        "status": "ok",
+        "sha256": "427ddcef22081302c7d8e61c8a874f8a370fa593eefe9edb0a82201bcf10c2d1",
+        "seconds": 0.722,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/h2non/filetype/@v/v1.0.6.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "35bbd79a9627561ed24dd3fc6ea918a77dfb918ad2c1a2a783f85e357928ba32",
+        "seconds": 0.769,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-bexpr/@v/v0.1.10.mod",
+        "bytes": 188,
+        "status": "ok",
+        "sha256": "52584956fcda419df44ebd5bb27188b5ae2a9a1c49a8bb3135347d59732ad416",
+        "seconds": 0.68,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/holiman/billy/@v/v0.0.0-20250707135307-f2f9b9aae7db.mod",
+        "bytes": 278,
+        "status": "ok",
+        "sha256": "a5be4f66d25835aa885b6a1d9e707ac34a2d42239479d3537e21c573c0a85905",
+        "seconds": 1.194,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/huin/goupnp/@v/v1.3.0.mod",
+        "bytes": 101,
+        "status": "ok",
+        "sha256": "4ba36b6a3e1561c56b53048f085eb4e85dba0de340e2bacdc86a5fadb3956b16",
+        "seconds": 0.755,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/jackpal/go-nat-pmp/@v/v1.0.2.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "9a2903ce03ead9667568e7ac2d428dbe145e27fc83bb765f670de79923716a14",
+        "seconds": 4.519,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/jmoiron/sqlx/@v/v1.4.0.mod",
+        "bytes": 157,
+        "status": "ok",
+        "sha256": "4cad583dccc4b0934674db7fc85c9c2c322ee58793366860aaea582f6591994d",
+        "seconds": 1.195,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/johannesboyne/gofakes3/@v/v0.0.0-20260208201424-4c385a1f6a73.mod",
+        "bytes": 1844,
+        "status": "ok",
+        "sha256": "9443023a9deb5ba8cc3158cc3446b785c76166ec113a091d9401bcdf043de572",
+        "seconds": 0.749,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/errors/@v/v0.0.0-20181118221551-089d3ea4e4d5.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "dc706f90e86e0db43ecdc5c8b59f9baa8a2242381bad6d71b5f4f8c336c46c14",
+        "seconds": 2.078,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/loggo/@v/v0.0.0-20180524022052-584905176618.mod",
+        "bytes": 29,
+        "status": "ok",
+        "sha256": "3cdc098edef4dbd19e2aa923ebebaad7fa0261cff6f92b9e0986c57e5279e1df",
+        "seconds": 0.701,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/klauspost/compress/@v/v1.17.11.mod",
+        "bytes": 137,
+        "status": "ok",
+        "sha256": "ca6b094d8672f003dbdcd2091389221308eede3626185ac9689ca1b6c5a2c3b8",
+        "seconds": 1.622,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/knadh/koanf/@v/v1.4.0.mod",
+        "bytes": 825,
+        "status": "ok",
+        "sha256": "93028796dc8e8a7c9f0bc67e2f2c0b1dc6b6ddc33286400916021957fda3513b",
+        "seconds": 1.183,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kr/pretty/@v/v0.3.1.mod",
+        "bytes": 117,
+        "status": "ok",
+        "sha256": "84f3e40803b1ebd4a802e55794b9997df0b173c4809e8572ff9042ec558ca1bc",
+        "seconds": 2.166,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kr/text/@v/v0.2.0.mod",
+        "bytes": 68,
+        "status": "ok",
+        "sha256": "f63879b204f6ce895cea53594b814f5ac0af08486b33b1ca79c657384efbc726",
+        "seconds": 1.133,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/lucasb-eyer/go-colorful/@v/v1.2.0.mod",
+        "bytes": 51,
+        "status": "ok",
+        "sha256": "84f9c38e9884ab013c837cb16aee139500d3d5c6ccab02439881db2ecf28f660",
+        "seconds": 1.768,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mailru/easygo/@v/v0.0.0-20190618140210-3c14a0dc985f.mod",
+        "bytes": 32,
+        "status": "ok",
+        "sha256": "899a84458b9c5b81ad362fc6af9f23738eb913c13a73159106feb86bc75e72ca",
+        "seconds": 1.826,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mattn/go-colorable/@v/v0.1.13.mod",
+        "bytes": 90,
+        "status": "ok",
+        "sha256": "d6743ae2eae65716122f12b42c9f3f83a805c0ae32bd3c553d4a6f1bcb9243a5",
+        "seconds": 0.725,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mattn/go-isatty/@v/v0.0.20.mod",
+        "bytes": 76,
+        "status": "ok",
+        "sha256": "1eeabef1b4d98db73c6c2073289163649bc9a044552aca86b9d592fe84eaa1c8",
+        "seconds": 1.144,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mattn/go-runewidth/@v/v0.0.15.mod",
+        "bytes": 84,
+        "status": "ok",
+        "sha256": "216c93d19310612c81d5c741024989f83897d2333c3a9f967b58b1317587f519",
+        "seconds": 0.715,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mattn/go-sqlite3/@v/v1.14.22.mod",
+        "bytes": 146,
+        "status": "ok",
+        "sha256": "bc9235ee6e4e60243f1e7dcacf0caa4d480afcdf06ed78e481fd127e9e3119df",
+        "seconds": 2.433,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/matttproud/golang_protobuf_extensions/@v/v1.0.4.mod",
+        "bytes": 178,
+        "status": "ok",
+        "sha256": "5709ef67b12481a82318e05a68ebd05b75268074f4bc14187709abe1613c4cf9",
+        "seconds": 1.49,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/minio/minlz/@v/v1.0.1-0.20250507153514-87eb42fe8882.mod",
+        "bytes": 107,
+        "status": "ok",
+        "sha256": "71d7b028296755d1b6e006843a6e9426f6a33905e6cd3ea53c53e5383d93adbb",
+        "seconds": 1.423,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/copystructure/@v/v1.2.0.mod",
+        "bytes": 100,
+        "status": "ok",
+        "sha256": "046f6180ae4fb25811c47c3b49f1f839d7ca83839641b6407e9f39b05e0c8bc3",
+        "seconds": 0.732,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/pointerstructure/@v/v1.2.0.mod",
+        "bytes": 104,
+        "status": "ok",
+        "sha256": "5e38f38d8b823044e8d82cf76d3004407a3f912530c6453968edfa33b33bb082",
+        "seconds": 0.738,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/reflectwalk/@v/v1.0.2.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "7a5fefd3afb6a309c9c38b51a5448e01cdc9cff07be066e29d53609f3290f2bb",
+        "seconds": 0.692,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/opentracing/opentracing-go/@v/v1.1.0.mod",
+        "bytes": 45,
+        "status": "ok",
+        "sha256": "5b59c67ddd6e8f240a0008f739d14875c1af800b8e1b23d95c10c8bea49655d7",
+        "seconds": 0.848,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pion/dtls/v3/@v/v3.1.2.mod",
+        "bytes": 445,
+        "status": "ok",
+        "sha256": "002a7671d9c05b7aae947a85efea4a2dd0f3ea816a20a1c952601710b9fce634",
+        "seconds": 0.733,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pion/logging/@v/v0.2.4.mod",
+        "bytes": 232,
+        "status": "ok",
+        "sha256": "bfbce8d81a9eaf0b1ba6d3c4d0a58f7e7d6d1be06bec518db96f62f7feeb3d6f",
+        "seconds": 1.173,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pion/stun/v3/@v/v3.1.2.mod",
+        "bytes": 462,
+        "status": "ok",
+        "sha256": "51ccd510a02defcfab34401061f09c6ca570726cfb5bca67fc82073cb523e0c8",
+        "seconds": 1.197,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pion/transport/v4/@v/v4.0.1.mod",
+        "bytes": 384,
+        "status": "ok",
+        "sha256": "7e8b6a9c16e30843f7f7962742c7b435b83b8d039cee052ac53651d2e5368a17",
+        "seconds": 1.639,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/planetscale/vtprotobuf/@v/v0.6.1-0.20240319094008-0393e58bdf10.mod",
+        "bytes": 566,
+        "status": "ok",
+        "sha256": "e94bb181f3ef78dec16609d3c2d276c75c5668694bdc97b72bac22c84528debb",
+        "seconds": 2.143,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/prometheus/client_golang/@v/v1.16.0.mod",
+        "bytes": 1104,
+        "status": "ok",
+        "sha256": "96ab80c244d82fe50fac5b2853b7e3af20ba762a795ca363f6c57dc2e1e9d20a",
+        "seconds": 0.76,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/prometheus/client_model/@v/v0.6.2.mod",
+        "bytes": 97,
+        "status": "ok",
+        "sha256": "8a9728c4147247a572808ef22e997265fe9a7c5464a60d4eda48dc35f9dc2626",
+        "seconds": 1.955,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/prometheus/common/@v/v0.42.0.mod",
+        "bytes": 1163,
+        "status": "ok",
+        "sha256": "fde786606790bb0f8b8051e49084b0fa44f0181f1c1f45672b39fe8eb672812c",
+        "seconds": 2.142,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/prometheus/procfs/@v/v0.10.1.mod",
+        "bytes": 142,
+        "status": "ok",
+        "sha256": "33bd0d358960f7ae5175744b0cb0c6e28c73ba26546ff93c561ca2863fc5190c",
+        "seconds": 1.263,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/r3labs/diff/v3/@v/v3.0.1.mod",
+        "bytes": 133,
+        "status": "ok",
+        "sha256": "49735413a7df2ac0e537c9f2791da0aa7d46a3f3f1296999e2fa10d4b1010195",
+        "seconds": 1.512,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/redis/go-redis/v9/@v/v9.6.3.mod",
+        "bytes": 413,
+        "status": "ok",
+        "sha256": "e214f84915b5fb293af42243fe3b2f019c4fa4870e8502fec8978db75fffb329",
+        "seconds": 1.131,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rhnvrm/simples3/@v/v0.6.1.mod",
+        "bytes": 43,
+        "status": "ok",
+        "sha256": "072dde877c4dea8cbe26553b8916f54638c379c98bd4d8c3cda0732092738f53",
+        "seconds": 0.723,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rivo/tview/@v/v0.0.0-20240307173318-e804876934a1.mod",
+        "bytes": 389,
+        "status": "ok",
+        "sha256": "4af3e207d2cd5c50210dcd8f2c1cae5452498dcc436c7edf7b89222afeb842f3",
+        "seconds": 0.807,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rivo/uniseg/@v/v0.4.7.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "a1e174890fc9f252450211fadeb53756f9cf5ab7b19697765f9fb255f81ea898",
+        "seconds": 1.163,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rogpeppe/go-internal/@v/v1.14.1.mod",
+        "bytes": 141,
+        "status": "ok",
+        "sha256": "5146850223a460d7bfb5e3e4caf323337f745903e829c96083bd2c9a722caf8d",
+        "seconds": 0.695,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rs/cors/@v/v1.7.0.mod",
+        "bytes": 26,
+        "status": "ok",
+        "sha256": "a004ab82c39c8a8291d03ff829c4fa95e06e864fa001d99102805e1179e8cf07",
+        "seconds": 0.767,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/russross/blackfriday/v2/@v/v2.1.0.mod",
+        "bytes": 42,
+        "status": "ok",
+        "sha256": "c39547cce6e866e8cfa395d2937bce30801cd07f0b901c2133248f1fba12f58d",
+        "seconds": 0.758,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/ryszard/goskiplist/@v/v0.0.0-20150312221310-2dfbae5fcf46.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "61b21e8d2bd1ae064a6c5b17aa6c2aba9f82dcc610e973059fdf2945b6c63d1d",
+        "seconds": 3.825,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/shirou/gopsutil/@v/v3.21.11+incompatible.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "2bb7d1e998eeb28fa43f6bafa6ee1e6a3b0cc6bad18cf2584abffc85652ac4ee",
+        "seconds": 0.829,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/spiffe/go-spiffe/v2/@v/v2.7.0.mod",
+        "bytes": 771,
+        "status": "ok",
+        "sha256": "f37ce8ffb796dae0df025ad6ad6f1bf6e36e6c202aaeccd6b040c865f80c4cd0",
+        "seconds": 1.436,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/stretchr/objx/@v/v0.5.3.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "6791b5edf7bd0ad12f53a046718d24b3a395191419167aa0bda604e866892cc5",
+        "seconds": 1.236,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/stretchr/testify/@v/v1.12.1.mod",
+        "bytes": 216,
+        "status": "ok",
+        "sha256": "a6aa921ea6dedc1cbb384d3c1b79c58b6e5d6ce26d13b786ec60a99809ae1daa",
+        "seconds": 1.182,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/tklauser/go-sysconf/@v/v0.3.12.mod",
+        "bytes": 122,
+        "status": "ok",
+        "sha256": "89e35c5f115cb8bde69b012808b43afebf5bb8d24151f9feff6e36de03149d18",
+        "seconds": 1.752,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/tklauser/numcpus/@v/v0.6.1.mod",
+        "bytes": 77,
+        "status": "ok",
+        "sha256": "39afb6f866792b08a170c0e7c1c3c83977427ce7db4b3d0eb377d54012be27c5",
+        "seconds": 0.672,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/urfave/cli/v2/@v/v2.27.5.mod",
+        "bytes": 280,
+        "status": "ok",
+        "sha256": "e232fffe048fa4e133683ce5c1a85f39479f11eb53be4791abd61e2b28331564",
+        "seconds": 2.114,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/vmihailenco/msgpack/v5/@v/v5.3.5.mod",
+        "bytes": 143,
+        "status": "ok",
+        "sha256": "c91bb3270513c6abb628d318f4da3e05965baa08d3c2036d5dde398a15aed289",
+        "seconds": 1.732,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/vmihailenco/tagparser/v2/@v/v2.0.0.mod",
+        "bytes": 52,
+        "status": "ok",
+        "sha256": "421006040b7c0c6e4e4257ec9f69a85fb0d6120f5a526b5ef174d6cd34ce4f34",
+        "seconds": 0.725,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/wealdtech/go-merkletree/@v/v1.0.0.mod",
+        "bytes": 42,
+        "status": "ok",
+        "sha256": "105eaae67eb18d94390a515f2edd9ec02382f1f2b0a2147bb221d7d0a8182e85",
+        "seconds": 0.834,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/wlynxg/anet/@v/v0.0.5.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "369638e1ee3561f2601ea5552b1df7267cfe3bc68d41955f0d8176eac045ce8b",
+        "seconds": 0.693,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/xrash/smetrics/@v/v0.0.0-20240521201337-686a1a2994c1.mod",
+        "bytes": 42,
+        "status": "ok",
+        "sha256": "db44dc9d1124d1c88cfd8bcd3322f987e7ac94d293404fd2a2ea8e8af84538aa",
+        "seconds": 0.743,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/yuin/gopher-lua/@v/v1.1.1.mod",
+        "bytes": 308,
+        "status": "ok",
+        "sha256": "6c378d604419abd0bcdf712dd313c15157ddda0234e2e24e912f93fc3690fe63",
+        "seconds": 0.783,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/yusufpapurcu/wmi/@v/v1.2.2.mod",
+        "bytes": 85,
+        "status": "ok",
+        "sha256": "ff2a9c8c99aaed6bc6984eae094a9e8cdc36f6ab2ef2c56779dd98ecc583135b",
+        "seconds": 0.788,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/contrib/detectors/gcp/@v/v1.44.0.mod",
+        "bytes": 921,
+        "status": "ok",
+        "sha256": "e2ac99000466308cb9b22cd0c177caabdaf363366e2428d5fb3ac50aeac6d5aa",
+        "seconds": 1.051,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/@v/v0.61.0.mod",
+        "bytes": 897,
+        "status": "ok",
+        "sha256": "32f5eb32d140df1cb37042486b0534f2e85fedf1533d863a338fcdcf164c8e58",
+        "seconds": 1.847,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/@v/v0.61.0.mod",
+        "bytes": 730,
+        "status": "ok",
+        "sha256": "8f6904a1667e00d48f8aeb0b58b45d2bd564755bef469f50d9ffd06fb3fa96a3",
+        "seconds": 0.731,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/sdk/@v/v1.46.0.mod",
+        "bytes": 862,
+        "status": "ok",
+        "sha256": "ce42be3dd2cb4dc35ad01a2a8c1bda288a4eff58d1ec6c1a7b9e068cd9f5d91b",
+        "seconds": 0.783,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/sdk/metric/@v/v1.46.0.mod",
+        "bytes": 889,
+        "status": "ok",
+        "sha256": "3aca8d8d9f7269331e082379dbfa7ea64828b4075d729cc19296e8856f11cea9",
+        "seconds": 1.891,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.shabbyrobe.org/gocovmerge/@v/v0.0.0-20230507111327-fa4f82cfbf4d.mod",
+        "bytes": 108,
+        "status": "ok",
+        "sha256": "b9ed7630dcd4d8eb10ad74c248439f264379755efb5f64641176b9b8b317232f",
+        "seconds": 0.79,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.uber.org/automaxprocs/@v/v1.5.2.mod",
+        "bytes": 380,
+        "status": "ok",
+        "sha256": "370e17788fd038cee3dae9c15da7664cab5ad84e86a806f156225649d5c86eac",
+        "seconds": 0.793,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.yaml.in/yaml/v3/@v/v3.0.5.mod",
+        "bytes": 275,
+        "status": "ok",
+        "sha256": "4bf9de8891d4d71507d92568022f8241fb828d8d0a6c9204c130bf030f3e3b2f",
+        "seconds": 1.596,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/exp/@v/v0.0.0-20231110203233-9a3e6036ecaa.mod",
+        "bytes": 179,
+        "status": "ok",
+        "sha256": "cbf38d6995ba2ad31790d1509f406edd8e4bd2c0d8184c1bbf6b6f6cdacdc844",
+        "seconds": 4.743,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/mod/@v/v0.39.0.mod",
+        "bytes": 86,
+        "status": "ok",
+        "sha256": "703a6d7f3f0211742e81ad77b09a66d0a500de85855af65b09cb7691ac2aeb5c",
+        "seconds": 1.685,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.58.0.mod",
+        "bytes": 157,
+        "status": "ok",
+        "sha256": "7527ef545bf4e1ec8e38b4afddcc46480d75d3c2ae38a80cff1831d3152fabfe",
+        "seconds": 5.703,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/oauth2/@v/v0.36.0.mod",
+        "bytes": 91,
+        "status": "ok",
+        "sha256": "90ff0f4a036bc1c24e6c006fe18d97d6d11683431f8f197b7ad48a341da72682",
+        "seconds": 3.701,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/term/@v/v0.45.0.mod",
+        "bytes": 70,
+        "status": "ok",
+        "sha256": "62c3f9d1a5ae12264ab48e2c8acc08c9f201bda9619de171544eb5714b74aec5",
+        "seconds": 1.123,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.41.0.mod",
+        "bytes": 190,
+        "status": "ok",
+        "sha256": "d9ed44f15d8656abad2642d0052ce966b8135f00c8f80c469d9e6940b49d5e0c",
+        "seconds": 2.616,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/time/@v/v0.14.0.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "aa3637dd0ff835535d1f78e9430f121038d363b4a36967c26fa3502302d90d11",
+        "seconds": 0.769,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.49.0.mod",
+        "bytes": 301,
+        "status": "ok",
+        "sha256": "86e34efea35b8aa52aabff0ea18c0ef217f074dff67ef7b4c700ae833968cf62",
+        "seconds": 1.15,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/api/@v/v0.264.0.mod",
+        "bytes": 1476,
+        "status": "ok",
+        "sha256": "343ed161f235bdb06c9c6ccef5ec8e9f90eb4d530b9e59b6896c92affcb8600d",
+        "seconds": 2.064,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/genproto/@v/v0.0.0-20260128011058-8636f8732409.mod",
+        "bytes": 5147,
+        "status": "ok",
+        "sha256": "414daba6f5a96147e499c7584f876d68b853d8c524ba4b514a17f56f974c05b2",
+        "seconds": 0.745,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/genproto/googleapis/api/@v/v0.0.0-20260819154853-08b0e4226688.mod",
+        "bytes": 348,
+        "status": "ok",
+        "sha256": "c70f2997b3564138e6dc5488dfd93aabe8c6f0fb159b00923504bd85ab15709b",
+        "seconds": 1.458,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/genproto/googleapis/rpc/@v/v0.0.0-20260819154853-08b0e4226688.mod",
+        "bytes": 105,
+        "status": "ok",
+        "sha256": "0e8d084d06c6b1e680b6c9d86b4c9ac5f7e07cd70e624730daafe406e48de062",
+        "seconds": 0.712,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/grpc/@v/v1.83.1.mod",
+        "bytes": 2099,
+        "status": "ok",
+        "sha256": "2d6d07c2263a081850d89edd14de66f03198383d5318a8996074214c64786d95",
+        "seconds": 0.738,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/protobuf/@v/v1.36.12.mod",
+        "bytes": 124,
+        "status": "ok",
+        "sha256": "a75c105a852fbd8da8d8cfac09c2eab9a206cfd27ed37c973737e23f632ca96e",
+        "seconds": 1.481,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/natefinch/lumberjack.v2/@v/v2.2.1.mod",
+        "bytes": 49,
+        "status": "ok",
+        "sha256": "c1a7991aeb39d574ee13d0a35de32d5bf9258f3f0f7de9fcb7432810f72e3506",
+        "seconds": 0.792,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/yaml.v3/@v/v3.0.1.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "21579860a20306fcf43b1bd234d1fba319499c77611b71c05f9bf3ba90dab939",
+        "seconds": 1.19,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/snappy/@v/v0.0.4.mod",
+        "bytes": 32,
+        "status": "ok",
+        "sha256": "f56debc9765b8492979fefa31209b67c9627d90e2469c6159c940daf6d249905",
+        "seconds": 1.091,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kisielk/sqlstruct/@v/v0.0.0-20201105191214-5f3e10d3ab46.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "58f18e5dd80522b2d17e14e698fbfe22be38b50a3c0adbb03dd651c285f3078c",
+        "seconds": 0.702,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/stretchr/testify/@v/v1.3.0.mod",
+        "bytes": 154,
+        "status": "ok",
+        "sha256": "ab063d5154a8e8730bced4c52698e5770eb50bfae347bebc35eca488b8e3f6e3",
+        "seconds": 0.756,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rogpeppe/go-internal/@v/v1.9.0.mod",
+        "bytes": 112,
+        "status": "ok",
+        "sha256": "9059a97da2990c819a09767a5e9bd8784b45a57b7a25e29055bbd1b0aaa144ff",
+        "seconds": 1.488,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.14.0.mod",
+        "bytes": 197,
+        "status": "ok",
+        "sha256": "971579f17e9abc5926ab76214f533bd517cf4925c885243ac4755a1a0a7c69ef",
+        "seconds": 0.865,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/spf13/pflag/@v/v1.0.5.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "16c6dfc0eb58eb3c9113ce197d460c6725c647e4688ac26d31c8ed69f1ebbc68",
+        "seconds": 1.085,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.17.0.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "d227b325f621f4ebe28d39ba773ea99b870f393b7c09c34592c365b16dd560de",
+        "seconds": 0.757,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/arduino/go-paths-helper/@v/v1.2.0.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "5b529939779ea155f9985e9a02de63a306e92e062439d1eab3c52af18f53cbf8",
+        "seconds": 0.726,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/testing/@v/v0.0.0-20200510222523-6c8c298c77a0.mod",
+        "bytes": 696,
+        "status": "ok",
+        "sha256": "a9cba072b9f74a2abc4070d99d30bdb92934110a089cf6b7308d9d5910ba5fdd",
+        "seconds": 0.794,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/niemeyer/pretty/@v/v0.0.0-20200227124842-a10e7caefd8e.mod",
+        "bytes": 78,
+        "status": "ok",
+        "sha256": "8f1401890801165bbd3da1758c6c96438f12aa3248666ac1581c18a864244d47",
+        "seconds": 0.772,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/check.v1/@v/v1.0.0-20200227125254-8fa46927fb4f.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "5c306e0d633cd66a11b40e2e5fbbc6da42110db7d72ea3c1524ceb45ee40c33f",
+        "seconds": 1.191,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/dop251/goja_nodejs/@v/v0.0.0-20211022123610-8dd9abb0616d.mod",
+        "bytes": 113,
+        "status": "ok",
+        "sha256": "7d848b7bf95b4568bfd77bf533e1cfe06b723df2f386f384102435cdcf6de35e",
+        "seconds": 0.767,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/pprof/@v/v0.0.0-20230207041349-798e818bf904.mod",
+        "bytes": 232,
+        "status": "ok",
+        "sha256": "2634df5c14c84831730cb914a69d10eaef0f4cb2913fe53d5817d7f76fb49b81",
+        "seconds": 0.775,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kr/pretty/@v/v0.3.0.mod",
+        "bytes": 117,
+        "status": "ok",
+        "sha256": "42e7784e04b9652586b5f9dedff6f9518376b745761a9fd1a0c2178eb86dc97a",
+        "seconds": 0.748,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.3.8.mod",
+        "bytes": 234,
+        "status": "ok",
+        "sha256": "0c06e8d4bc0c4eddce0f9ca01ad87dd9ff74cad7fa8ba166fe97d97d1deb27ae",
+        "seconds": 0.712,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rivo/uniseg/@v/v0.2.0.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "6c7318a27a8d5473a8eb661e75fb00528176e0efc59310ed277ca13bd12a53f1",
+        "seconds": 0.759,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20220908164124-27713097b956.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 3.13,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.3.0.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "36879d586fd8001e84da8787190a11e4f78749e2a81dfe8b9b6931899fff31cf",
+        "seconds": 0.709,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rivo/uniseg/@v/v0.4.3.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "a1e174890fc9f252450211fadeb53756f9cf5ab7b19697765f9fb255f81ea898",
+        "seconds": 0.703,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/term/@v/v0.17.0.mod",
+        "bytes": 68,
+        "status": "ok",
+        "sha256": "dbea02254aac2cf3fd0f72c7c602e543c5fbad2d00dafc2f819c28a935258199",
+        "seconds": 1.761,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.6.0.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 0.775,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fatih/structs/@v/v1.1.0.mod",
+        "bytes": 32,
+        "status": "ok",
+        "sha256": "c203f3c18ee86af05db0691855969cfeed14f5a38c424c0b57fbc8942a277c28",
+        "seconds": 1.076,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-logr/logr/@v/v1.2.2.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "519b1d6da5eeef675b4a1857d628f05f110a2b8cb3c423b715fea80d0975a518",
+        "seconds": 0.862,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kisielk/errcheck/@v/v1.5.0.mod",
+        "bytes": 107,
+        "status": "ok",
+        "sha256": "107d26460d41b5322b6911c9b5eb233117421943b3a1453ba99f01c4fdf2f8e8",
+        "seconds": 1.071,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kisielk/gotool/@v/v1.0.0.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "77aca7bffc0ec29fc9f088d5962ab3128f405d7b10c7ceb9693ff7a08958955d",
+        "seconds": 2.064,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.0.0-20210106214847-113979e3529a.mod",
+        "bytes": 270,
+        "status": "ok",
+        "sha256": "25d72c03e7aa571136087ebafc9e83d004d0bd8cd3864d78c2f5813e122aba81",
+        "seconds": 1.329,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/stretchr/testify/@v/v1.7.0.mod",
+        "bytes": 216,
+        "status": "ok",
+        "sha256": "fff8168d98e6a07156c454a1b6e925509f3177e96c155516d7f96b4079cca3bf",
+        "seconds": 0.723,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20210220032951-036812b2e83c.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 0.738,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-sql-driver/mysql/@v/v1.8.1.mod",
+        "bytes": 87,
+        "status": "ok",
+        "sha256": "5f840ae4a8991026d6157646c36a0ed51549c76e3ad3776a12d5a7162e63d0fb",
+        "seconds": 1.582,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/lib/pq/@v/v1.10.9.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "94c1488688b2b9822a96e1375e32002a652cc1aee71520f6bfa87bec8eb79c06",
+        "seconds": 0.736,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/davecgh/go-spew/@v/v1.1.0.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "bcb29393251237b79a17b6c19bf29134f43e8f438c3198988fcd461a1cdf05cc",
+        "seconds": 0.733,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/yaml.v2/@v/v2.2.8.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "88d979d2f093d2397f756bc86efa2ca03f73a60d668ceb391b3510029f3f7cfc",
+        "seconds": 0.763,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/@v/v1.9.2.mod",
+        "bytes": 164,
+        "status": "ok",
+        "sha256": "4e24979cab786a5356e9e323ca1176f0c31baf47a817f7aac7f335c6dbc7a20f",
+        "seconds": 0.695,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/jmespath/go-jmespath/@v/v0.4.0.mod",
+        "bytes": 113,
+        "status": "ok",
+        "sha256": "4fb88edabb17564f6048fda3b494274cae04d9627e697c54d0b42cd5c3aebd9f",
+        "seconds": 0.731,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/config/@v/v1.8.3.mod",
+        "bytes": 928,
+        "status": "ok",
+        "sha256": "4f1b8c2264afbef7c7d647c6b1d63881e112fc7acace68c4b60f621eb6aa6d38",
+        "seconds": 0.729,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/credentials/@v/v1.4.3.mod",
+        "bytes": 694,
+        "status": "ok",
+        "sha256": "68455474f1976421217c13e823cf012f18616ce66614e63def9d515f6fe2d202",
+        "seconds": 0.718,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/appconfig/@v/v1.4.2.mod",
+        "bytes": 194,
+        "status": "ok",
+        "sha256": "37dfd9af0cf0eaba71156709f34912784bf00cf3b446b35cbaf8c33041d5a541",
+        "seconds": 0.74,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/sts/@v/v1.7.2.mod",
+        "bytes": 366,
+        "status": "ok",
+        "sha256": "b30d4d9c2af0f9d89d175bb2eddc6c5057e5a864f98a41fda0abdc3a9284309a",
+        "seconds": 0.761,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fsnotify/fsnotify/@v/v1.4.9.mod",
+        "bytes": 106,
+        "status": "ok",
+        "sha256": "0dab08a9d390fa423979b281c8a30adf6368579945519dffa568ebe6f754a036",
+        "seconds": 0.681,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/hcl/@v/v1.0.0.mod",
+        "bytes": 75,
+        "status": "ok",
+        "sha256": "fac460d825e664e7816119912140e10ec08bdc48b07cd4a00736cc8a657a1bbb",
+        "seconds": 0.753,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/vault/api/@v/v1.0.4.mod",
+        "bytes": 577,
+        "status": "ok",
+        "sha256": "264f5e9ef484673dd5723cb36fa2bba891448cd9f3dd9ba597d3f2581ba59c38",
+        "seconds": 0.751,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/joho/godotenv/@v/v1.3.0.mod",
+        "bytes": 32,
+        "status": "ok",
+        "sha256": "e711b6177082ae350fc8c4ee3a06b67e2553d11752c6e803ae59106ea56f3a8f",
+        "seconds": 1.762,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/npillmayer/nestext/@v/v0.1.3.mod",
+        "bytes": 0,
+        "status": "interrupted",
+        "reserved_unobserved_bytes": 1000000,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pelletier/go-toml/@v/v1.7.0.mod",
+        "bytes": 153,
+        "status": "ok",
+        "sha256": "353759e93c36d33088bd192b3af9848bb9b418460c172a2046503d6d8b0dc058",
+        "seconds": 0.808,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20200331124033-c3d80250170d.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 0.851,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/creack/pty/@v/v1.1.9.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "eab0705bc4a18dd315c27a4e3dba8f20a9e123065fa20633966332b5cccf7731",
+        "seconds": 0.751,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mattn/go-isatty/@v/v0.0.16.mod",
+        "bytes": 104,
+        "status": "ok",
+        "sha256": "714766ec82d67db895ade8af6b8054ad430c3cea5e15b3a888f23ed2f3e1b863",
+        "seconds": 2.118,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.2.0.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "c0a2031bf277087749d8ccc432449f6b1375787eac8641dd2f930074231aafb4",
+        "seconds": 1.937,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20181221193216-37e7f081c4d4.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 1.736,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/stretchr/testify/@v/v1.6.1.mod",
+        "bytes": 216,
+        "status": "ok",
+        "sha256": "fff8168d98e6a07156c454a1b6e925509f3177e96c155516d7f96b4079cca3bf",
+        "seconds": 0.736,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/onsi/ginkgo/@v/v1.14.0.mod",
+        "bytes": 254,
+        "status": "ok",
+        "sha256": "9f315fc87b42391971cde1ee03c3366be3e22c74b85a56404ce2c944eb8f37ba",
+        "seconds": 1.14,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/onsi/gomega/@v/v1.10.1.mod",
+        "bytes": 245,
+        "status": "ok",
+        "sha256": "146ef256f42914392998641b2c4e382703cea0566d00e3f6835350a8b08f5746",
+        "seconds": 1.715,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20200813134508-3edf25e44fcc.mod",
+        "bytes": 181,
+        "status": "ok",
+        "sha256": "d8c9dbbdfd59f4ab080c62199f9364d10b463e4efdba91a582fbaef42ce7512f",
+        "seconds": 0.901,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20200814200057-3d37ad5750ed.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 0.726,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.3.3.mod",
+        "bytes": 97,
+        "status": "ok",
+        "sha256": "fbb7a88ed140515e790eca7a10ffd319c9786b11c6a6c7e59f80f7fb37bb4542",
+        "seconds": 3.691,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/xerrors/@v/v0.0.0-20200804184101-5ec99f83aff1.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "aa5e3ec9bb7b9f681609efac019d9de1a7ba7719248ff1eaa27e78882db3d7f5",
+        "seconds": 1.728,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.11.0.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 1.161,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.8.0.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 1.72,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/clock/@v/v0.0.0-20180524022203-d293bb356ca4.mod",
+        "bytes": 29,
+        "status": "ok",
+        "sha256": "2229b3b3e176d69c62e729655f4a3c094db1e5f3fc428776e48d6bacc63e2200",
+        "seconds": 1.8,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/errors/@v/v0.0.0-20150916125642-1b5e39b83d18.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "dc706f90e86e0db43ecdc5c8b59f9baa8a2242381bad6d71b5f4f8c336c46c14",
+        "seconds": 0.759,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/loggo/@v/v0.0.0-20170605014607-8232ab8918d9.mod",
+        "bytes": 29,
+        "status": "ok",
+        "sha256": "3cdc098edef4dbd19e2aa923ebebaad7fa0261cff6f92b9e0986c57e5279e1df",
+        "seconds": 0.758,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/retry/@v/v0.0.0-20160928201858-1998d01ba1c3.mod",
+        "bytes": 29,
+        "status": "ok",
+        "sha256": "d298244269bc035145422cb0f286ad44a427426ec8150835662875fdcd077294",
+        "seconds": 0.751,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/utils/@v/v0.0.0-20180808125547-9dfc6dbfb02b.mod",
+        "bytes": 29,
+        "status": "ok",
+        "sha256": "a99d42873842acda151242818c662ad802779b9beb1b13a96fba7012f36edf06",
+        "seconds": 1.098,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/juju/version/@v/v0.0.0-20161031051906-1f41e27e54f2.mod",
+        "bytes": 31,
+        "status": "ok",
+        "sha256": "5cfdeb2ce7acbede4fae60358423d147533323b43481b6749e6571fdce6bf432",
+        "seconds": 1.722,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/crypto/@v/v0.0.0-20180214000028-650f4a345ab4.mod",
+        "bytes": 27,
+        "status": "ok",
+        "sha256": "5d01144d948412591d8f11d49f7a74fadace58e12d7366cf0af992147e52486d",
+        "seconds": 1.155,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20180406214816-61147c48b25b.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "3e08f487ddda1851b891df5b1d04bb1a01b84d6d702aa82d9efbccde0aa7df81",
+        "seconds": 0.746,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/check.v1/@v/v1.0.0-20160105164936-4f90aeace3a2.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "5c306e0d633cd66a11b40e2e5fbbc6da42110db7d72ea3c1524ceb45ee40c33f",
+        "seconds": 0.8,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/mgo.v2/@v/v2.0.0-20160818015218-f2b6f6c918c4.mod",
+        "bytes": 23,
+        "status": "ok",
+        "sha256": "a0f86d1d3f4e2550bd71b7f21c277c1d7d77f5c97eedcdc0fb33d06b95cc4b05",
+        "seconds": 0.904,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/yaml.v2/@v/v2.0.0-20170712054546-1be3d31502d6.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "774ae1fe48464083e78adc82dc80953d3ed15e14c63d86fc97fcf444aceb0d1f",
+        "seconds": 0.846,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kr/text/@v/v0.1.0.mod",
+        "bytes": 64,
+        "status": "ok",
+        "sha256": "2fba9529e5c13dde62f371ef7383baf04d7132501dac6aa08e910f9ec0bf85c5",
+        "seconds": 1.151,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/stretchr/objx/@v/v0.1.0.mod",
+        "bytes": 32,
+        "status": "ok",
+        "sha256": "1350354d52d2287a62336ecc0d56232d4c47699af9bba49c67c2b48254da98f1",
+        "seconds": 0.696,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/dop251/goja/@v/v0.0.0-20211022113120-dc8c55024d06.mod",
+        "bytes": 394,
+        "status": "ok",
+        "sha256": "8f33e39ebc746bf897c106b703fd3b39c378f5901d9dd9e6dd68cca9c46eb551",
+        "seconds": 0.709,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/chzyer/readline/@v/v1.5.0.mod",
+        "bytes": 208,
+        "status": "ok",
+        "sha256": "b0d139347b410c8e1fc7aec335f3a77a665ceb47ebc34218a74d536f93b2d971",
+        "seconds": 0.983,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/ianlancetaylor/demangle/@v/v0.0.0-20220319035150-800ac71e25c2.mod",
+        "bytes": 51,
+        "status": "ok",
+        "sha256": "fbee95d2f8a9f7298b805cb057550dc4e2183139c1b6850f3cf3a1c647af27ff",
+        "seconds": 0.685,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20220310020820-b874c991c1a5.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 1.689,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/rogpeppe/go-internal/@v/v1.6.1.mod",
+        "bytes": 82,
+        "status": "ok",
+        "sha256": "d366a7abaa7ee841c328145c3481619e6e11419372021edcfce60016f7177eb6",
+        "seconds": 1.142,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.1.12.mod",
+        "bytes": 327,
+        "status": "ok",
+        "sha256": "2a8b9365898f0822face65ba089a1353e68a65d342f300ca317cceccde6421f3",
+        "seconds": 0.741,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/mod/@v/v0.6.0-dev.0.20220419223038-86c51ed26bb4.mod",
+        "bytes": 157,
+        "status": "ok",
+        "sha256": "42d19023ff8f2eae700bc5495f371ecd998a22d19ba985d0af5f69900b254083",
+        "seconds": 1.075,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20220722155257-8c9f86f7a55f.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 0.729,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.6.0.mod",
+        "bytes": 211,
+        "status": "ok",
+        "sha256": "830ed78dcd3e9927c412e2641230308447749d513d31024d276e2443b2016609",
+        "seconds": 0.733,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/mod/@v/v0.8.0.mod",
+        "bytes": 84,
+        "status": "ok",
+        "sha256": "624567459c6e9947ac4abde0b7034ee61dcbb6a9373f5970094c0bb3e8121964",
+        "seconds": 0.728,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.5.0.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 1.731,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.0.0-20200619180055-7c47624df98f.mod",
+        "bytes": 271,
+        "status": "ok",
+        "sha256": "ef6e2f94244214971780f9ba31d90806928ad410c82b04d8888f815341f7a667",
+        "seconds": 1.777,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/yuin/goldmark/@v/v1.2.1.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "e2c763f861ada05c6150c32f804bca31c96a18b944320e0ee9bbf0d6c6075ad7",
+        "seconds": 0.74,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/mod/@v/v0.3.0.mod",
+        "bytes": 214,
+        "status": "ok",
+        "sha256": "b288f088fd851885a6d348339e2f588e58a94e6c76e5e634ae1d67c2749eb413",
+        "seconds": 0.749,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20201021035429-f5854403a974.mod",
+        "bytes": 181,
+        "status": "ok",
+        "sha256": "66fc44a0644a506da780f7a22a5d73dd025d44a6e58740b62d27f74d7c3a4948",
+        "seconds": 0.715,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20201020160332-67f06af15bc9.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 1.701,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/yaml.v3/@v/v3.0.0-20200313102051-9f266ea9e77c.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "21579860a20306fcf43b1bd234d1fba319499c77611b71c05f9bf3ba90dab939",
+        "seconds": 1.115,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "filippo.io/edwards25519/@v/v1.1.0.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "099556fc4d7e6f5cb135efdd8b6bb4c0932e38ea058c53fc5fa5ce285572fb61",
+        "seconds": 0.711,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/smithy-go/@v/v1.8.0.mod",
+        "bytes": 82,
+        "status": "ok",
+        "sha256": "0a3a439e1e2438cc0058525bb9360165acc939c6e91d58fef23946040fd31690",
+        "seconds": 1.141,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/feature/ec2/imds/@v/v1.6.0.mod",
+        "bytes": 229,
+        "status": "ok",
+        "sha256": "46794eb970f9da8789b9d77c3583c5bf3429b0af2174be352c14fc63731321b8",
+        "seconds": 1.131,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/internal/ini/@v/v1.2.4.mod",
+        "bytes": 151,
+        "status": "ok",
+        "sha256": "d6ab6354c75df99027dcf504e860abd6c2a6c10d3e404090247d4b271bc037dd",
+        "seconds": 1.108,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/sso/@v/v1.4.2.mod",
+        "bytes": 188,
+        "status": "ok",
+        "sha256": "352634acd869506afc65cce52117ce4c42a18f43c1396b01dcc22367e68291be",
+        "seconds": 0.685,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/aws/aws-sdk-go-v2/service/internal/presigned-url/@v/v1.3.2.mod",
+        "bytes": 243,
+        "status": "ok",
+        "sha256": "92e0e7a4ef0b4f692be4c359cc943127f49714cfcfc0fa46a99f3b149e9c5a4b",
+        "seconds": 1.793,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20191005200804-aed5e4c7ecf9.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 1.696,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/errwrap/@v/v1.0.0.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "93985e11af40e6301f25d7f83cc4032d2d6d22f338aee277471a89364c700b29",
+        "seconds": 1.087,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-cleanhttp/@v/v0.5.1.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "3b0ef4f198843e4c9a68f74b456d9ae25c4eb5098c3e52665b19153176c080df",
+        "seconds": 0.679,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-multierror/@v/v1.0.0.mod",
+        "bytes": 87,
+        "status": "ok",
+        "sha256": "4e607899c8ddb9bc93ed33f24d7af119ff10241249d639864821173149e1cbc2",
+        "seconds": 0.756,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-retryablehttp/@v/v0.5.4.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "660941c82d8c3afcbc307bdb799fa626ca6b708252343c999d1dca1c99f4edfb",
+        "seconds": 1.108,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-rootcerts/@v/v1.0.1.mod",
+        "bytes": 98,
+        "status": "ok",
+        "sha256": "35a1cf75e24cb06f2b6013c16fdfbb13b740a8dd289fc33214b0c03b29976513",
+        "seconds": 0.717,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/vault/sdk/@v/v0.1.13.mod",
+        "bytes": 1594,
+        "status": "ok",
+        "sha256": "8412e91bf4099f7ace23eaa2c3b492995d7f08c0263899ae1191152f48952eb8",
+        "seconds": 1.224,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/mapstructure/@v/v1.1.2.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "055d5021707f59ba5afbd003e4da4e7fc6e7b0dafbcad5a5962615607e872949",
+        "seconds": 2.457,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20190620200207-3b0461eec859.mod",
+        "bytes": 181,
+        "status": "ok",
+        "sha256": "e6efdaf78a29503f080cf6d2615e289cfb1d9e3ab7d570f53668eca2b4ab41da",
+        "seconds": 1.753,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/time/@v/v0.0.0-20190308202827-9d24e82272b4.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "38e2bcf9a8f563a15c2fba57e4c22a5963a38a95766521ad2b6f3c9cf8718fcc",
+        "seconds": 0.788,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/square/go-jose.v2/@v/v2.3.1.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "8c2d6aafd0b56ebc28875e2d6c989c9ad5fc702dd885f242b2b7c1ee59ed8fb5",
+        "seconds": 1.121,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!burnt!sushi/toml/@v/v0.3.1.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "28021b4180a59c3993607a95b18e230dd0bc6bea5242ffe8ea8bbfb4f4f7b4d7",
+        "seconds": 0.867,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pkg/diff/@v/v0.0.0-20210226163009-20ebb0f2a09e.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "5d5b9454e2d020af0c7603568e86904b99befc4d5d67c3a8505f6121589bd11f",
+        "seconds": 1.885,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20220811171246-fbc7d0a398ab.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 0.767,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/nxadm/tail/@v/v1.4.4.mod",
+        "bytes": 206,
+        "status": "ok",
+        "sha256": "1532073a05144c8d5fa18410f9aa0d8315341bdf73c17cc26ccdee168a7a3249",
+        "seconds": 1.204,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20200519105757-fe76b779f299.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 0.715,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.3.2.mod",
+        "bytes": 88,
+        "status": "ok",
+        "sha256": "6c3c7adf2b0ad7143d913f4698d1908422369a5e6f198620f97f3e52f9a1b8dd",
+        "seconds": 1.135,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/crypto/@v/v0.0.0-20200622213623-75b288015ac9.mod",
+        "bytes": 155,
+        "status": "ok",
+        "sha256": "b2b12d09f81915fbcf4226009e50f9efda8bd3757d2055d8ec07977e65bc6618",
+        "seconds": 0.698,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20200323222414-85ca7c5b95cd.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 1.099,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.4.2.mod",
+        "bytes": 124,
+        "status": "ok",
+        "sha256": "4bf5885d1ebdc6d270958379a741cd3b4f7aca016e874d8e8b1059110dfe9e15",
+        "seconds": 0.747,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/onsi/ginkgo/@v/v1.12.1.mod",
+        "bytes": 166,
+        "status": "ok",
+        "sha256": "fb18b454a04c8755624038635e1738f8341417dc865def8cfa5f86a49b63b9b7",
+        "seconds": 0.686,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20200520004742-59133d7f0dd7.mod",
+        "bytes": 181,
+        "status": "ok",
+        "sha256": "8b201486a1108f485943bf9bb67c78cde9aff4dcba53323bd3e28f2885041e09",
+        "seconds": 0.723,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/yaml.v2/@v/v2.3.0.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "88d979d2f093d2397f756bc86efa2ca03f73a60d668ceb391b3510029f3f7cfc",
+        "seconds": 0.717,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.0.0-20180917221912-90fa682c2a6e.mod",
+        "bytes": 26,
+        "status": "ok",
+        "sha256": "a0e02f0678fe62dc3c4b4bc77fa912c9b70de10fa9f7cf2f7aad0337392b52af",
+        "seconds": 1.551,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kr/pty/@v/v1.1.1.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "6da4c9c7364446894e5ef877e19f985cd51d671ce6e8f4ca87862b449f6dd7f6",
+        "seconds": 0.69,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/dlclark/regexp2/@v/v1.4.1-0.20201116162257-a2a8dda75c91.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "d9fa1d1f39c90bde3573adbaeee7946dbdafbaa85216654f54d6a0b74e40c8ec",
+        "seconds": 0.674,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/dop251/goja_nodejs/@v/v0.0.0-20210225215109-d91c329300e7.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "1c1ed1ea0294bac1c09e09d1075ce287ad28c0e47c17d57db8c50933e74d5079",
+        "seconds": 1.081,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.3.6.mod",
+        "bytes": 97,
+        "status": "ok",
+        "sha256": "fbb7a88ed140515e790eca7a10ffd319c9786b11c6a6c7e59f80f7fb37bb4542",
+        "seconds": 1.118,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/check.v1/@v/v1.0.0-20201130134442-10cb98267c6c.mod",
+        "bytes": 71,
+        "status": "ok",
+        "sha256": "6e6e2fca40eb8fe1455e6a08cd39833c7c2e9a2341a81fb181b89d0b1c725f48",
+        "seconds": 0.709,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/chzyer/test/@v/v0.0.0-20210722231415-061457976a23.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "d075c4e4b6624ea6f8031883c8d66ff430abc2ffe1fb4e89c3b9115699f29c3b",
+        "seconds": 3.234,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/chzyer/logex/@v/v1.2.0.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "885daa7ed64a4703b39daa1a9ba2cef49834d759bab8a6b800ccf59725fb64eb",
+        "seconds": 1.102,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/errgo.v2/@v/v2.1.0.mod",
+        "bytes": 133,
+        "status": "ok",
+        "sha256": "e305204248256627966ff85c7dc591cf2d0e7de2094d0f465849f1b62a102748",
+        "seconds": 0.75,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/yuin/goldmark/@v/v1.4.13.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "ee7fe4466203a01d3ac19adc134cdec99bc6de71992c28f3dd9a74480bff0603",
+        "seconds": 2.11,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20220722155237-a158d28d115b.mod",
+        "bytes": 179,
+        "status": "ok",
+        "sha256": "b315c52647d2da2f76e5cdb9d367e1d6727784236a9bffb612192b19b10a128d",
+        "seconds": 1.061,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20220722155255-886fb9371eb4.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 0.698,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.3.7.mod",
+        "bytes": 97,
+        "status": "ok",
+        "sha256": "c45d669089427bc4635d07b185f9b9680332d1c48c75b3c49cb715b81a04a5b0",
+        "seconds": 0.754,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/crypto/@v/v0.0.0-20210921155107-089bfa567519.mod",
+        "bytes": 247,
+        "status": "ok",
+        "sha256": "cd6311612a2aa4d0d7e03c41b3aa1fbc2d5f895ab3f61089fab80bfe9f8f5485",
+        "seconds": 1.261,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.0.0-20191119224855-298f0cb1881e.mod",
+        "bytes": 212,
+        "status": "ok",
+        "sha256": "88d479265f886f5e598d76c003d0f257b42dbf1b895d820a12b5ab0b3501aca1",
+        "seconds": 2.358,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.6.0.mod",
+        "bytes": 123,
+        "status": "ok",
+        "sha256": "41ec76ea2172f3ee3031e38f9a535939a584d6bb35ef480854fdcb8c2026701b",
+        "seconds": 0.72,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.1.0.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 1.194,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/yuin/goldmark/@v/v1.1.27.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "e2c763f861ada05c6150c32f804bca31c96a18b944320e0ee9bbf0d6c6075ad7",
+        "seconds": 0.694,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/mod/@v/v0.2.0.mod",
+        "bytes": 214,
+        "status": "ok",
+        "sha256": "b288f088fd851885a6d348339e2f588e58a94e6c76e5e634ae1d67c2749eb413",
+        "seconds": 0.734,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20200226121028-0de0cce0169b.mod",
+        "bytes": 181,
+        "status": "ok",
+        "sha256": "e6efdaf78a29503f080cf6d2615e289cfb1d9e3ab7d570f53668eca2b4ab41da",
+        "seconds": 1.074,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20190911185100-cd5d95a43a6e.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 1.075,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/crypto/@v/v0.0.0-20191011191535-87dc89f01550.mod",
+        "bytes": 146,
+        "status": "ok",
+        "sha256": "3ab9f01f4610fe7b39bd85d68e8d97825351e7e282c39cda41457c2a276f3be3",
+        "seconds": 1.862,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/xerrors/@v/v0.0.0-20191011141410-1b5146add898.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "aa5e3ec9bb7b9f681609efac019d9de1a7ba7719248ff1eaa27e78882db3d7f5",
+        "seconds": 1.27,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20200930185726-fdedc70b468f.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 1.2,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/jmespath/go-jmespath/internal/testify/@v/v1.5.1.mod",
+        "bytes": 209,
+        "status": "ok",
+        "sha256": "1f752c12be8dea178927871891b0bd5dffc1ef3f3edc62702a65136475b45d99",
+        "seconds": 0.754,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/go-cmp/@v/v0.5.4.mod",
+        "bytes": 105,
+        "status": "ok",
+        "sha256": "4036ab5636aa42bd313296cd3bfcb4c88912760c56a9e6655ae422d8767c80da",
+        "seconds": 0.766,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-cleanhttp/@v/v0.5.0.mod",
+        "bytes": 41,
+        "status": "ok",
+        "sha256": "3b0ef4f198843e4c9a68f74b456d9ae25c4eb5098c3e52665b19153176c080df",
+        "seconds": 0.737,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/go-homedir/@v/v1.1.0.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "ec2c40e2ac86bdd92d64a25589ddeef65227789a8f428bede86bdc42064f60f1",
+        "seconds": 0.738,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/armon/go-metrics/@v/v0.0.0-20180917152333-f0300d1749da.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "cb8265b0849445b145451e6f128ff289359f6fa6b33f855244d0faada87bdeeb",
+        "seconds": 2.985,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/armon/go-radix/@v/v0.0.0-20180808171621-7fddfc383310.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "2dcdaf62ec29f7afa0d38534d48f5a97fa3e027343b0f8bf661aedb710214fd6",
+        "seconds": 0.711,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-ldap/ldap/@v/v3.0.2+incompatible.mod",
+        "bytes": 31,
+        "status": "ok",
+        "sha256": "ac49880d59294cb69b214640cc3fda59571f4a7159def3ee7512d63acf08cca2",
+        "seconds": 0.691,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-test/deep/@v/v1.0.2-0.20181118220953-042da051cf31.mod",
+        "bytes": 31,
+        "status": "ok",
+        "sha256": "d1879e1f0d4d967bad2f1da3782b6094f3697935615575be97d171695c1d4aae",
+        "seconds": 0.717,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.3.1.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "c0a2031bf277087749d8ccc432449f6b1375787eac8641dd2f930074231aafb4",
+        "seconds": 1.209,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/snappy/@v/v0.0.1.mod",
+        "bytes": 32,
+        "status": "ok",
+        "sha256": "f56debc9765b8492979fefa31209b67c9627d90e2469c6159c940daf6d249905",
+        "seconds": 0.75,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-hclog/@v/v0.8.0.mod",
+        "bytes": 183,
+        "status": "ok",
+        "sha256": "e6c46e0c7f7f65619f9f022d70d2fbb2ebbc4eaeb46f46997846fea43b9e47cc",
+        "seconds": 1.162,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-immutable-radix/@v/v1.0.0.mod",
+        "bytes": 137,
+        "status": "ok",
+        "sha256": "171a92df70eb519629fec3566c37a67ca67dcda669878e523571b7888617b487",
+        "seconds": 0.752,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-plugin/@v/v1.0.1.mod",
+        "bytes": 770,
+        "status": "ok",
+        "sha256": "368412afc5a0eee0d23e40462d7f2be6721eeeb29b1a232609838a10a8ec9486",
+        "seconds": 0.693,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-sockaddr/@v/v1.0.2.mod",
+        "bytes": 215,
+        "status": "ok",
+        "sha256": "eb69cf0878ce7fd5e7e4713c7a447110ca0fbde7a52dbf13aa84c36618792972",
+        "seconds": 0.703,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-uuid/@v/v1.0.1.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "1c4a96ad155de1eab04062a5be4010bb9aaa371252aed524217c2e69c14adecf",
+        "seconds": 1.087,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-version/@v/v1.1.0.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "eaae97e899a62e9c8e02ac5d173c3ab6834385fc18ef89b6dcbdf6986bab3ed1",
+        "seconds": 0.725,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/golang-lru/@v/v0.5.1.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "ecc563d3f4cecb531a6f029401d45ba6c1d04330e104bc4535d84a5187249ab0",
+        "seconds": 0.822,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/yamux/@v/v0.0.0-20181012175058-2f1d1f20f75d.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "4a829437627587302701dffb78e974be819ad5e4c6ac3ae9b305dd4677b64ab0",
+        "seconds": 0.768,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/copystructure/@v/v1.0.0.mod",
+        "bytes": 91,
+        "status": "ok",
+        "sha256": "f1caf5434296b380a55af8ea9994a01cac975e1170dc63b50cb33569d65bc5e1",
+        "seconds": 0.765,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/go-testing-interface/@v/v1.0.0.mod",
+        "bytes": 49,
+        "status": "ok",
+        "sha256": "80403845c970d779ca24661d56ff2babeaf565a359ce233fc70896227038f5ee",
+        "seconds": 1.556,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pascaldekloe/goe/@v/v0.1.0.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "07772a11d813fab617f99018f06ec1521579e9c72b15364028f0d8af2e486a0c",
+        "seconds": 1.398,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/pierrec/lz4/@v/v2.0.5+incompatible.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "2a50cf1993308244414372349e500770dde0671ee259159cf305f4b1f84ebae9",
+        "seconds": 0.779,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/ryanuber/go-glob/@v/v1.0.0.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "8cb3cb5ed08de825290e18af213d9c40935f25f8a9fb48b47c726755d7c9a7e4",
+        "seconds": 0.723,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/crypto/@v/v0.0.0-20190308221718-c2843e01d9a2.mod",
+        "bytes": 88,
+        "status": "ok",
+        "sha256": "33ed070a5a66e0960685ac5386440e1b59899e74d8a38a1180685e72a2195ded",
+        "seconds": 0.714,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20190404232315-eb5bcb51f2a3.mod",
+        "bytes": 119,
+        "status": "ok",
+        "sha256": "f7046769daac02beb57cbcc481280df59fb403c96fe8262282aba858c7f7fa4d",
+        "seconds": 1.039,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20190403152447-81d4e9dc473e.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 1.007,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.3.1-0.20181227161524-e6919f6577db.mod",
+        "bytes": 88,
+        "status": "ok",
+        "sha256": "6c3c7adf2b0ad7143d913f4698d1908422369a5e6f198620f97f3e52f9a1b8dd",
+        "seconds": 1.112,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/appengine/@v/v1.4.0.mod",
+        "bytes": 162,
+        "status": "ok",
+        "sha256": "f95b808fed2c6febb23a8d11e92743583b37861584d302349ada5ae02a3874dd",
+        "seconds": 1.506,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/genproto/@v/v0.0.0-20190404172233-64821d5d2107.mod",
+        "bytes": 450,
+        "status": "ok",
+        "sha256": "02391a258568bcc52b07763ac46781b1495255f2edaa5f28be1e432da0326b47",
+        "seconds": 0.707,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/grpc/@v/v1.22.0.mod",
+        "bytes": 762,
+        "status": "ok",
+        "sha256": "587c9b854d7f5f0181487c854a24fc4c01982e5641d302ce1d0f3d041951cb8b",
+        "seconds": 2.073,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/asn1-ber.v1/@v/v1.0.0-20181015200546-f715ec2f112d.mod",
+        "bytes": 28,
+        "status": "ok",
+        "sha256": "63ee342ad0bb2aff5981bf331cade29933be9bbd24efad1ebb32cf6a6456e4ae",
+        "seconds": 1.101,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20190215142949-d0b11bdaac8a.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "8969115e4a39108848324e79a1bd8a8445230e6e3aaccbe9f8057fb50fffc8c1",
+        "seconds": 0.817,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fsnotify/fsnotify/@v/v1.4.7.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "ea2d0a6a0e84f5d39d0c05711a55dafb1d56a974a1a9187fb24e8657196c5454",
+        "seconds": 0.723,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20190904154756-749cb33beabd.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 0.703,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/tomb.v1/@v/v1.0.0-20141024135613-dd632973f1e7.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "3663081d0d18fd2eccbdbe45e90193d3194d587441f7afafb33674d68702e0aa",
+        "seconds": 1.68,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20190412213103-97732733099d.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 1.41,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/go-cmp/@v/v0.4.0.mod",
+        "bytes": 105,
+        "status": "ok",
+        "sha256": "4036ab5636aa42bd313296cd3bfcb4c88912760c56a9e6655ae422d8767c80da",
+        "seconds": 0.667,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/protobuf/@v/v1.23.0.mod",
+        "bytes": 123,
+        "status": "ok",
+        "sha256": "394a49462cbf6dca4dd86f3cf0e8ddcbb9adc9397f73e82fecae54c79e9e4d53",
+        "seconds": 1.47,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/onsi/gomega/@v/v1.7.1.mod",
+        "bytes": 556,
+        "status": "ok",
+        "sha256": "d875dc4a1daced467a45dbe909ca6be439d130e8cb36e0c2e6d9542a42ffd2a3",
+        "seconds": 1.113,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20191120155948-bd437916bb0e.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 0.72,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kr/pretty/@v/v0.2.1.mod",
+        "bytes": 72,
+        "status": "ok",
+        "sha256": "c2ae28bd5bb8e8f9076955126768ab7a147952deea9fdbcb373c53cc18870f82",
+        "seconds": 0.695,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/kr/pretty/@v/v0.1.0.mod",
+        "bytes": 67,
+        "status": "ok",
+        "sha256": "e3d5d46d2f6ac94a666a54b5e867ec16bf199d9f4b700827cd731607efdd109a",
+        "seconds": 1.491,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/check.v1/@v/v1.0.0-20180628173108-788fd7840127.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "5c306e0d633cd66a11b40e2e5fbbc6da42110db7d72ea3c1524ceb45ee40c33f",
+        "seconds": 1.017,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20220520151302-bc2c85ada10a.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 0.7,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/term/@v/v0.0.0-20210927222741-03fcf44c2211.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "740794e2914f5cc87e25656c5843222b2c65665821205f45632a0477c8d3f79b",
+        "seconds": 0.751,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20210226172049-e18ecbb05110.mod",
+        "bytes": 179,
+        "status": "ok",
+        "sha256": "fef5896d103a0bce5055fdb5e96e830944334792437865347718edceb633348a",
+        "seconds": 1.731,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20210615035016-665e8c7367d1.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "f033333096fe198f3151deed93f2deba74e50bbfe7739134045bc3b7ce4a5024",
+        "seconds": 2.022,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/term/@v/v0.0.0-20201126162022-7de9c90e9dd1.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "4cbab14f7706771b271d995a1b3cc131fe5a246aadc7ee6d1ba6f0bd894781fa",
+        "seconds": 1.209,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/term/@v/v0.5.0.mod",
+        "bytes": 67,
+        "status": "ok",
+        "sha256": "0d6f58228aadc1a6528e6755da018516566e3ae5c5201f7ade1773f56fa8d934",
+        "seconds": 0.681,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/text/@v/v0.7.0.mod",
+        "bytes": 258,
+        "status": "ok",
+        "sha256": "15929e76fce04aea4c92a354426bb43370684645a4ee03f2e75d0c2eb1466304",
+        "seconds": 1.245,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20190423024810-112230192c58.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 0.816,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/xerrors/@v/v0.0.0-20190717185122-a985d3407aa7.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "aa5e3ec9bb7b9f681609efac019d9de1a7ba7719248ff1eaa27e78882db3d7f5",
+        "seconds": 2.235,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-uuid/@v/v1.0.0.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "1c4a96ad155de1eab04062a5be4010bb9aaa371252aed524217c2e69c14adecf",
+        "seconds": 1.185,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/golang-lru/@v/v0.5.0.mod",
+        "bytes": 39,
+        "status": "ok",
+        "sha256": "ecc563d3f4cecb531a6f029401d45ba6c1d04330e104bc4535d84a5187249ab0",
+        "seconds": 0.715,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/stretchr/testify/@v/v1.2.2.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "4ab463f68c370041f950c10cab5104903d4598c50cf824f9aad1b7b7f69255af",
+        "seconds": 1.445,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/glog/@v/v0.0.0-20160126235308-23def4e6c14b.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "9c9bafc0f52905afaa7164858b3a01a0cc3dc07da23030177ce487f727438958",
+        "seconds": 1.569,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/go-hclog/@v/v0.0.0-20180709165350-ff2cf002a8dd.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "4c0c77d57b55eca85f196daddc56244b9d576f74e6fd727a1c0a804080b6a9c4",
+        "seconds": 1.691,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/yamux/@v/v0.0.0-20180604194846-3520598351bb.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "4a829437627587302701dffb78e974be819ad5e4c6ac3ae9b305dd4677b64ab0",
+        "seconds": 0.729,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/go-testing-interface/@v/v0.0.0-20171004221916-a61a99592b77.mod",
+        "bytes": 49,
+        "status": "ok",
+        "sha256": "80403845c970d779ca24661d56ff2babeaf565a359ce233fc70896227038f5ee",
+        "seconds": 2.919,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/oklog/run/@v/v1.0.0.mod",
+        "bytes": 28,
+        "status": "ok",
+        "sha256": "6dbb8d34d8de6e7597efe7a4211ab894df81c322c99694a7dcd4ba87860394f0",
+        "seconds": 1.077,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20180826012351-8a410e7b638d.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "3e08f487ddda1851b891df5b1d04bb1a01b84d6d702aa82d9efbccde0aa7df81",
+        "seconds": 0.761,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20190129075346-302c3dd5f1cc.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "8969115e4a39108848324e79a1bd8a8445230e6e3aaccbe9f8057fb50fffc8c1",
+        "seconds": 0.711,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/genproto/@v/v0.0.0-20180817151627-c66870c02cf8.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "4379a64312660353b2dadb20fd55d9968674bbc2bbcf09d50c0aba80111a64b2",
+        "seconds": 0.716,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/grpc/@v/v1.14.0.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "c03cee0de9258b7bc9a58de1e889ed7d59bc8e719d1c84d2a49f5e15bb14a1a6",
+        "seconds": 0.721,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/cli/@v/v1.0.0.mod",
+        "bytes": 416,
+        "status": "ok",
+        "sha256": "3cc5da610c3952ed59952bb4404c0b3b077e824164e12595caba2df600eb97a1",
+        "seconds": 1.173,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/go-wordwrap/@v/v1.0.0.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "91624e7854dc5a40ebe3eb6be814cc928ca8229916c694909eac86ce52e4abad",
+        "seconds": 1.04,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/ryanuber/columnize/@v/v2.1.0+incompatible.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "4be3d0de19837b596052653c6688849da251ea54b9b84db5bf053805631a189d",
+        "seconds": 0.719,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mitchellh/reflectwalk/@v/v1.0.0.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "7a5fefd3afb6a309c9c38b51a5448e01cdc9cff07be066e29d53609f3290f2bb",
+        "seconds": 1.079,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20180724234803-3673e40ba225.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "3e08f487ddda1851b891df5b1d04bb1a01b84d6d702aa82d9efbccde0aa7df81",
+        "seconds": 0.736,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/exp/@v/v0.0.0-20190121172915-509febef88a4.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "9ff1d07ca8c09458450eb5f4076aa0390ef5c7db0c7a942150e88258a78b5383",
+        "seconds": 1.536,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/lint/@v/v0.0.0-20190227174305-5b3e6a55c961.mod",
+        "bytes": 88,
+        "status": "ok",
+        "sha256": "8e86b5869db58a7659e485b07dbce3beb1170a153631579e50f4cbf544bb1342",
+        "seconds": 0.721,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20190213061140-3a22650c66bd.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "3e08f487ddda1851b891df5b1d04bb1a01b84d6d702aa82d9efbccde0aa7df81",
+        "seconds": 0.73,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20190227155943-e225da77a7e6.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 1.27,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.0.0-20190226205152-f727befe758c.mod",
+        "bytes": 194,
+        "status": "ok",
+        "sha256": "2503823869125550d3f88bdef72820024fe27b141f44b81fc3b4f59ef78370eb",
+        "seconds": 1.136,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/grpc/@v/v1.19.0.mod",
+        "bytes": 833,
+        "status": "ok",
+        "sha256": "71de2597fd082e882ef08965ba0c3ee19d38f2df25920733cd434cf80a27ac35",
+        "seconds": 0.677,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "honnef.co/go/tools/@v/v0.0.0-20190102054323-c2f93a96b099.mod",
+        "bytes": 26,
+        "status": "ok",
+        "sha256": "b1c60837ea61335f14df64f3194c3cd92e0f628f6064806718950f0d7a1dbe9e",
+        "seconds": 0.713,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "cloud.google.com/go/@v/v0.26.0.mod",
+        "bytes": 27,
+        "status": "ok",
+        "sha256": "2218a34f20b971bc195216d4195f57520a2acbd85de7fc31acfc440266704c11",
+        "seconds": 0.766,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/client9/misspell/@v/v0.3.4.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "d1bc362dddd96fb3a43ed4b92aaab70aa6c7ef5a500d7f09564e3eb24abcf0b8",
+        "seconds": 1.453,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/mock/@v/v1.1.1.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "5c47c4f981ac63d37f1308647a20d75a148eb2a8f9cc0e7531f030afd0b229e0",
+        "seconds": 1.523,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/go-cmp/@v/v0.2.0.mod",
+        "bytes": 32,
+        "status": "ok",
+        "sha256": "9c2736ea2c03fb1d94b2a1d496aa1a51726c764f158b9f6cde1d7465fc90f412",
+        "seconds": 0.775,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/lint/@v/v0.0.0-20190313153728-d0100b6bd8b3.mod",
+        "bytes": 88,
+        "status": "ok",
+        "sha256": "79df4350b922a8d193782e5600f88280a2b9d41781bfb3760c09bf52ad3023bf",
+        "seconds": 0.699,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20190311183353-d8887717615a.mod",
+        "bytes": 119,
+        "status": "ok",
+        "sha256": "f7046769daac02beb57cbcc481280df59fb403c96fe8262282aba858c7f7fa4d",
+        "seconds": 1.035,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/oauth2/@v/v0.0.0-20180821212333-d2e6202438be.mod",
+        "bytes": 27,
+        "status": "ok",
+        "sha256": "cbbb618da87d4f943b54bfd4f4d3a2fff3610298f04fbeeb3db388cb075f351a",
+        "seconds": 1.732,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.0.0-20190524140312-2c0ae7006135.mod",
+        "bytes": 146,
+        "status": "ok",
+        "sha256": "135189df02315d75d62e27551d1accad1db5bd3c1a2a8756f63a69f73b1b5217",
+        "seconds": 0.708,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/appengine/@v/v1.1.0.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "d0fb3f328a95259ddeeb7ef934f2abae0327c6a052ff1ab05a2b882178a953b8",
+        "seconds": 1.212,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "honnef.co/go/tools/@v/v0.0.0-20190523083050-ea95bdfd59fc.mod",
+        "bytes": 26,
+        "status": "ok",
+        "sha256": "b1c60837ea61335f14df64f3194c3cd92e0f628f6064806718950f0d7a1dbe9e",
+        "seconds": 1.461,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.4.0.mod",
+        "bytes": 124,
+        "status": "ok",
+        "sha256": "0d092f7aa2877feb9e55aee2668286ebbf7e3d0711b1702d84c9225e4cca73f8",
+        "seconds": 1.724,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hpcloud/tail/@v/v1.0.0.mod",
+        "bytes": 31,
+        "status": "ok",
+        "sha256": "0005c9955199580a5b950e2a03416555cc0dd8d362ed9a919b4a266b837e209a",
+        "seconds": 0.715,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/onsi/ginkgo/@v/v1.6.0.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "edfaa65a8835fd58b75c994930a210417b77add7c697c906fbf591cc22fe1ee6",
+        "seconds": 0.737,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/net/@v/v0.0.0-20180906233101-161cd47e91fd.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "3e08f487ddda1851b891df5b1d04bb1a01b84d6d702aa82d9efbccde0aa7df81",
+        "seconds": 0.712,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20180314180146-1d60e4601c6f.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 0.711,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20180909124046-d0be0721c37e.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "8969115e4a39108848324e79a1bd8a8445230e6e3aaccbe9f8057fb50fffc8c1",
+        "seconds": 0.688,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/fsnotify.v1/@v/v1.4.7.mod",
+        "bytes": 28,
+        "status": "ok",
+        "sha256": "25e8db5f993b882b3c6ef286c481937ea5d527df3a92051fd9e4b29b716dbfbc",
+        "seconds": 0.774,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "gopkg.in/yaml.v2/@v/v2.2.4.mod",
+        "bytes": 95,
+        "status": "ok",
+        "sha256": "88d979d2f093d2397f756bc86efa2ca03f73a60d668ceb391b3510029f3f7cfc",
+        "seconds": 0.712,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20201119102817-f84b799fce68.mod",
+        "bytes": 33,
+        "status": "ok",
+        "sha256": "181979e8bd57d2d9e064182da86c9a6111aa69755e888f08431ece4742aec343",
+        "seconds": 0.744,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/bgentry/speakeasy/@v/v0.1.0.mod",
+        "bytes": 36,
+        "status": "ok",
+        "sha256": "ddcc290dbdf013f4aac95f19d37fe35df7a4cad7b02f27e530a88935cfeb2c38",
+        "seconds": 0.72,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fatih/color/@v/v1.7.0.mod",
+        "bytes": 30,
+        "status": "ok",
+        "sha256": "4c3949e65c12a24e0bbb2d52118bc048e6980c29bc49402c59658ade035198a3",
+        "seconds": 2.067,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mattn/go-colorable/@v/v0.0.9.mod",
+        "bytes": 37,
+        "status": "ok",
+        "sha256": "42e24895f7279f25a71f4301827c952047b1d779a6c8d0cc602f6f9a8dfd990a",
+        "seconds": 1.198,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/mattn/go-isatty/@v/v0.0.3.mod",
+        "bytes": 34,
+        "status": "ok",
+        "sha256": "7cf699428410e50d5c4cf08c54c091fdc3b46809a18e471abb8cff0604d7a550",
+        "seconds": 1.143,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/posener/complete/@v/v1.1.1.mod",
+        "bytes": 35,
+        "status": "ok",
+        "sha256": "7c1359966651053afec11e00be379f917018439f27ff380189100490f3a47343",
+        "seconds": 0.681,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20180823144017-11551d06cbcc.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "8969115e4a39108848324e79a1bd8a8445230e6e3aaccbe9f8057fb50fffc8c1",
+        "seconds": 1.167,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.0.0-20181108010431-42b317875d0f.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "421f6139686d5891f3dc5a563d0995780d3279f65cad4d225cea52686794161c",
+        "seconds": 2.068,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/lint/@v/v0.0.0-20181026193005-c67002cb31c3.mod",
+        "bytes": 25,
+        "status": "ok",
+        "sha256": "169b05225c8e2729727e0679ae3911918dfe1c4b18bed5ee0fae29f9ed77b207",
+        "seconds": 0.767,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sys/@v/v0.0.0-20180830151530-49385e6e1522.mod",
+        "bytes": 24,
+        "status": "ok",
+        "sha256": "8969115e4a39108848324e79a1bd8a8445230e6e3aaccbe9f8057fb50fffc8c1",
+        "seconds": 1.176,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.0.0-20190114222345-bf090417da8b.mod",
+        "bytes": 26,
+        "status": "ok",
+        "sha256": "a0e02f0678fe62dc3c4b4bc77fa912c9b70de10fa9f7cf2f7aad0337392b52af",
+        "seconds": 0.765,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/tools/@v/v0.0.0-20190311212946-11955173bddd.mod",
+        "bytes": 87,
+        "status": "ok",
+        "sha256": "029638674bdf4fce7437ebc25cda0c8172674ec534b1d2edeb0b474c7d618f00",
+        "seconds": 0.857,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/protobuf/@v/v1.21.0.mod",
+        "bytes": 158,
+        "status": "ok",
+        "sha256": "a532d488ff1097b330ff2e2929f39ecff8c2fa09dc7650b66ca5430c2d8303fb",
+        "seconds": 0.813,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.4.0-rc.4.0.20200313231945-b860323f09d0.mod",
+        "bytes": 154,
+        "status": "ok",
+        "sha256": "1edf9512236391b88764083bde0391fc49864738432acfdcdd3229572dc71be1",
+        "seconds": 1.486,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/protobuf/@v/v1.20.1-0.20200309200217-e05f789c0967.mod",
+        "bytes": 128,
+        "status": "ok",
+        "sha256": "420ec9fba7793b96dff1c5ae9983656e72e1c0bd1d14dda2398aec1b294780ff",
+        "seconds": 0.712,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.4.0-rc.2.mod",
+        "bytes": 151,
+        "status": "ok",
+        "sha256": "e2622048b96cd87173bd9aeb801a1010807a412e89529509e9a5099f1fc69ab4",
+        "seconds": 1.797,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/protobuf/@v/v0.0.0-20200228230310-ab0ca4ff8a60.mod",
+        "bytes": 158,
+        "status": "ok",
+        "sha256": "3b808d19947fb29e4db24ed5cb88941afc1927f538d80ad6f880ae4664a5d016",
+        "seconds": 1.204,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.4.0-rc.1.0.20200221234624-67d41d38c208.mod",
+        "bytes": 151,
+        "status": "ok",
+        "sha256": "78c95913aee9dfebd1e84f8b862e98bb1848d1d3e9f22aaf909c4ef4f7e7293d",
+        "seconds": 0.678,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/protobuf/@v/v0.0.0-20200221191635-4d8936d0db64.mod",
+        "bytes": 128,
+        "status": "ok",
+        "sha256": "a6d950dd2a7eb82e51cf459d3f61f614b09d730adb9e8094d5bf96b043f38174",
+        "seconds": 0.716,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/go-cmp/@v/v0.3.1.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "81df7917c225a9da7604b230d952fa278c60a8832c10d799385d134b05d5b087",
+        "seconds": 1.178,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/protobuf/@v/v1.4.0-rc.1.mod",
+        "bytes": 151,
+        "status": "ok",
+        "sha256": "eb386ed18bb8d6092974524bd0cda610ad87bee1a4485c9f01bccb713e7dab1e",
+        "seconds": 1.651,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "google.golang.org/protobuf/@v/v0.0.0-20200109180630-ec00e32a8dfd.mod",
+        "bytes": 83,
+        "status": "ok",
+        "sha256": "a23990efb67ee10bb16d1d1936109cefa4e4262ae3da8d0748efb691614dbb78",
+        "seconds": 2.268,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/google/go-cmp/@v/v0.3.0.mod",
+        "bytes": 40,
+        "status": "ok",
+        "sha256": "81df7917c225a9da7604b230d952fa278c60a8832c10d799385d134b05d5b087",
+        "seconds": 0.774,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/decred/dcrd/dcrec/secp256k1/v4/@v/v4.2.0.info",
+        "bytes": 230,
+        "status": "ok",
+        "sha256": "f71e34c50495eea5090e6a4ee16269ac421c1f6a4adbee6fd2aa8dfe9fd4ec88",
+        "seconds": 0.765,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/crate-crypto/go-eth-kzg/@v/v1.5.0.info",
+        "bytes": 199,
+        "status": "ok",
+        "sha256": "3dfc65c5fb1604b939bec0657f9105c05b518a42190f7395adac456b479dba81",
+        "seconds": 0.772,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/!victoria!metrics/fastcache/@v/v1.13.0.info",
+        "bytes": 203,
+        "status": "ok",
+        "sha256": "5cd6ef58fac4baa1b4598edc5ca8369eb6b76af9a89f5395487726e6d1486291",
+        "seconds": 0.775,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/golang/snappy/@v/v1.0.1-0.20260716114414-9ae09f520e93.info",
+        "bytes": 194,
+        "status": "ok",
+        "sha256": "421ec330d7b144759506429e8ae4fdc1b495778679517af0d5014087f15f9d55",
+        "seconds": 0.864,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "golang.org/x/sync/@v/v0.22.0.info",
+        "bytes": 191,
+        "status": "ok",
+        "sha256": "14c94a5f031afb49c81ce00b342ca7f6befc7a2ee6c1114507ca518c92fdbf1d",
+        "seconds": 1.754,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gammazero/deque/@v/v1.1.0.info",
+        "bytes": 191,
+        "status": "ok",
+        "sha256": "e759539089d9cbe25efba3412b926fd892d16b25d3d5e0e28ac013c8ca4f00a7",
+        "seconds": 0.71,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/hashicorp/golang-lru/v2/@v/v2.0.7.info",
+        "bytes": 196,
+        "status": "ok",
+        "sha256": "bc6b4c0c41236c8aaa9ca6473c27e60d1c9c7091e3280e022a01524f3e5a50e0",
+        "seconds": 0.715,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/@v/v1.46.0.info",
+        "bytes": 209,
+        "status": "ok",
+        "sha256": "0313099590c6f546dee39a03d73c79a621f7fdebc78cc65acb8d150960f7af53",
+        "seconds": 1.168,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/go-logr/logr/@v/v1.4.4.info",
+        "bytes": 188,
+        "status": "ok",
+        "sha256": "2fb556eeb8cdf7d913bc075a96ee5f23203a4ec8ccf958ba8222e11550c16b0f",
+        "seconds": 1.705,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/trace/@v/v1.46.0.info",
+        "bytes": 232,
+        "status": "ok",
+        "sha256": "71d0ed3fe6b3e74779c20ab7760c500075024fc4d8ca97fabdc9b8b701b6db00",
+        "seconds": 0.774,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/otel/metric/@v/v1.46.0.info",
+        "bytes": 234,
+        "status": "ok",
+        "sha256": "a55fe7cf29e036b6e0ec01d2636c7cb39dbbe5924b2151cb2518a5b5b599adb3",
+        "seconds": 0.684,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/fjl/jsonw/@v/v0.1.0.info",
+        "bytes": 185,
+        "status": "ok",
+        "sha256": "1ae46eb234c3c7a71db571f6a77775b3bacdd65c2a4513467f088f1b8bd94f8c",
+        "seconds": 0.82,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "go.opentelemetry.io/auto/sdk/@v/v1.2.1.info",
+        "bytes": 242,
+        "status": "ok",
+        "sha256": "57299bdae0a8f70f6013277d1c3b8088147b81161ff1bcc74e9bf7c58a37ac74",
+        "seconds": 0.714,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/gorilla/websocket/@v/v1.5.0.info",
+        "bytes": 50,
+        "status": "ok",
+        "sha256": "ac292e332d5abe789b8852c222bcd0202aadccecf53773439c46b39bc3e29fa8",
+        "seconds": 0.769,
+        "source": "https://proxy.golang.org"
+      },
+      {
+        "path": "github.com/spf13/pflag/@v/v1.0.6.info",
+        "bytes": 187,
+        "status": "ok",
+        "sha256": "719bb3547448009bef4cc8d13fdc2841df0cf21e8559cecd3d3a71916a236323",
+        "seconds": 1.524,
+        "source": "https://proxy.golang.org"
+      }
+    ],
+    "build-downloads.json": [
+      {
+        "file": "precompile-tree.json",
+        "bytes": 7377,
+        "status": "ok",
+        "sha256": "c798805f78aa8a4d498fb2c00e944adebde28fbb2addd09b30ecc9660dc5b16c",
+        "seconds": 5.584,
+        "http_status": 200,
+        "source": "https://api.github.com/repos/OffchainLabs/nitro-precompile-interfaces/git/trees/4b42e8c0442469032d73c4cf31a818c3c6444adf"
+      },
+      {
+        "file": "precompile.tar.gz",
+        "bytes": 18298,
+        "status": "ok",
+        "sha256": "2e7aa128dc64680a64180e72f2c026685cc31557736e128c46939e2b4b70b624",
+        "seconds": 26.189,
+        "http_status": 200,
+        "source": "https://codeload.github.com/OffchainLabs/nitro-precompile-interfaces/tar.gz/4b42e8c0442469032d73c4cf31a818c3c6444adf"
+      },
+      {
+        "file": "solc-windows-list.json",
+        "bytes": 54467,
+        "status": "ok",
+        "sha256": "89db42c96908306c80314ba73e0f73221a111d207cf5e2ff783652e7050d4a52",
+        "seconds": 5.34,
+        "http_status": 200,
+        "source": "https://binaries.soliditylang.org/windows-amd64/list.json"
+      },
+      {
+        "file": "solc-0.8.17.exe",
+        "bytes": 8952320,
+        "status": "ok",
+        "sha256": "7615e019666f29c7e77b20f9c506dda839a875fbc9baf3322d21348c88c05c69",
+        "seconds": 6.466,
+        "http_status": 200,
+        "source": "https://binaries.soliditylang.org/windows-amd64/solc-windows-amd64-v0.8.17+commit.8df45f5f.exe"
+      },
+      {
+        "file": "RollupCore.sol",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 30.202,
+        "source": "https://raw.githubusercontent.com/OffchainLabs/nitro-contracts/4d0430cfd07dc6369e44fe946cda89e08b5dbb0d/src/rollup/RollupCore.sol"
+      },
+      {
+        "file": "rollup-core-api.json",
+        "bytes": 0,
+        "status": "failed",
+        "seconds": 22.513,
+        "source": "https://api.github.com/repos/OffchainLabs/nitro-contracts/contents/src/rollup/RollupCore.sol"
+      }
+    ]
+  },
+  "jobs": {
+    "build-header": {
+      "exit_code": 0,
+      "seconds": 30.512,
+      "peak_job_committed_bytes": 402681856,
+      "peak_sampled_workspace_bytes": 651416269,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "build-negative-fixture": {
+      "exit_code": 0,
+      "seconds": 4.608,
+      "peak_job_committed_bytes": 263626752,
+      "peak_sampled_workspace_bytes": 936683631,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "build-wasi-crypto": {
+      "exit_code": 1,
+      "seconds": 3.923,
+      "peak_job_committed_bytes": 60080128,
+      "peak_sampled_workspace_bytes": 925700145,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "build-wasi-crypto2": {
+      "exit_code": 0,
+      "seconds": 4.242,
+      "peak_job_committed_bytes": 224432128,
+      "peak_sampled_workspace_bytes": 930626972,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "cgo-probe": {
+      "exit_code": 1,
+      "seconds": 2.898,
+      "peak_job_committed_bytes": 111509504,
+      "peak_sampled_workspace_bytes": 600497433,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "compile-precompile-abi": {
+      "exit_code": 1,
+      "seconds": 4.192,
+      "peak_job_committed_bytes": 26243072,
+      "peak_sampled_workspace_bytes": 655343753,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "compile-precompile-abi2": {
+      "exit_code": 0,
+      "seconds": 3.904,
+      "peak_job_committed_bytes": 26267648,
+      "peak_sampled_workspace_bytes": 655446738,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "compile-precompile": {
+      "exit_code": 1,
+      "seconds": 4.376,
+      "peak_job_committed_bytes": 26210304,
+      "peak_sampled_workspace_bytes": 655343515,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "generate-precompile": {
+      "exit_code": 0,
+      "seconds": 14.291,
+      "peak_job_committed_bytes": 242503680,
+      "peak_sampled_workspace_bytes": 685995120,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "header-build": {
+      "exit_code": 1,
+      "seconds": 32.897,
+      "peak_job_committed_bytes": 83259392,
+      "peak_sampled_workspace_bytes": 361514021,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "header-build3": {
+      "exit_code": 1,
+      "seconds": 57.922,
+      "peak_job_committed_bytes": 83783680,
+      "peak_sampled_workspace_bytes": 512482563,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "host-reproduce": {
+      "exit_code": 0,
+      "seconds": 4.725,
+      "peak_job_committed_bytes": 107597824,
+      "peak_sampled_workspace_bytes": 937937347,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "host-unit": {
+      "exit_code": 0,
+      "seconds": 4.075,
+      "peak_job_committed_bytes": 107618304,
+      "peak_sampled_workspace_bytes": 930627626,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "list-header4": {
+      "exit_code": 0,
+      "seconds": 2.584,
+      "peak_job_committed_bytes": 63434752,
+      "peak_sampled_workspace_bytes": 512493937,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "list-wasi": {
+      "exit_code": 1,
+      "seconds": 3.288,
+      "peak_job_committed_bytes": 72892416,
+      "peak_sampled_workspace_bytes": 600614672,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "list": {
+      "exit_code": 1,
+      "seconds": 32.978,
+      "peak_job_committed_bytes": 74842112,
+      "peak_sampled_workspace_bytes": 327330695,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "native-arbos": {
+      "exit_code": 1,
+      "seconds": 2.838,
+      "peak_job_committed_bytes": 72351744,
+      "peak_sampled_workspace_bytes": 600521193,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "precompile-reproduce": {
+      "exit_code": 0,
+      "seconds": 5.531,
+      "peak_job_committed_bytes": 26202112,
+      "peak_sampled_workspace_bytes": 937934020,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "recovery": {
+      "exit_code": 1,
+      "seconds": 21.945,
+      "peak_job_committed_bytes": 25112576,
+      "peak_sampled_workspace_bytes": 361519129,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "upstream-fixture": {
+      "exit_code": 1,
+      "seconds": 2.757,
+      "peak_job_committed_bytes": 68960256,
+      "peak_sampled_workspace_bytes": 600532110,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "verify-header": {
+      "exit_code": 0,
+      "seconds": 2.751,
+      "peak_job_committed_bytes": 53133312,
+      "peak_sampled_workspace_bytes": 600487067,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "vet-nitro_wasi_bind": {
+      "exit_code": 0,
+      "seconds": 5.872,
+      "peak_job_committed_bytes": 184111104,
+      "peak_sampled_workspace_bytes": 937933765,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "vet-nitro_wasi_crypto": {
+      "exit_code": 0,
+      "seconds": 16.65,
+      "peak_job_committed_bytes": 276103168,
+      "peak_sampled_workspace_bytes": 938120459,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "vet-nitro_wasi_negative_fixture": {
+      "exit_code": 0,
+      "seconds": 6.846,
+      "peak_job_committed_bytes": 240463872,
+      "peak_sampled_workspace_bytes": 938084654,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasi-build-batch": {
+      "exit_code": 1,
+      "seconds": 69.456,
+      "peak_job_committed_bytes": 109506560,
+      "peak_sampled_workspace_bytes": 646121655,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasi-build-bindings": {
+      "exit_code": 0,
+      "seconds": 90.203,
+      "peak_job_committed_bytes": 650022912,
+      "peak_sampled_workspace_bytes": 1091341390,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasi-build-cont": {
+      "exit_code": 1,
+      "seconds": 177.23,
+      "peak_job_committed_bytes": 93413376,
+      "peak_sampled_workspace_bytes": 646010015,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasi-build-proxy": {
+      "exit_code": 1,
+      "seconds": 139.107,
+      "peak_job_committed_bytes": 94769152,
+      "peak_sampled_workspace_bytes": 646233652,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasi-build-recovered": {
+      "exit_code": 1,
+      "seconds": 3.959,
+      "peak_job_committed_bytes": 88915968,
+      "peak_sampled_workspace_bytes": 646234071,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasi-build-resumed": {
+      "exit_code": 4294967295,
+      "seconds": 131.218,
+      "peak_job_committed_bytes": 94314496,
+      "peak_sampled_workspace_bytes": 646094775,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasi-build": {
+      "exit_code": 1,
+      "seconds": 67.457,
+      "peak_job_committed_bytes": 92397568,
+      "peak_sampled_workspace_bytes": 645885532,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasm-missing-witness": {
+      "exit_code": 1,
+      "seconds": 3.877,
+      "peak_job_committed_bytes": 171044864,
+      "peak_sampled_workspace_bytes": 930628585,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasm-missing-witness2": {
+      "exit_code": 1,
+      "seconds": 15.894,
+      "peak_job_committed_bytes": 168898560,
+      "peak_sampled_workspace_bytes": 930629054,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    },
+    "wasm-retained-negative": {
+      "exit_code": 1,
+      "seconds": 15.827,
+      "peak_job_committed_bytes": 172032000,
+      "peak_sampled_workspace_bytes": 936746549,
+      "disk_guard_triggered": false,
+      "job_memory_limit_bytes": 12000000000
+    }
+  },
+  "accounting_note": "Download byte total includes a 1000000-byte conservative reserve for an interrupted transfer. TLS handshake failures recorded zero response-body bytes. Raw local manifests retain detailed errors; URLs have query strings removed here.",
+  "raw_evidence_directory": "%LOCALAPPDATA%/TitanArb/nitro-qualification-6cf12ef"
+}

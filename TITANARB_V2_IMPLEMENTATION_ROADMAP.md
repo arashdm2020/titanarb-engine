@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**AC09 targeted offline verification — BLOCKED.** [Report](docs/v2/evidence/AC09/REPORT.md) and [ledger](docs/v2/evidence/AC09/RPC_LEDGER.json) record verified retained transaction and receipt commitments and parent proofs. Independent finality and Nitro execution remain blocked. No fresh target or RPC requests; 236/294 used, 58 remaining, USD 0. Next obtain an authorized compatible Nitro runtime and independently verifiable anchoring path. AM04 and M05 BLOCKED; P10 NOT STARTED.
+**AC09 Nitro execution and independent finality — BLOCKED.** [Report](docs/v2/evidence/AC09/REPORT.md) and [build ledger](docs/v2/evidence/AC09/NITRO_BUILD_LEDGER.json) record the pinned WASI build and retained-witness negative replay. Complete host semantics, authenticated witness and independent finality remain unverified. No fresh target or RPC items; 236/294 used, 58 remaining, USD 0. AM04 and M05 BLOCKED; P10 NOT STARTED. Next complete the official execution host and deterministic validation and establish independent anchoring before fresh acquisition.
 
 **AC09 qualification preparation Q01-Q08 - BLOCKED.** [Qualification matrix](docs/v2/evidence/AC09/REPORT.md) records offline verification of retained samples, remaining external evidence and a conditional zero-cost request plan. Q01 inventory is complete; Q02 representative AP-11 and Q03-Q06 independent qualification remain blocked. Q07/Q08 are prepared for offline scope only. AM04 and M05 remain BLOCKED, AC09 BLOCKED, P10 NOT STARTED. Next obtain qualified representative replay, authenticated deployment and exposure records and verified free allowances before any separately authorized bounded acquisition. No live RPC or execution is authorized. Earlier checkpoints below are historical.
 
