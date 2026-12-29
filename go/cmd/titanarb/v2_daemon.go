@@ -29,6 +29,7 @@ import (
 	"github.com/titanarb/titanarb-go/internal/routes"
 	"github.com/titanarb/titanarb-go/internal/rpc"
 	"github.com/titanarb/titanarb-go/internal/runtimev2"
+	"github.com/titanarb/titanarb-go/internal/shadow"
 	ws "github.com/titanarb/titanarb-go/internal/websocket"
 )
 
@@ -704,6 +705,9 @@ func runV2DaemonMarketWithServices(ctx context.Context, cfg config.Config, mc co
 				stop()
 				fields := map[string]any{"block": h.Number, "plans": len(cycle.Plans),
 					"deferred": cycle.Deferred, "rejected": cycle.Rejected, "broadcast_enabled": false}
+				// Observation only. A cycle has no independent reference by default.
+				// Do not interpret these counters as AC10 qualification.
+				fields["shadow"] = shadow.Summarize(cycle)
 				if err != nil {
 					fields["error_type"] = fmt.Sprintf("%T", err)
 					log.Event(logger.Warn, "v2_cycle_incomplete", "runtime", "V2 cycle incomplete", fields)
