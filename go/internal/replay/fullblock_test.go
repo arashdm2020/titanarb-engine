@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math/big"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -46,6 +48,13 @@ func TestFullEVMBlockBindsTransactionBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := record{Ref: response.ref(), ReceiptRoot: response.ReceiptRoot, Transactions: response.Transactions, Header: fullHeader, Bodies: bodies, Receipts: types.Receipts{&types.Receipt{Type: types.LegacyTxType}}}
+	commitment, err := VerifyBlockTransactions(EVMReceipts, header.Hash(), raw)
+	if err != nil || len(commitment.Transactions) != 1 || commitment.Transactions[0] != tx.Hash() {
+		t.Fatalf("transaction commitment: %+v %v", commitment, err)
+	}
+	if _, err := VerifyBlockTransactions(EVMReceipts, testHash(1), raw); err == nil {
+		t.Fatal("wrong expected block accepted")
+	}
 	if err := row.verifyBodies(EVMReceipts); err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +68,62 @@ func TestFullEVMBlockBindsTransactionBody(t *testing.T) {
 	if err := row.verifyBodies(EVMReceipts); !errors.Is(err, ErrInconsistent) {
 		t.Fatalf("mutated body accepted at the same transaction hash: %v", err)
 	}
+	blk["transactions"], _ = json.Marshal([]any{body})
+	forged, _ := json.Marshal(blk)
+	if _, err := VerifyBlockTransactions(EVMReceipts, header.Hash(), forged); err == nil {
+		t.Fatal("mutated transaction accepted")
+	}
+}
+
+// The retained provider response verifies internal commitments only. The
+// expected hash is not an independently authenticated finality checkpoint.
+func TestAC09RetainedRecentCommitment(t *testing.T) {
+	dir := os.Getenv("TITANARB_AC09_RECENT_CAPTURE")
+	if dir == "" {
+		t.Skip("retained recent capture not supplied")
+	}
+	read := func(name string) json.RawMessage {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var response struct {
+			Result json.RawMessage `json:"result"`
+		}
+		if err = json.Unmarshal(raw, &response); err != nil || len(response.Result) == 0 {
+			t.Fatal("invalid capture", err)
+		}
+		return response.Result
+	}
+	hash := common.HexToHash("0xaac0a86db4e13700a1667e52105c212b2e19dddd66f1cbc5da9c6e058c97384b")
+	block, err := VerifyBlockTransactions(NitroReceipts, hash, read("0004-quicknode.json"))
+	if err != nil || block.Number != 537704251 || len(block.Transactions) != 5 {
+		t.Fatal(block, err)
+	}
+	var receipts types.Receipts
+	if err = json.Unmarshal(read("0005-quicknode.json"), &receipts); err != nil {
+		t.Fatal(err)
+	}
+	logs := make([]types.Log, 0)
+	for _, r := range receipts {
+		if r == nil {
+			t.Fatal("missing receipt")
+		}
+		for _, log := range r.Logs {
+			if log == nil {
+				t.Fatal("missing log")
+			}
+			logs = append(logs, *log)
+		}
+	}
+	if len(logs) != 11 {
+		t.Fatalf("logs=%d", len(logs))
+	}
+	if err = VerifyCommittedLogs(NitroReceipts, block, receipts, logs); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("block=%d transactions=%d receipts=%d logs=%d", block.Number, len(block.Transactions), len(receipts), len(logs))
 }
 
 func TestNitroEnvelopeVectors(t *testing.T) {

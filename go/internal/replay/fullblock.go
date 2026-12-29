@@ -47,6 +47,10 @@ func parseFullBlock(n uint64, raw json.RawMessage) (*rpcHeader, json.RawMessage,
 }
 
 func (r record) verifyBodies(format string) error {
+	return r.verifyTransactionBodies(format, true)
+}
+
+func (r record) verifyTransactionBodies(format string, checkReceipts bool) error {
 	var header types.Header
 	if err := json.Unmarshal(r.Header, &header); err != nil || header.Number == nil || !header.Number.IsUint64() ||
 		header.Number.Uint64() != r.Ref.Number || header.Hash() != r.Ref.Hash || header.ParentHash != r.Ref.Parent ||
@@ -78,7 +82,7 @@ func (r record) verifyBodies(format string) error {
 		if crypto.Keccak256Hash(payload) != binding.Hash {
 			return fmt.Errorf("%w: transaction hash at %d/%d", ErrInconsistent, r.Ref.Number, i)
 		}
-		if len(r.Receipts) != len(r.Bodies) || r.Receipts[i] == nil || r.Receipts[i].Type != byte(typeID) {
+		if checkReceipts && (len(r.Receipts) != len(r.Bodies) || r.Receipts[i] == nil || r.Receipts[i].Type != byte(typeID)) {
 			return fmt.Errorf("%w: transaction/receipt type at %d/%d", ErrInconsistent, r.Ref.Number, i)
 		}
 		txs[i] = payload
@@ -87,6 +91,66 @@ func (r record) verifyBodies(format string) error {
 		return fmt.Errorf("%w: transaction root at %d", ErrInconsistent, r.Ref.Number)
 	}
 	return nil
+}
+
+// BlockCommitment binds the complete ordered transaction list and receipt
+// root to a header whose RLP hash was checked against the requested hash.
+// It does not establish consensus finality or canonical ancestry.
+type BlockCommitment struct {
+	Number                    uint64
+	Hash, Parent, ReceiptRoot common.Hash
+	Transactions              []common.Hash
+	TransactionTypes          []uint8
+}
+
+func VerifyBlockTransactions(format string, expected common.Hash, raw json.RawMessage) (BlockCommitment, error) {
+	var out BlockCommitment
+	if (format != EVMReceipts && format != NitroReceipts) || expected == (common.Hash{}) {
+		return out, ErrUnsupported
+	}
+	var identity struct {
+		Number *hexutil.Uint64 `json:"number"`
+	}
+	if json.Unmarshal(raw, &identity) != nil || identity.Number == nil {
+		return out, ErrInconsistent
+	}
+	n := uint64(*identity.Number)
+	h, header, bodies, err := parseFullBlock(n, raw)
+	if err != nil {
+		return out, err
+	}
+	if h.Hash != expected || len(bodies) > 65536 {
+		return out, ErrInconsistent
+	}
+	r := record{Ref: h.ref(), ReceiptRoot: h.ReceiptRoot, Transactions: h.Transactions, Header: header, Bodies: bodies}
+	if err := r.verifyTransactionBodies(format, false); err != nil {
+		return out, err
+	}
+	out = BlockCommitment{Number: n, Hash: h.Hash, Parent: h.Parent, ReceiptRoot: h.ReceiptRoot,
+		Transactions: h.Transactions, TransactionTypes: make([]uint8, len(bodies))}
+	for i, body := range bodies {
+		var b struct {
+			Type *hexutil.Uint64 `json:"type"`
+		}
+		if json.Unmarshal(body, &b) != nil || b.Type == nil || uint64(*b.Type) > 255 {
+			return BlockCommitment{}, ErrInconsistent
+		}
+		out.TransactionTypes[i] = uint8(*b.Type)
+	}
+	return out, nil
+}
+
+// VerifyCommittedLogs additionally checks transaction/receipt type alignment.
+func VerifyCommittedLogs(format string, block BlockCommitment, receipts types.Receipts, logs []types.Log) error {
+	if len(block.Transactions) != len(block.TransactionTypes) || len(receipts) != len(block.TransactionTypes) {
+		return ErrInconsistent
+	}
+	for i, r := range receipts {
+		if r == nil || r.Type != block.TransactionTypes[i] {
+			return ErrInconsistent
+		}
+	}
+	return VerifyBlockLogs(format, block.Number, block.Hash, block.ReceiptRoot, block.Transactions, receipts, logs)
 }
 
 type transactionEnvelopes [][]byte

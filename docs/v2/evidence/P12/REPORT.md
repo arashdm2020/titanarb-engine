@@ -177,3 +177,9 @@ Revert the P12 implementation commit to remove the local comparator and CLI.
 No runtime configuration was changed. Preserve existing journals, qualification
 records and stops. Any future qualification must remain under its original
 requirements and receive the necessary owner authorization.
+
+## Final qualification update
+
+[Consolidated final qualification](../FINAL-QUALIFICATION.md) preserves the
+original matrix and outstanding gates. Release A remains in place. AC12 remains
+BLOCKED pending a measured applicable decision and its existing approvals.

@@ -503,3 +503,15 @@ On the candidate above, from `go/` with Go 1.26.4, LLVM MinGW, `GOTOOLCHAIN=loca
 ArbitrumForkTest and IntegrationTest setup skipped without RPC variables. The optional pinned deployed Quoter and opt-in daemon/stage tests are not production qualification; their earlier scoped results remain in P06.3 and M05. No pinned fork or deployed parity test was run. Logs remain outside Git in the local temporary directory. No source was changed after this validation. No source or runtime policy changes were made for this checkpoint. The prior M05 evidence and historical P09 outcomes remain unchanged. Live blockchain RPC requests 0; expenditure USD 0. No production keys, signing, broadcast, deployment, infrastructure changes or P10 work.
 
 Rollback by reverting the qualification documentation commit on the feature branch. Preserve all journals, unresolved nonce reservations and independent evidence. Do not start a signer or clear a stop to bypass qualification.
+
+## Final qualification update
+
+[Consolidated report](../FINAL-QUALIFICATION.md) · [Capture manifest](QUALIFICATION_CAPTURE.json).
+
+Block 537769803 verified its header, transaction and receipt commitments,
+eight receipts and 26 receipt logs, plus the pool account, slots 0 and 4 and
+runtime hash relative to the captured root. The parent proof failed in
+transport. Independent finality, complete Nitro execution, transaction-index
+pre-state and the remaining Q02–Q08 qualification remain blocked. Q01 inventory
+is preserved. The shared canonical verifier now binds transaction bodies to the
+header hash. See the consolidated report for resource accounting and rollback.

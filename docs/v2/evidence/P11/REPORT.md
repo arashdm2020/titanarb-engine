@@ -42,3 +42,9 @@ Additional blockchain RPC items 0. Cumulative 236 of 294, with 58 remaining. Add
 ## Rollback and next task
 
 Revert this commit to remove the offline release integration. Preserve existing journals and evidence; never recreate a budget journal to reset exposure. No production service was enabled. The next eligible work requires owner authorization for the deferred qualification and release evidence. No automatic promotion is permitted.
+
+## Final qualification update
+
+[AC11 remains BLOCKED](../FINAL-QUALIFICATION.md). Receipt verification now
+checks the full block transaction commitment. Release controls remain disabled
+for production and no live canary or release authorization was obtained.

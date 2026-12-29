@@ -5423,5 +5423,15 @@
       "No trusted checkpoint bootstrap, finalized rollup proof or L2 ancestry verified"
     ],
     "rollback": "Revert documentation and qualification tools; preserve raw evidence and cumulative accounting."
+  },
+  "final_qualification": {
+    "authorization": "Owner superseded the 294/58/44 limits with verified free allowance; USD 0 only",
+    "prior_items": 236,
+    "additional_items": 16,
+    "cumulative_items": 252,
+    "reserved_credits": 320,
+    "automatic_retries": 0,
+    "expenditure_usd": "0",
+    "capture_manifest": "QUALIFICATION_CAPTURE.json"
   }
 }

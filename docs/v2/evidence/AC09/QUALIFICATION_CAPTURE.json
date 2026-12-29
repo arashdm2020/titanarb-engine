@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "capture": "AC09-qualification-20261229T175722",
+  "raw_location": "External local TitanArb/qualification directory; raw responses are not committed",
+  "endpoint_id": 701261,
+  "network": "arbitrum-mainnet",
+  "block_number": 537769803,
+  "block_hash": "0xe7d3f489f5abe1f24834545ce0e6a01d6b0a2304a2c1c8da8920f92ec3b2a0af",
+  "rpc_items": 16,
+  "successful_responses": 15,
+  "failed_items": 1,
+  "method_counts": {
+    "eth_getBlockByNumber": 2,
+    "eth_getProof": 2,
+    "eth_getBlockByHash": 1,
+    "eth_getBlockReceipts": 1,
+    "eth_getCode": 3,
+    "eth_call": 7
+  },
+  "reserved_credits": 320,
+  "known_response_bytes": 147679,
+  "failed_response_bytes": "Unknown; initial transport failure, bounded above by 32 MiB",
+  "events_sha256": "d6f10e476fcc8a273dbbd082b430c2ce1289effa482f3536bd282469d55d2067",
+  "events_bytes": 6780,
+  "files": {
+    "0001.json": {
+      "bytes": 2169,
+      "sha256": "76d32700f65cae1001f656d744b8961251bf1cc782fdc7b62b2a6398bf115a8f"
+    },
+    "0002.json": {
+      "bytes": 16894,
+      "sha256": "f3a6d6e81a20134e4c93d5bb48da7ae028bdb14d0ea2a69089c28f1223605270"
+    },
+    "0004.json": {
+      "bytes": 11384,
+      "sha256": "e911fb49306be0e9ff24de04f6ea337f8addb665968b88d3419d487a2fcefe02"
+    },
+    "0005.json": {
+      "bytes": 28490,
+      "sha256": "06f5f52170dcf93ca8aa2e87141725560964f5893e85e530bfc7850071fdc4f9"
+    },
+    "0006.json": {
+      "bytes": 44322,
+      "sha256": "eb2397a69866aaf615d386cef7753ef18871de603509581c3aead4e9a002ea79"
+    },
+    "0007.json": {
+      "bytes": 16584,
+      "sha256": "d1fd5a0be15a42fb53c7f1e03db1eceb1a3a0d8d51558d6056beefb59107b495"
+    },
+    "0008.json": {
+      "bytes": 24178,
+      "sha256": "9de02e9b28e593d2659958153a0fe8bc92a43b87be2dc0328eff982891bfb46d"
+    },
+    "0009.json": {
+      "bytes": 102,
+      "sha256": "80ec8354fa044b9fb23d3f97925d730d1e66ea7af154e37017d5767dbd94071c"
+    },
+    "0010.json": {
+      "bytes": 103,
+      "sha256": "800a3aa3a63a7080c89e104c646d2385cfdcdfa7c06b5bab9230e6aa689f0425"
+    },
+    "0011.json": {
+      "bytes": 103,
+      "sha256": "deb60dcaa83e4637ec48db772d0026cd1edfc4b301430f5c20bcdfc5b226bd1b"
+    },
+    "0012.json": {
+      "bytes": 487,
+      "sha256": "1198445aa08f924a4d2dba09a2b804b67cfd923e44e405f80da5861570820e11"
+    },
+    "0013.json": {
+      "bytes": 103,
+      "sha256": "0226216e5250dbbb8f96a97e8df5fbe17bcb819e96bb56b9548eaa6d5fbf68e7"
+    },
+    "0014.json": {
+      "bytes": 295,
+      "sha256": "323baeca571adc21078ba46e4c48156a56ae0051e9c5173d01c2e6d8c8995972"
+    },
+    "0015.json": {
+      "bytes": 295,
+      "sha256": "ef4d3d0a3df7290dd912a46192f2ccdf867ec4cd2b02a9d0dde758517ee1cdf6"
+    },
+    "0016.json": {
+      "bytes": 2170,
+      "sha256": "6c71cc01e0cb0f4adcf6da5b13c9dfaadf5cedff4973486c2c15c5bb47aecd9a"
+    }
+  },
+  "verification": {
+    "header_hash": true,
+    "transaction_root": true,
+    "receipt_root": true,
+    "transactions": 8,
+    "receipts": 8,
+    "logs_in_receipts": 26,
+    "pool_account_proof": true,
+    "pool_storage_slots": [
+      "0x0",
+      "0x4"
+    ],
+    "pool_code_hash": true,
+    "independent_finality": false,
+    "independent_execution": false,
+    "transaction_index_prestate": false
+  },
+  "limitations": [
+    "Parent proof transport failed without retry",
+    "Logs were reconstructed from receipts for commitment verification",
+    "Quoter calls and router/Quoter code are provider responses without authenticated state proofs",
+    "No independent finalized checkpoint or complete Nitro witness"
+  ],
+  "additional_expenditure_usd": "0"
+}

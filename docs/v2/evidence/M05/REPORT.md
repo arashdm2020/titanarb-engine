@@ -179,3 +179,10 @@ Live blockchain RPC requests 0; expenditure USD 0. No signing, broadcasting, dep
 Rollback by stopping only TitanArb, retaining all configuration, stop and transaction journals, and reverting the M05 source commits on the feature branch without rewriting history. Older binaries do not enforce the new stop journal. Keep the affected runtime stopped until the prior version's stop and recovery state have been explicitly reconciled. Never delete or reinterpret unresolved intents.
 
 Next work is the combined offline daemon witness with independently supplied qualified fixture economics and a durable unresolved intent, followed by matched stage/queue/RPC measurements and reporting-currency integration checks. Keep AM04 and M05 blocked until those are demonstrated. P09 production qualification requires separate authorization and canonical deployment, Algebra tick/fee, calibrated economic, fork/receipt and recovery evidence.
+
+## Final qualification update
+
+[M05 / AM04 remains BLOCKED](../FINAL-QUALIFICATION.md). The shared canonical
+state path now checks header and transaction commitments. Existing synthetic
+measurements and portability evidence remain scoped to their original inputs.
+Representative AP-11 and combined qualified recovery remain outstanding.

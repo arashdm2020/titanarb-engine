@@ -40,3 +40,10 @@ Windows amd64, Go 1.26.4 and existing LLVM MinGW. `GOTOOLCHAIN=local`, `GOPROXY=
 ## Rollback and next work
 
 Revert this commit to remove the offline comparison and logging changes. Existing evidence and qualification history remain intact. Disable observation of the new summary by reverting the daemon change if needed. The next eligible qualification work requires separate owner authorization for the outstanding evidence and operational scope. P11 remains unapproved.
+
+## Final qualification update
+
+[AC10 remains BLOCKED](../FINAL-QUALIFICATION.md). The existing AC03 equivalent
+route is documented in [ADR-010](../../../adr/ADR-010-conditional-ac03-equivalent-evidence.md)
+for owner approval. No representative seven-day shadow, independent reference
+qualification or operational recovery approval was established.

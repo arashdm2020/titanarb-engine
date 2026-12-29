@@ -2,6 +2,7 @@ package market
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -24,8 +25,9 @@ type StateAnchor struct {
 
 type StateHeader struct {
 	StateAnchor
-	ReceiptRoot  common.Hash
-	Transactions []common.Hash
+	ReceiptRoot      common.Hash
+	Transactions     []common.Hash
+	TransactionTypes []uint8
 }
 
 // StateSource supplies validated canonical evidence. The client adapter keeps
@@ -77,15 +79,16 @@ func stateHeader(b rpc.Block) (StateHeader, error) {
 }
 
 func (s RPCStateSource) Header(ctx context.Context, hash common.Hash) (StateHeader, error) {
-	var raw rpc.Block
-	if err := s.Client.Call(ctx, "eth_getBlockByHash", []any{hash, false}, &raw); err != nil {
+	var raw json.RawMessage
+	if err := s.Client.Call(ctx, "eth_getBlockByHash", []any{hash, true}, &raw); err != nil {
 		return StateHeader{}, err
 	}
-	h, err := stateHeader(raw)
-	if err == nil && h.Hash != hash {
-		err = errors.New("block-by-hash identity mismatch")
+	b, err := replay.VerifyBlockTransactions(s.ReceiptFormat, hash, raw)
+	if err != nil || b.Number == 0 {
+		return StateHeader{}, errors.Join(errors.New("unverified block commitment"), err)
 	}
-	return h, err
+	return StateHeader{StateAnchor: StateAnchor{b.Number, b.Hash, b.Parent}, ReceiptRoot: b.ReceiptRoot,
+		Transactions: b.Transactions, TransactionTypes: b.TransactionTypes}, nil
 }
 
 func (s RPCStateSource) Verify(ctx context.Context, expected StateHeader) error {
@@ -116,7 +119,9 @@ func (s RPCStateSource) Logs(ctx context.Context, header StateHeader) ([]types.L
 	if len(logs) > 65536 {
 		return nil, errors.New("canonical block log limit")
 	}
-	if err := replay.VerifyBlockLogs(s.ReceiptFormat, header.Number, header.Hash, header.ReceiptRoot, header.Transactions, receipts, logs); err != nil {
+	commitment := replay.BlockCommitment{Number: header.Number, Hash: header.Hash, Parent: header.Parent,
+		ReceiptRoot: header.ReceiptRoot, Transactions: header.Transactions, TransactionTypes: header.TransactionTypes}
+	if err := replay.VerifyCommittedLogs(s.ReceiptFormat, commitment, receipts, logs); err != nil {
 		return nil, fmt.Errorf("block %d: %w", header.Number, err)
 	}
 	return logs, nil

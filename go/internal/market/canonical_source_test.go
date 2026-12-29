@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/titanarb/titanarb-go/internal/dex"
 	"github.com/titanarb/titanarb-go/internal/pools"
@@ -19,8 +21,43 @@ import (
 	"github.com/titanarb/titanarb-go/internal/rpc"
 )
 
+func TestRPCStateHeaderRejectsUncommittedMetadata(t *testing.T) {
+	hash, parent := fixtureHash(9), fixtureHash(8)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": 1,
+			"result": rpc.Block{Number: "0x1", Hash: hash.Hex(), ParentHash: parent.Hex(),
+				ReceiptsRoot: types.EmptyReceiptsHash.Hex(), Transactions: []string{}}})
+	}))
+	defer server.Close()
+	s := RPCStateSource{Client: rpc.New(server.URL, time.Second, 0, nil), ChainID: 998, ReceiptFormat: replay.EVMReceipts}
+	if _, err := s.Header(context.Background(), hash); err == nil {
+		t.Fatal("provider-reported hash accepted without a committed header")
+	}
+}
+
 func TestP05RPCPinnedSourceCanonicalCommitments(t *testing.T) {
-	firstHash, secondHash, parentHash := fixtureHash(1), fixtureHash(2), fixtureHash(100)
+	parentHash := fixtureHash(100)
+	makeHeader := func(n int64, parent common.Hash) *types.Header {
+		return &types.Header{Number: big.NewInt(n), ParentHash: parent, UncleHash: types.EmptyUncleHash,
+			TxHash: types.EmptyTxsHash, ReceiptHash: types.EmptyReceiptsHash, Difficulty: new(big.Int),
+			GasLimit: 30_000_000, Time: uint64(n), Root: fixtureHash(99)}
+	}
+	firstHeader := makeHeader(1, parentHash)
+	secondHeader := makeHeader(2, firstHeader.Hash())
+	firstHash, secondHash := firstHeader.Hash(), secondHeader.Hash()
+	full := func(h *types.Header) map[string]json.RawMessage {
+		raw, err := json.Marshal(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out map[string]json.RawMessage
+		if err = json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		out["hash"], _ = json.Marshal(h.Hash())
+		out["transactions"] = json.RawMessage(`[]`)
+		return out
+	}
 	block := func(number string, hash, parent string) rpc.Block {
 		return rpc.Block{Number: number, Hash: hash, ParentHash: parent, ReceiptsRoot: types.EmptyReceiptsHash.Hex(), Transactions: []string{}}
 	}
@@ -47,12 +84,20 @@ func TestP05RPCPinnedSourceCanonicalCommitments(t *testing.T) {
 			}
 		case "eth_getBlockByHash", "eth_getBlockByNumber":
 			var key string
+			var expanded bool
 			_ = json.Unmarshal(req.Params[0], &key)
+			_ = json.Unmarshal(req.Params[1], &expanded)
 			switch key {
 			case first.Hash, first.Number:
 				result = first
+				if expanded {
+					result = full(firstHeader)
+				}
 			case second.Hash, second.Number:
 				result = second
+				if expanded {
+					result = full(secondHeader)
+				}
 			default:
 				t.Error("unexpected block selector", key)
 			}

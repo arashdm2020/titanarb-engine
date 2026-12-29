@@ -2,8 +2,10 @@ package execution
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math/big"
+	"slices"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
@@ -108,7 +110,15 @@ func (v RPCReceiptVerifier) VerifyReceipt(ctx context.Context, i Intent) (Settle
 	if err = v.RPC.Call(ctx, "eth_getLogs", []any{map[string]any{"blockHash": receipt.BlockHash}}, &logs); err != nil {
 		return Settlement{}, err
 	}
-	if err = replay.VerifyBlockLogs(v.ReceiptFormat, number, receipt.BlockHash, root, txs, receipts, logs); err != nil {
+	var rawBlock json.RawMessage
+	if err = v.RPC.Call(ctx, "eth_getBlockByHash", []any{receipt.BlockHash, true}, &rawBlock); err != nil {
+		return Settlement{}, err
+	}
+	commitment, err := replay.VerifyBlockTransactions(v.ReceiptFormat, receipt.BlockHash, rawBlock)
+	if err != nil || commitment.Number != number || commitment.ReceiptRoot != root || !slices.Equal(commitment.Transactions, txs) {
+		return Settlement{}, errors.Join(errors.New("unverified block transaction commitment"), err)
+	}
+	if err = replay.VerifyCommittedLogs(v.ReceiptFormat, commitment, receipts, logs); err != nil {
 		return Settlement{}, err
 	}
 	if int(receipt.TransactionIndex) >= len(receipts) || receipts[receipt.TransactionIndex].TxHash != i.Hash {

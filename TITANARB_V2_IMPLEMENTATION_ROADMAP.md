@@ -5,6 +5,14 @@
 
 ## Resume here
 
+**Final qualification — BLOCKED.** [Consolidated report](docs/v2/evidence/FINAL-QUALIFICATION.md)
+records targeted canonical commitment verification and the corrected shared
+verifier. AC09, M05/AM04, AC10, AC11 and AC12 remain blocked, along with
+AC00–AC08 and outstanding Q01–Q08 requirements. The AC03 equivalent evidence
+proposal awaits owner approval. The historical RPC ceiling was superseded by
+the verified free allowance, with USD 0 expenditure. Production remains disabled.
+No subsequent phase is assigned.
+
 **V2 Implementation Roadmap: COMPLETE — OFFLINE**
 
 **V2 Production Qualification: BLOCKED**
