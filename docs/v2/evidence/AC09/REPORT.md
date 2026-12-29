@@ -1,5 +1,16 @@
 # AC09 — public RPC qualification continuation
 
+## NodeFlare preflight - blocked
+
+At 0b307958a288f2897fe2f6e6869966e64307eb16 the owner reported registration and endpoint issuance. Neither NODEFLARE_RPC_HTTP nor NODEFLARE_RPC_WSS is present in the execution environment (process, user or machine scope). No endpoint value was read from any other location. No RPC or WebSocket connection was attempted.
+
+The [published Free plan](https://nodeflare.app/pricing) advertises USD 0, 3M CU/month and 10 requests/s. [Quota documentation](https://nodeflare.app/docs/rate-limits) describes a 429 on exhaustion and optional paid top-ups. This does not establish the owner's current plan, remaining balance, endpoint-to-account association or disabled paid options. Obtain a redacted dashboard record of those items and confirm no PAYG, automatic top-up or paid subscription is active. Supply the two variables to the Codex process environment through a secure local mechanism; never paste credentials into chat or commit them.
+
+After preflight, use the existing 101-item remainder for the minimum pinned proof and trace capability checks. Trace output alone cannot authenticate transaction-index state. Require a trusted canonical root and verified parent-state replay or equivalent witness. WSS is not needed for the initial HTTP checks and must not be connected without counting any chargeable items.
+
+The retained [SonarX pilot](../P03-B2.2/REPORT.md) contains filtered provisional logs, not full canonical state or independent pre-state. The existing six one-block replay samples and boundary witnesses do not establish representative AP-11 coverage. Q01 remains complete; Q02-Q08 retain the limitations below. No new acceptance requirement closed. No source changed, so prior regression results remain applicable. RPC use remains 193/294, expenditure USD 0; AC09, AM04 and M05 remain BLOCKED and P10 NOT STARTED.
+
+
 ## Current continuation - provider capability review
 
 Checkpoint 6a77c7a394aa6b383cf57be5e651fb7471263b82. AC09, AM04 and M05 remain BLOCKED; P10 NOT STARTED. Public documentation was reviewed on 2026-12-28. No new blockchain RPC items were sent: 193/294 used, 101 remaining, USD 0. No source changes. The previous captures and validation below remain applicable.
