@@ -5350,6 +5350,6 @@
         "sha256": "fc547282c1207dea159f3e40bfa8af934335dd5366787f8d5ac270a1f4c46062"
       }
     ],
-    "verification": "Offline verifier started; results pending. Provider finalized response is not independent anchoring."
+    "verification": "Go verifier passed header hashes, parent proof with two slots, receipt root and metadata for five transactions; bytecode Keccak matches authenticated account code hash. Transaction root and full Nitro replay not verified. Provider finalized response is not independent anchoring."
   }
 }
