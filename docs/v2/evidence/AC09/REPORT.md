@@ -1,5 +1,20 @@
 # AC09 — public RPC qualification continuation
 
+## QuickNode bounded qualification
+
+From `ee017e25faf55af3cd428002828ef2b9d664566d`, items 212–218 used seven read-only HTTPS requests, with no automatic retries or WSS connections. The owner confirmed the Free plan and 10 million available requests. No dashboard or pricing review was repeated. Cumulative usage is 218/294, leaving 76. No purchase or paid operation was initiated; expenditure remains USD 0.
+
+| Check | Result |
+|---|---|
+| Chain | `eth_chainId` returned 42161. |
+| Historical proofs | Hash-pinned pool proofs at block 250000000 and its parent returned `-32000` classified as historical unavailable. Numeric pool proofs at both blocks and a parent account-only proof returned HTTP 413. The latter responses do not establish whether the underlying archive supports the method. No proof was obtained or authenticated. |
+| Transaction prestate | `debug_traceTransaction` with `prestateTracer` succeeded for index 29. Its result exactly matched the retained NodeFlare block trace for nine accounts, including nine balances, 11 storage slots, four nonces, four codes and four code hashes. This is cross-provider agreement, not independently authenticated prestate or proof of independent infrastructure. |
+| Trust boundary | No parent-state proof or independent Nitro replay was obtained. Header agreement and trace equality cannot authenticate preceding transitions or establish L1 finality. No transaction-index qualification was closed. |
+
+The [ledger](RPC_LEDGER.json) retains all attempts, failures and capture hashes. Raw captures stay outside Git. Run `python -B docs/v2/evidence/AC09/verify_quicknode.py <capture>` for the offline comparison. The one-shot collector refuses an advanced ledger. Do not reset the ledger or repeat these probes. The existing Go regression results remain applicable because engine source was unchanged.
+
+The next technical prerequisite is an authenticated historical parent-state witness for all accounts and storage needed by the preceding Nitro transactions, plus independently verified replay including system effects, or equivalent transaction-index evidence. Proofs must be checked against an independently trusted canonical root. A provider returning a trace alone does not meet this requirement. Q02 still lacks matched representative AP-11 workloads; Q03–Q06 retain the deployment, Algebra, security, calibration and operational evidence gaps below. Q07/Q08 remain subject to infrastructure and separately authorized shadow evidence. AC09, AM04 and M05 remain BLOCKED; P10 remains NOT STARTED.
+
 ## NodeFlare bounded qualification - 2026-12-29
 
 AC09, AM04 and M05 remain BLOCKED; P10 NOT STARTED. At checkpoint 2e11c9e04a8a42316fc47b92c3cc8d7d2aa7c81a the User-scope HTTPS and WSS variables were present. The signed-in billing and overview pages showed Free at USD 0/month, 3,000,000 CU remaining, zero usage and no extra CU displayed. The [published quota behavior](https://nodeflare.app/docs/rate-limits) stops requests at exhaustion; paid plans and top-ups require separate purchase. The owner supplied the endpoints. No dashboard key was read, and no credentials were recorded. No WSS connection was made.

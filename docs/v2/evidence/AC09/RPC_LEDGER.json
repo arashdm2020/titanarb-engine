@@ -8,8 +8,8 @@
     "max_items_per_second_per_provider": 2
   },
   "actual": {
-    "rpc_items": 211,
-    "http_exchanges": 211,
+    "rpc_items": 218,
+    "http_exchanges": 218,
     "expenditure_usd": "0",
     "automatic_retries": 0
   },
@@ -4672,14 +4672,153 @@
       "response_file": "0211-nodeflare-keyed.json",
       "response_sha256": "2e9323eaed35a4fe7fb05e04bb4a74a1ab8fcdab4284655540922848615c8ab9",
       "cumulative_rpc_items": 211
+    },
+    {
+      "number": 212,
+      "provider": "quicknode",
+      "chain_id": 42161,
+      "rpc_method": "eth_chainId",
+      "block_reference": null,
+      "purpose": "verify QuickNode chain",
+      "params": [],
+      "result": "ok",
+      "elapsed_ms": 881.37,
+      "response_file": "0212-quicknode.json",
+      "response_sha256": "373457e22db8179d687e5ea64039bf53f6c781d680ca4e46977002b4b34e8dcb",
+      "cumulative_rpc_items": 212
+    },
+    {
+      "number": 213,
+      "provider": "quicknode",
+      "chain_id": 42161,
+      "rpc_method": "eth_getProof",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "historical pool proof at block hash",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        [
+          "0x0",
+          "0x4"
+        ],
+        {
+          "blockHash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+          "requireCanonical": true
+        }
+      ],
+      "result": "rpc_error_-32000_historical_unavailable",
+      "elapsed_ms": 693.4,
+      "response_file": "0213-quicknode.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 213
+    },
+    {
+      "number": 214,
+      "provider": "quicknode",
+      "chain_id": 42161,
+      "rpc_method": "eth_getProof",
+      "block_reference": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+      "purpose": "historical pool proof at parent hash",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        [
+          "0x0",
+          "0x4"
+        ],
+        {
+          "blockHash": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+          "requireCanonical": true
+        }
+      ],
+      "result": "rpc_error_-32000_historical_unavailable",
+      "elapsed_ms": 1724.68,
+      "response_file": "0214-quicknode.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 214
+    },
+    {
+      "number": 215,
+      "provider": "quicknode",
+      "chain_id": 42161,
+      "rpc_method": "eth_getProof",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "historical pool proof at numeric block 250000000",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        [
+          "0x0",
+          "0x4"
+        ],
+        "0xee6b280"
+      ],
+      "result": "http_413",
+      "elapsed_ms": 1823.54,
+      "response_file": "0215-quicknode.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 215
+    },
+    {
+      "number": 216,
+      "provider": "quicknode",
+      "chain_id": 42161,
+      "rpc_method": "eth_getProof",
+      "block_reference": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+      "purpose": "historical pool proof at numeric block 249999999",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        [
+          "0x0",
+          "0x4"
+        ],
+        "0xee6b27f"
+      ],
+      "result": "http_413",
+      "elapsed_ms": 1914.81,
+      "response_file": "0216-quicknode.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 216
+    },
+    {
+      "number": 217,
+      "provider": "quicknode",
+      "chain_id": 42161,
+      "rpc_method": "eth_getProof",
+      "block_reference": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+      "purpose": "historical account proof at numeric block 249999999",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        [],
+        "0xee6b27f"
+      ],
+      "result": "http_413",
+      "elapsed_ms": 652.02,
+      "response_file": "0217-quicknode.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 217
+    },
+    {
+      "number": 218,
+      "provider": "quicknode",
+      "chain_id": 42161,
+      "rpc_method": "debug_traceTransaction",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "transaction index 29 independent provider prestate",
+      "params": [
+        "0x3d4aeff2a3a0adba8f2d1551a6fd4faf182439dffa7b1db70fa9b0febda35cab",
+        {
+          "tracer": "prestateTracer"
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 2342.65,
+      "response_file": "0218-quicknode.json",
+      "response_sha256": "7a659c7638873af1b106f6dba9748d7ba824991c2f88e4304aef1909b64edffe",
+      "cumulative_rpc_items": 218
     }
   ],
   "capture": {
     "location": "%LOCALAPPDATA%/TitanArb/qualification/AC09-public-de3115b",
-    "events_sha256": "450b3518af5b35744fb0c9d7d6cd55085cb12ed49f65605128ca13e3f6cb65bb",
-    "raw_responses_in_git": false,
-    "new_success_payloads": "NodeFlare JSON results normalized and checked for credential strings before storage; errors retain only classified codes",
-    "reference_note": "For items 194, 203 and 204 the ledger corrects contextual block_reference; original attempt parameters and capture log are unchanged."
+    "events_sha256": "41d9b98101643526df0dc488d7c63188c1d7d6b4f1ffb120bca1a61cad8de861",
+    "raw_responses_in_git": false
   },
   "provider_counts": {
     "arbitrum": 1,
@@ -4689,16 +4828,18 @@
     "drpc-public": 49,
     "rpcfree": 1,
     "nodeflare": 109,
-    "nodeflare-keyed": 18
+    "nodeflare-keyed": 18,
+    "quicknode": 7
   },
   "status_counts": {
     "http_403": 2,
-    "ok": 196,
+    "ok": 198,
     "rpc_error_-32000": 7,
     "http_429": 2,
     "http_301": 1,
     "rpc_error_3": 1,
-    "rpc_error_-32000_historical_unavailable": 2
+    "rpc_error_-32000_historical_unavailable": 4,
+    "http_413": 3
   },
   "latency_all_attempts": {
     "1rpc": {
@@ -4736,6 +4877,12 @@
       "p50_ms": 460.13,
       "p95_ms": 468.37,
       "max_ms": 468.37
+    },
+    "quicknode": {
+      "count": 7,
+      "p50_ms": 1724.68,
+      "p95_ms": 2342.65,
+      "max_ms": 2342.65
     },
     "rpcfree": {
       "count": 1,
@@ -4979,5 +5126,33 @@
   "capture_previous": {
     "events_sha256": "0e81c07cb5727e2fc7018158c735e9a4ac8655a505dae99894da49145d05954e",
     "rpc_items": 193
+  },
+  "capture_before_quicknode": {
+    "location": "%LOCALAPPDATA%/TitanArb/qualification/AC09-public-de3115b",
+    "events_sha256": "450b3518af5b35744fb0c9d7d6cd55085cb12ed49f65605128ca13e3f6cb65bb",
+    "raw_responses_in_git": false,
+    "new_success_payloads": "NodeFlare JSON results normalized and checked for credential strings before storage; errors retain only classified codes",
+    "reference_note": "For items 194, 203 and 204 the ledger corrects contextual block_reference; original attempt parameters and capture log are unchanged."
+  },
+  "quicknode_account_verification": {
+    "source": "owner confirmation",
+    "plan": "Free",
+    "available_requests": 10000000,
+    "maximum_additional_expenditure_usd": "0",
+    "wss_connected": false,
+    "billing_dashboard_rechecked": false
+  },
+  "quicknode_trace_comparison": {
+    "quicknode_item": 218,
+    "nodeflare_item": 205,
+    "transaction_index": 29,
+    "accounts": 9,
+    "balances": 9,
+    "storage_slots": 11,
+    "code": 4,
+    "code_hash": 4,
+    "nonces": 4,
+    "mismatches": 0,
+    "authenticated": false
   }
 }
