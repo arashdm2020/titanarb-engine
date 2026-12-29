@@ -46,6 +46,7 @@ func TestAC09PublicQuoteCapture(t *testing.T) {
 	}
 	defer f.Close()
 	attempts := map[int]event{}
+	additionalAttempts := 0
 	type capture struct {
 		event
 		value string
@@ -60,6 +61,9 @@ func TestAC09PublicQuoteCapture(t *testing.T) {
 		}
 		if e.Kind == "attempt" {
 			attempts[e.Number] = e
+			if e.Provider == "nodeflare-keyed" && strings.HasPrefix(e.Purpose, "additional quoter ") {
+				additionalAttempts++
+			}
 			continue
 		}
 		if e.Kind != "result" || e.Status != "ok" {
@@ -69,7 +73,7 @@ func TestAC09PublicQuoteCapture(t *testing.T) {
 		if a.Method != "eth_call" {
 			continue
 		}
-		if a.Provider != "drpc-public" && !(a.Provider == "nodeflare" &&
+		if a.Provider != "drpc-public" && !(a.Provider == "nodeflare-keyed" && strings.HasPrefix(a.Purpose, "additional quoter ")) && !(a.Provider == "nodeflare" &&
 			(a.Purpose == "bounded parity adjacent bitmap word -1" || strings.HasPrefix(a.Purpose, "adjacent tick ") || strings.HasPrefix(a.Purpose, "crossing quoter "))) {
 			continue
 		}
@@ -265,7 +269,7 @@ func TestAC09PublicQuoteCapture(t *testing.T) {
 					t.Fatal(err)
 				}
 				data = dex.StaticCall("ticks(int24)", signedWord(index))
-			} else if strings.HasPrefix(r.Purpose, "candidate quoter ") || strings.HasPrefix(r.Purpose, "crossing quoter ") {
+			} else if strings.HasPrefix(r.Purpose, "candidate quoter ") || strings.HasPrefix(r.Purpose, "crossing quoter ") || strings.HasPrefix(r.Purpose, "additional quoter ") {
 				parts := strings.Fields(r.Purpose)
 				if len(parts) != 4 {
 					t.Fatal("invalid quote purpose")
@@ -300,9 +304,9 @@ func TestAC09PublicQuoteCapture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	count, unsupported := 0, 0
+	count, unsupported, additional := 0, 0, 0
 	for _, r := range records {
-		if r.Reference != hash || !(strings.HasPrefix(r.Purpose, "candidate quoter ") || strings.HasPrefix(r.Purpose, "crossing quoter ")) {
+		if r.Reference != hash || !(strings.HasPrefix(r.Purpose, "candidate quoter ") || strings.HasPrefix(r.Purpose, "crossing quoter ") || strings.HasPrefix(r.Purpose, "additional quoter ")) {
 			continue
 		}
 		parts := strings.Fields(r.Purpose)
@@ -339,7 +343,14 @@ func TestAC09PublicQuoteCapture(t *testing.T) {
 			t.Fatalf("quote mismatch %s: local out=%s price=%s crossings=%d; quoter=%v", r.Purpose, got.AmountOut, got.FinalPrice, got.TickCrossings, want)
 		}
 		t.Logf("%s output=%s finalPrice=%s initializedCrossings=%d", r.Purpose, got.AmountOut, got.FinalPrice, got.TickCrossings)
-		count++
+		if strings.HasPrefix(r.Purpose, "additional quoter ") {
+			additional++
+		} else {
+			count++
+		}
+	}
+	if (additionalAttempts != 0 && additionalAttempts != 6) || additional != additionalAttempts {
+		t.Fatalf("additional comparisons %d of %d attempts", additional, additionalAttempts)
 	}
 	if count != 3 || unsupported != 3 {
 		t.Fatalf("expected 3 comparisons and 3 unsupported cases, got %d and %d", count, unsupported)

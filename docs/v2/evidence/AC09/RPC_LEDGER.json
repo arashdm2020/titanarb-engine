@@ -8,14 +8,52 @@
     "max_items_per_second_per_provider": 2
   },
   "actual": {
-    "rpc_items": 193,
-    "http_exchanges": 193,
+    "rpc_items": 211,
+    "http_exchanges": 211,
     "expenditure_usd": "0",
     "automatic_retries": 0
   },
-  "provider_documentation_review": {"date":"2026-12-28","reviewed_checkpoint":"6a77c7a394aa6b383cf57be5e651fb7471263b82","new_rpc_items":0,"remaining_rpc_items":101,"expenditure_usd":"0","scope":"Official documentation review only; existing rpc_events unchanged","sources":["https://arbitrum.publicnode.com/","https://nodeflare.app/chains/arbitrum","https://nodeflare.app/pricing","https://nodeflare.app/docs/rate-limits","https://solidrpc.io/docs/chains/arbitrum-one","https://drpc.org/docs/arbitrum-api","https://blockreq.com/docs/pricing/plans/"]},
+  "provider_documentation_review": {
+    "date": "2026-12-28",
+    "reviewed_checkpoint": "6a77c7a394aa6b383cf57be5e651fb7471263b82",
+    "new_rpc_items": 0,
+    "remaining_rpc_items": 101,
+    "expenditure_usd": "0",
+    "scope": "Official documentation review only; existing rpc_events unchanged",
+    "sources": [
+      "https://arbitrum.publicnode.com/",
+      "https://nodeflare.app/chains/arbitrum",
+      "https://nodeflare.app/pricing",
+      "https://nodeflare.app/docs/rate-limits",
+      "https://solidrpc.io/docs/chains/arbitrum-one",
+      "https://drpc.org/docs/arbitrum-api",
+      "https://blockreq.com/docs/pricing/plans/"
+    ]
+  },
   "preflight": [
-    {"provider":"NodeFlare","chain_id":42161,"rpc_method":null,"block_reference":null,"purpose":"Account and environment preflight","result":"NOT_SENT_ENV_AND_ACCOUNT_EVIDENCE_UNAVAILABLE","http_variable_present":false,"wss_variable_present":false,"account_free_allowance_verified":false,"zero_overage_verified":false,"rpc_items":0,"cumulative_rpc_items":193},
+    {
+      "provider": "NodeFlare",
+      "chain_id": 42161,
+      "result": "FREE_ACCOUNT_AND_USER_SCOPE_ENV_VERIFIED",
+      "rpc_items": 0,
+      "cumulative_rpc_items": 193,
+      "account_free_allowance_verified": true,
+      "zero_overage_verified": true
+    },
+    {
+      "provider": "NodeFlare",
+      "chain_id": 42161,
+      "rpc_method": null,
+      "block_reference": null,
+      "purpose": "Account and environment preflight",
+      "result": "NOT_SENT_ENV_AND_ACCOUNT_EVIDENCE_UNAVAILABLE",
+      "http_variable_present": false,
+      "wss_variable_present": false,
+      "account_free_allowance_verified": false,
+      "zero_overage_verified": false,
+      "rpc_items": 0,
+      "cumulative_rpc_items": 193
+    },
     {
       "provider": "SolidRPC",
       "chain_id": 42161,
@@ -4258,12 +4296,390 @@
       "response_file": "0193-nodeflare.json",
       "response_sha256": "efb7dd9c6a16563ce5b9d560454f688955d1a757c6737b87cf23c513bcb80d98",
       "cumulative_rpc_items": 193
+    },
+    {
+      "number": 194,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_chainId",
+      "block_reference": null,
+      "purpose": "verify provider chain",
+      "params": [],
+      "result": "ok",
+      "elapsed_ms": 1574.29,
+      "response_file": "0194-nodeflare-keyed.json",
+      "response_sha256": "77d59d3254276e7971f3964094cf3aadd534aa81a7f908df5b85b5976c7085b2",
+      "cumulative_rpc_items": 194
+    },
+    {
+      "number": 195,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_getBlockByNumber",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "bind historical header",
+      "params": [
+        "0xee6b280",
+        false
+      ],
+      "result": "ok",
+      "elapsed_ms": 667.67,
+      "response_file": "0195-nodeflare-keyed.json",
+      "response_sha256": "2ebc9fa409958bb5599a5446f96e563aa020f8e21372566283811d71b90432ad",
+      "cumulative_rpc_items": 195
+    },
+    {
+      "number": 196,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_call",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "pinned pool slot0",
+      "params": [
+        {
+          "data": "0x3850c7bd",
+          "to": "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443"
+        },
+        {
+          "blockHash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 1656.61,
+      "response_file": "0196-nodeflare-keyed.json",
+      "response_sha256": "69719a9aeda34cd2d6e7d0e67c9ef77826ea01057fa09f354a9e117f35dd53b6",
+      "cumulative_rpc_items": 196
+    },
+    {
+      "number": 197,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_getCode",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "pinned pool runtime",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        {
+          "blockHash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 1062.61,
+      "response_file": "0197-nodeflare-keyed.json",
+      "response_sha256": "a8fe7f4c3efe6fd56176b0cc08d45d5d562237f165fe48a84c6140e11d38dd20",
+      "cumulative_rpc_items": 197
+    },
+    {
+      "number": 198,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_getStorageAt",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "pinned pool slot0 storage",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        "0x0",
+        {
+          "blockHash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 711.29,
+      "response_file": "0198-nodeflare-keyed.json",
+      "response_sha256": "a595ab5b3caa2a3ac1ec7a746651eb34cef3f97a84fbd6603132288eacf100aa",
+      "cumulative_rpc_items": 198
+    },
+    {
+      "number": 199,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_getProof",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "historical pool proof",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        [
+          "0x0",
+          "0x4"
+        ],
+        {
+          "blockHash": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+          "requireCanonical": true
+        }
+      ],
+      "result": "rpc_error_-32000",
+      "elapsed_ms": 2201.52,
+      "response_file": "0199-nodeflare-keyed.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 199
+    },
+    {
+      "number": 200,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "debug_traceTransaction",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "transaction index 29 prestate",
+      "params": [
+        "0x3d4aeff2a3a0adba8f2d1551a6fd4faf182439dffa7b1db70fa9b0febda35cab",
+        {
+          "tracer": "prestateTracer"
+        }
+      ],
+      "result": "rpc_error_-32000",
+      "elapsed_ms": 1774.93,
+      "response_file": "0200-nodeflare-keyed.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 200
+    },
+    {
+      "number": 201,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "debug_traceBlockByNumber",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "preceding transaction transitions",
+      "params": [
+        "0xee6b280",
+        {
+          "tracer": "prestateTracer",
+          "tracerConfig": {
+            "diffMode": true
+          }
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 2715.55,
+      "response_file": "0201-nodeflare-keyed.json",
+      "response_sha256": "6b7a8ff6663717c3fc0e877d3bdef27cf2180704c394a98e4fcb8b8c26d2544f",
+      "cumulative_rpc_items": 201
+    },
+    {
+      "number": 202,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_getProof",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "numeric historical proof",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        [
+          "0x0",
+          "0x4"
+        ],
+        "0xee6b280"
+      ],
+      "result": "rpc_error_-32000_historical_unavailable",
+      "elapsed_ms": 1682.86,
+      "response_file": "0202-nodeflare-keyed.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 202
+    },
+    {
+      "number": 203,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_getBlockByHash",
+      "block_reference": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+      "purpose": "parent header identity",
+      "params": [
+        "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+        false
+      ],
+      "result": "ok",
+      "elapsed_ms": 711.53,
+      "response_file": "0203-nodeflare-keyed.json",
+      "response_sha256": "60541da6c7d6aa3e39983ae18dbe8e9cea03d12fd7662d01cca1ef57e46f4da5",
+      "cumulative_rpc_items": 203
+    },
+    {
+      "number": 204,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_getProof",
+      "block_reference": "0x40e5feb497f51b00b8e0208195e8a2905569fc22070a67fb280828aee3052a87",
+      "purpose": "parent state proof",
+      "params": [
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
+        [
+          "0x0",
+          "0x4"
+        ],
+        "0xee6b27f"
+      ],
+      "result": "rpc_error_-32000_historical_unavailable",
+      "elapsed_ms": 814.47,
+      "response_file": "0204-nodeflare-keyed.json",
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cumulative_rpc_items": 204
+    },
+    {
+      "number": 205,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "debug_traceBlockByNumber",
+      "block_reference": "0xa1cd445b4d96c115e590864242aee208ee240accd93ef147fab4a655080f5de5",
+      "purpose": "block touched prestate",
+      "params": [
+        "0xee6b280",
+        {
+          "tracer": "prestateTracer"
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 3438.83,
+      "response_file": "0205-nodeflare-keyed.json",
+      "response_sha256": "93ca63381c5bef6ad899749bd30c0ce5feda8e92b8f3b82d18bc53bb39101c2e",
+      "cumulative_rpc_items": 205
+    },
+    {
+      "number": 206,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_call",
+      "block_reference": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+      "purpose": "additional quoter 0xff970a61a04b1ca14834a43f5de4533ebddb5cc8 1000",
+      "params": [
+        {
+          "data": "0xc6a5026a000000000000000000000000ff970a61a04b1ca14834a43f5de4533ebddb5cc8000000000000000000000000af88d065e77c8cc2239327c5edb3a432268e583100000000000000000000000000000000000000000000000000000000000003e800000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000",
+          "to": "0x61ffe014ba17989e743c5f6cb21bf9697530b21e"
+        },
+        {
+          "blockHash": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 1092.87,
+      "response_file": "0206-nodeflare-keyed.json",
+      "response_sha256": "04893c74c62e655722eb62e2ddc17e6f2e8957ef8072d612035fe49df7a00ca4",
+      "cumulative_rpc_items": 206
+    },
+    {
+      "number": 207,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_call",
+      "block_reference": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+      "purpose": "additional quoter 0xff970a61a04b1ca14834a43f5de4533ebddb5cc8 1000000",
+      "params": [
+        {
+          "data": "0xc6a5026a000000000000000000000000ff970a61a04b1ca14834a43f5de4533ebddb5cc8000000000000000000000000af88d065e77c8cc2239327c5edb3a432268e583100000000000000000000000000000000000000000000000000000000000f424000000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000",
+          "to": "0x61ffe014ba17989e743c5f6cb21bf9697530b21e"
+        },
+        {
+          "blockHash": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 1822.1,
+      "response_file": "0207-nodeflare-keyed.json",
+      "response_sha256": "332285592b0956d4d86a0668c9c0f251b44f5f005b98a88664a23c3d113937bc",
+      "cumulative_rpc_items": 207
+    },
+    {
+      "number": 208,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_call",
+      "block_reference": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+      "purpose": "additional quoter 0xff970a61a04b1ca14834a43f5de4533ebddb5cc8 100000000",
+      "params": [
+        {
+          "data": "0xc6a5026a000000000000000000000000ff970a61a04b1ca14834a43f5de4533ebddb5cc8000000000000000000000000af88d065e77c8cc2239327c5edb3a432268e58310000000000000000000000000000000000000000000000000000000005f5e10000000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000",
+          "to": "0x61ffe014ba17989e743c5f6cb21bf9697530b21e"
+        },
+        {
+          "blockHash": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 1230.16,
+      "response_file": "0208-nodeflare-keyed.json",
+      "response_sha256": "f5143cc01680d79364ac6331354c2d836a0c39372a40b90a3db5649bd9b4065e",
+      "cumulative_rpc_items": 208
+    },
+    {
+      "number": 209,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_call",
+      "block_reference": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+      "purpose": "additional quoter 0xaf88d065e77c8cc2239327c5edb3a432268e5831 1000",
+      "params": [
+        {
+          "data": "0xc6a5026a000000000000000000000000af88d065e77c8cc2239327c5edb3a432268e5831000000000000000000000000ff970a61a04b1ca14834a43f5de4533ebddb5cc800000000000000000000000000000000000000000000000000000000000003e800000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000",
+          "to": "0x61ffe014ba17989e743c5f6cb21bf9697530b21e"
+        },
+        {
+          "blockHash": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 4024.22,
+      "response_file": "0209-nodeflare-keyed.json",
+      "response_sha256": "d1fec6d46bbc2df0cfc4d8be0960f660b14ea4a4ddccd822baa965b4de980f7b",
+      "cumulative_rpc_items": 209
+    },
+    {
+      "number": 210,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_call",
+      "block_reference": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+      "purpose": "additional quoter 0xaf88d065e77c8cc2239327c5edb3a432268e5831 1000000",
+      "params": [
+        {
+          "data": "0xc6a5026a000000000000000000000000af88d065e77c8cc2239327c5edb3a432268e5831000000000000000000000000ff970a61a04b1ca14834a43f5de4533ebddb5cc800000000000000000000000000000000000000000000000000000000000f424000000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000",
+          "to": "0x61ffe014ba17989e743c5f6cb21bf9697530b21e"
+        },
+        {
+          "blockHash": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 764.04,
+      "response_file": "0210-nodeflare-keyed.json",
+      "response_sha256": "9638880b54ffdff61cf0a142a99a27e3ae245a42cf43503a4c432ce50f1fcc22",
+      "cumulative_rpc_items": 210
+    },
+    {
+      "number": 211,
+      "provider": "nodeflare-keyed",
+      "chain_id": 42161,
+      "rpc_method": "eth_call",
+      "block_reference": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+      "purpose": "additional quoter 0xaf88d065e77c8cc2239327c5edb3a432268e5831 100000000",
+      "params": [
+        {
+          "data": "0xc6a5026a000000000000000000000000af88d065e77c8cc2239327c5edb3a432268e5831000000000000000000000000ff970a61a04b1ca14834a43f5de4533ebddb5cc80000000000000000000000000000000000000000000000000000000005f5e10000000000000000000000000000000000000000000000000000000000000000640000000000000000000000000000000000000000000000000000000000000000",
+          "to": "0x61ffe014ba17989e743c5f6cb21bf9697530b21e"
+        },
+        {
+          "blockHash": "0x95dca32a0b5d3a63f12dada0399fb16ef8d51480e88c8e8521f57ccea6db1adb",
+          "requireCanonical": true
+        }
+      ],
+      "result": "ok",
+      "elapsed_ms": 1292.33,
+      "response_file": "0211-nodeflare-keyed.json",
+      "response_sha256": "2e9323eaed35a4fe7fb05e04bb4a74a1ab8fcdab4284655540922848615c8ab9",
+      "cumulative_rpc_items": 211
     }
   ],
   "capture": {
     "location": "%LOCALAPPDATA%/TitanArb/qualification/AC09-public-de3115b",
-    "events_sha256": "0e81c07cb5727e2fc7018158c735e9a4ac8655a505dae99894da49145d05954e",
-    "raw_responses_in_git": false
+    "events_sha256": "450b3518af5b35744fb0c9d7d6cd55085cb12ed49f65605128ca13e3f6cb65bb",
+    "raw_responses_in_git": false,
+    "new_success_payloads": "NodeFlare JSON results normalized and checked for credential strings before storage; errors retain only classified codes",
+    "reference_note": "For items 194, 203 and 204 the ledger corrects contextual block_reference; original attempt parameters and capture log are unchanged."
   },
   "provider_counts": {
     "arbitrum": 1,
@@ -4272,15 +4688,17 @@
     "1rpc": 5,
     "drpc-public": 49,
     "rpcfree": 1,
-    "nodeflare": 109
+    "nodeflare": 109,
+    "nodeflare-keyed": 18
   },
   "status_counts": {
     "http_403": 2,
-    "ok": 182,
-    "rpc_error_-32000": 5,
+    "ok": 196,
+    "rpc_error_-32000": 7,
     "http_429": 2,
     "http_301": 1,
-    "rpc_error_3": 1
+    "rpc_error_3": 1,
+    "rpc_error_-32000_historical_unavailable": 2
   },
   "latency_all_attempts": {
     "1rpc": {
@@ -4306,6 +4724,12 @@
       "p50_ms": 515.96,
       "p95_ms": 926.38,
       "max_ms": 1342.93
+    },
+    "nodeflare-keyed": {
+      "count": 18,
+      "p50_ms": 1433.31,
+      "p95_ms": 4024.22,
+      "max_ms": 4024.22
     },
     "publicnode": {
       "count": 3,
@@ -4538,5 +4962,22 @@
       "equal": true
     }
   ],
-  "recent_proof_slot0_matches_call": true
+  "recent_proof_slot0_matches_call": true,
+  "nodeflare_account_verification": {
+    "date_utc": "2026-12-29",
+    "source": "Signed-in dashboard and billing page",
+    "plan": "Free",
+    "price_usd": "0/month",
+    "displayed_remaining_cu": 3000000,
+    "displayed_used_cu": 0,
+    "extra_cu": "none displayed",
+    "rate_requests_per_second": 10,
+    "overage": "Free quota exhaustion blocks requests per published terms; paid plans and top-ups require separate purchase",
+    "endpoint_association": "Owner supplied User-scope endpoints; no dashboard key was read",
+    "wss_connections": 0
+  },
+  "capture_previous": {
+    "events_sha256": "0e81c07cb5727e2fc7018158c735e9a4ac8655a505dae99894da49145d05954e",
+    "rpc_items": 193
+  }
 }

@@ -1,6 +1,39 @@
 # AC09 — public RPC qualification continuation
 
-## NodeFlare preflight - blocked
+## NodeFlare bounded qualification - 2026-12-29
+
+AC09, AM04 and M05 remain BLOCKED; P10 NOT STARTED. At checkpoint 2e11c9e04a8a42316fc47b92c3cc8d7d2aa7c81a the User-scope HTTPS and WSS variables were present. The signed-in billing and overview pages showed Free at USD 0/month, 3,000,000 CU remaining, zero usage and no extra CU displayed. The [published quota behavior](https://nodeflare.app/docs/rate-limits) stops requests at exhaustion; paid plans and top-ups require separate purchase. The owner supplied the endpoints. No dashboard key was read, and no credentials were recorded. No WSS connection was made.
+
+### Acquisition and verification
+
+Items 194-211 used 18 read-only HTTPS requests, zero retries, at most 2 items/s. Total 211/294, 83 remaining, USD 0. The [ledger](RPC_LEDGER.json) includes failures. Raw captures remain outside Git; new successful NodeFlare JSON results were normalized and screened for credential strings before storage. Error bodies were discarded. Prior response checksums remain unchanged.
+
+| Check | Result |
+|---|---|
+| Chain and header | 42161; block 250000000 hash and state root match the retained header. Parent 249999999 hash also matches the child link. Existing Go RLP verification passed for both. |
+| Pinned state | EIP-1898 requireCanonical call, code and storage succeeded. Slot0 and runtime match prior providers; packed storage matches slot0 ABI. |
+| Historical proof | Hash selector returned -32000. Numeric block and parent proofs returned historical unavailable (-32000). No historical account or storage proof was obtained. |
+| Transaction trace | debug_traceTransaction returned -32000. Block tracing with prestateTracer succeeded in both diff and full modes, 30 ordered transaction hashes matching the retained body. |
+| Trace consistency | 207 overlapping explicit fields in preceding diff traces matched, zero mismatches. At index 29, nine accounts and 11 slots were returned; five explicit prior-post fields matched and 23 fields had no prior explicit post witness. These are same-provider consistency checks, not independently authenticated pre-state. |
+| Uniswap parity | Six new exact output, final price and initialized-count matches at the pinned 100-fee pool, both directions, 1,000 / 1,000,000 / 100,000,000 input. No crossings in these six. Together with earlier evidence, nine bounded matches and three unsupported cases. |
+
+The trace cannot replace proofs against a trusted state root or independent replay. The header is hash-consistent with retained providers and the parent, without an independently trusted L1 anchor. Obtain authenticated parent-state witnesses for all touched accounts and slots and replay preceding Nitro transactions with system effects, or obtain equivalent independently verifiable transaction-index evidence. No full Algebra tick/fee or deployed execution qualification follows from these results.
+
+The published method weights imply approximately 404 CU for the 18 requests, assuming one item per request; this is an estimate, not a measured billing total. No paid operation was initiated.
+
+### Validation
+
+Go 1.26.4, local toolchain and GOPROXY=off. Build, uncached unit tests, race tests and vet passed (21.2 s, 104.2 s, 138.6 s and 2.7 s respectively). The full suite omits opt-in capture tests; the focused quote capture passed separately under normal and race execution with the capture supplied. The first focused race command lacked CGO; it passed after enabling CGO with the existing local compiler. The offline NodeFlare verifier passed and the Go capture verifier reproduced header hashes and retained receipt roots. Git diff check passed.
+
+### Remaining work
+
+Q01 remains complete. Q02 still needs a matched representative AP-11 workload. The retained SonarX pilot is provisional filtered logs, and the six one-block captures do not constitute complete qualified days. Q03 gains bounded state and quote evidence but lacks authenticated historical proofs, independent transaction-index reconstruction and full Algebra qualification. Q04-Q06 still require authenticated executor/adapter identity, independent security review and pinned fork evidence, calibrated executor costs, and historical signer exposure and durable operational recovery evidence. Q07/Q08 require measured infrastructure and separately authorized no-send shadow evidence. No acceptance gate was closed.
+
+Offline reproduction uses the retained capture at %LOCALAPPDATA%/TitanArb/qualification/AC09-public-de3115b. Run `python -B docs/v2/evidence/AC09/verify_nodeflare.py <capture>` and the existing `go run ../docs/v2/evidence/AC09/verify_public.go -root <capture>` from go/. Run `TestAC09PublicQuoteCapture` with TITANARB_AC09_PUBLIC_CAPTURE pointing to that directory. The one-shot acquisition helper refuses an advanced ledger; do not reset the ledger or repeat requests. Roll back scoped repository changes by reverting the commit while preserving external captures and the cumulative budget.
+
+
+
+## Earlier NodeFlare preflight - blocked
 
 At 0b307958a288f2897fe2f6e6869966e64307eb16 the owner reported registration and endpoint issuance. Neither NODEFLARE_RPC_HTTP nor NODEFLARE_RPC_WSS is present in the execution environment (process, user or machine scope). No endpoint value was read from any other location. No RPC or WebSocket connection was attempted.
 

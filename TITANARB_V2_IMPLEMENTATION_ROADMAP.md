@@ -5,7 +5,7 @@
 
 ## Resume here
 
-**AC09 NodeFlare preflight - BLOCKED.** [Qualification report](docs/v2/evidence/AC09/REPORT.md) and [RPC ledger](docs/v2/evidence/AC09/RPC_LEDGER.json) record 193/294 items. Owner registration reported; endpoint environment variables and account-specific zero-charge evidence unavailable. Supply these securely before targeted historical proof and trace checks. AM04 and M05 remain BLOCKED; P10 NOT STARTED. Earlier checkpoints are historical.
+**AC09 NodeFlare qualification - BLOCKED.** [Report](docs/v2/evidence/AC09/REPORT.md) and [ledger](docs/v2/evidence/AC09/RPC_LEDGER.json) record 211/294 items, 83 remaining. Historical calls and block traces succeeded; historical proofs remain unavailable. AM04 and M05 remain BLOCKED; P10 NOT STARTED. Next obtain independently anchored historical state and transaction-index evidence, plus representative and operational evidence. Earlier checkpoints are historical.
 
 **AC09 qualification preparation Q01-Q08 - BLOCKED.** [Qualification matrix](docs/v2/evidence/AC09/REPORT.md) records offline verification of retained samples, remaining external evidence and a conditional zero-cost request plan. Q01 inventory is complete; Q02 representative AP-11 and Q03-Q06 independent qualification remain blocked. Q07/Q08 are prepared for offline scope only. AM04 and M05 remain BLOCKED, AC09 BLOCKED, P10 NOT STARTED. Next obtain qualified representative replay, authenticated deployment and exposure records and verified free allowances before any separately authorized bounded acquisition. No live RPC or execution is authorized. Earlier checkpoints below are historical.
 
