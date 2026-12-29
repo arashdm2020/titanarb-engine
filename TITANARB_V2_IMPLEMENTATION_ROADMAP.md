@@ -5,6 +5,20 @@
 
 ## Resume here
 
+**V2 Implementation Roadmap: COMPLETE — OFFLINE**
+
+**V2 Production Qualification: BLOCKED**
+
+P12 conditional expansion review is implemented offline. Release A remains in
+place. [P12 consolidated report](docs/v2/evidence/P12/REPORT.md) records
+P00–P12, AC00–AC12, M01–M05, AM01–AM04 and Q01–Q08 without changing their
+acceptance criteria. [ADR-009](docs/adr/ADR-009-conditional-expansion.md)
+records the decision and missing measured case. AC09, AC10, AC11, AC12,
+AM04 and M05 remain BLOCKED, as do the earlier production acceptance
+dependencies. No blockchain RPC items were used and 58 remain. Production
+execution stays disabled. No further development phase is assigned. Earlier
+checkpoints below are historical.
+
 **P11 offline implementation — AC11 BLOCKED.** The owner authorized P11 sequencing with AC09, AC10, AM04 and M05 deferred. The [P11 report](docs/v2/evidence/P11/REPORT.md) records offline release policy, preflight, durable canary controls and validation. All deferred gates and Q01–Q08 remain unchanged. No blockchain RPC items were used; 58 remain. CP07 and live release authorization remain outstanding. P12 is NOT STARTED and requires separate owner authorization. Earlier checkpoints below are historical.
 
 **P10 offline implementation — AC10 BLOCKED.** The owner authorized sequencing P10 ahead of the outstanding AC09 qualification. [P10 report](docs/v2/evidence/P10/REPORT.md) records signer-free comparison, observations, validation and remaining evidence. AC09, AM04 and M05 remain BLOCKED. Q01–Q08 and all acceptance criteria are unchanged. No blockchain RPC items were used; 58 remain. P11 and the control panel remain NOT STARTED. Continue only on owner authorization for the outstanding qualification work. Earlier checkpoints below are historical.
