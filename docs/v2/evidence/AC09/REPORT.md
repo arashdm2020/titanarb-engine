@@ -1,5 +1,13 @@
 # AC09 — public RPC qualification continuation
 
+## QuickNode Tooling Access continuation
+
+The owner reports nine additional manually executed RPC items, bringing the budget count to 227/294 with 67 remaining. Their individual methods, responses and checksums were not supplied. The ledger preserves the 218 captured events and records the nine items as owner-reported consumption without inventing per-request evidence.
+
+The owner reports Admin OAuth and Tooling Access enabled. The official plugin's `call_rpc` capability is not exposed in this session. No local MCP server was configured or invoked as a substitute. The requested `eth_getProof` for the pool at block 250000000 was **not attempted** in this continuation. No provider response or error exists for that request. No additional RPC items were consumed here.
+
+The prior owner-confirmed Free allowance was 10 million requests. Method-specific free coverage for Tooling Access could not be verified from the available session tools or documentation. The retained state root is header-consistent with prior captures, but independent L1 anchoring remains unproven. Do not count the owner-reported requests as authenticated proofs. AC09, AM04 and M05 remain BLOCKED and P10 remains NOT STARTED.
+
 ## QuickNode bounded qualification
 
 From `ee017e25faf55af3cd428002828ef2b9d664566d`, items 212–218 used seven read-only HTTPS requests, with no automatic retries or WSS connections. The owner confirmed the Free plan and 10 million available requests. No dashboard or pricing review was repeated. Cumulative usage is 218/294, leaving 76. No purchase or paid operation was initiated; expenditure remains USD 0.

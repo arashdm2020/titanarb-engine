@@ -8,10 +8,13 @@
     "max_items_per_second_per_provider": 2
   },
   "actual": {
-    "rpc_items": 218,
-    "http_exchanges": 218,
+    "rpc_items": 227,
+    "http_exchanges": null,
     "expenditure_usd": "0",
-    "automatic_retries": 0
+    "automatic_retries": 0,
+    "captured_rpc_items": 218,
+    "captured_http_exchanges": 218,
+    "expenditure_scope": "USD 0 for captured requests; manual requests not independently verified"
   },
   "provider_documentation_review": {
     "date": "2026-12-28",
@@ -5154,5 +5157,23 @@
     "nonces": 4,
     "mismatches": 0,
     "authenticated": false
+  },
+  "owner_reported_consumption": {
+    "rpc_items": 9,
+    "first_item": 219,
+    "last_item": 227,
+    "provider": "quicknode",
+    "source": "owner report",
+    "per_item_evidence_available": false,
+    "remaining_authorized_items": 67
+  },
+  "tooling_access_continuation": {
+    "owner_reported_enabled": true,
+    "requested_method": "eth_getProof",
+    "block_number": 250000000,
+    "attempted": false,
+    "reason": "Official plugin call_rpc unavailable in this session",
+    "new_rpc_items": 0,
+    "method_specific_free_coverage_verified": false
   }
 }
